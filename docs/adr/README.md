@@ -10,5 +10,11 @@
 | [0006](0006-replay-safety.md) | Replay-safe event and feature processing | accepted |
 | [0007](0007-model-versioning-and-rollback.md) | Model versioning, promotion gates, rollback | accepted (design) |
 | [0008](0008-observability.md) | Observability: metrics, logs, traces, SLOs | accepted |
+| [0009](0009-feature-semantics-and-point-in-time-correctness.md) | Feature semantics, point-in-time correctness, reference engine as executable spec | accepted |
+| [0010](0010-temporal-validation-and-label-maturity.md) | Temporal validation with label cutoff and maturity | accepted |
+| [0011](0011-evaluation-methodology.md) | Evaluation metrics, operating points, card-cluster bootstrap | accepted |
+| [0012](0012-probability-calibration.md) | Calibration chosen by temporal cross-fit | accepted |
+| [0013](0013-public-dataset-validation.md) | Independent validation on public datasets (licensing, adapters) | accepted |
+| [0014](0014-benchmark-taxonomy.md) | Benchmark taxonomy: component vs pipeline vs end-to-end | accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md).

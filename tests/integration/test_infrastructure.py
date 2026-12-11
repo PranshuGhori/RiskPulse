@@ -35,7 +35,7 @@ def test_topic_bootstrap_is_idempotent(settings: Settings) -> None:
 
 def test_cassandra_migrations_apply_once(scratch_keyspace: Settings) -> None:
     first = bootstrap_cassandra(scratch_keyspace)
-    assert first == ["0001_initial.cql"]
+    assert first == ["0001_initial.cql", "0002_label_merchant.cql"]
     assert bootstrap_cassandra(scratch_keyspace) == []
 
     cluster = cassandra_cluster(scratch_keyspace)
@@ -45,9 +45,16 @@ def test_cassandra_migrations_apply_once(scratch_keyspace: Settings) -> None:
             (scratch_keyspace.cassandra.keyspace,),
         )
         tables = {r.table_name for r in rows}
+        cols = cluster.connect().execute(
+            "SELECT column_name FROM system_schema.columns "
+            "WHERE keyspace_name = %s AND table_name = 'labels_by_txn'",
+            (scratch_keyspace.cassandra.keyspace,),
+        )
+        label_columns = {r.column_name for r in cols}
     finally:
         cluster.shutdown()
     assert {"transactions_by_card", "scores_by_txn", "labels_by_txn"} <= tables
+    assert "merchant_id" in label_columns  # migration 0002
 
 
 def _end_offsets(consumer: Consumer, topic: str, partitions: int) -> dict[int, int]:

@@ -30,7 +30,8 @@ dependencies = [
 
 [project.optional-dependencies]
 # Heavy stacks are optional so core CI and the service image stay small.
-ml = ["scikit-learn>=1.6", "tensorflow>=2.21"]
+ml = ["scikit-learn>=1.10"]  # classical models; installed in CI
+deep = ["tensorflow>=2.21"]  # Phase 4 deep models; large, so kept separate
 spark = ["pyspark>=4.0"]
 
 [project.scripts]
@@ -74,10 +75,14 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "PLR2004", "ARG"]
-"benchmarks/**" = ["T20", "S101", "S603"]
+"tests/**" = ["S101", "PLR2004", "ARG", "N803", "N806"]
+"benchmarks/**" = ["T20", "S101", "S603", "N803", "N806", "INP001"]
 "scripts/**" = ["T20"]
-"src/riskpulse/cli.py" = ["PLR0913", "PLR0917", "B008"]  # typer commands mirror CLI flags
+# typer commands mirror CLI flags; ML imports are deliberately lazy (optional extra)
+"src/riskpulse/cli.py" = ["PLR0913", "PLR0917", "B008", "PLC0415"]
+# ML convention: X is a matrix
+"src/riskpulse/ml/**" = ["N803", "N806"]
+"src/riskpulse/external/**" = ["N803", "N806"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -92,7 +97,7 @@ packages = ["riskpulse"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["cassandra.*", "pyarrow.*"]  # no type stubs published
+module = ["cassandra.*", "pyarrow.*", "sklearn.*", "joblib.*"]  # no type stubs published
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest

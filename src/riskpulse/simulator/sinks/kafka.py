@@ -129,6 +129,7 @@ def _label_records(table: pa.Table) -> list[tuple[int, bytes, bytes]]:
     iso = np.datetime_as_string(ts_ms.astype("datetime64[ms]"), unit="ms")
     txn_ids = table.column("txn_id").to_pylist()
     cards = table.column("card_id").to_pylist()
+    merchants = table.column("merchant_id").to_pylist()
     out = []
     for i in range(table.num_rows):
         body = {
@@ -136,6 +137,7 @@ def _label_records(table: pa.Table) -> list[tuple[int, bytes, bytes]]:
             "event_type": "label",
             "txn_id": txn_ids[i],
             "card_id": cards[i],
+            "merchant_id": merchants[i],
             "label_ts": f"{iso[i]}Z",
             "is_fraud": True,
             "source": "chargeback",

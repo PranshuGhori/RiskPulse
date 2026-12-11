@@ -66,6 +66,7 @@ class LabelRows:
     id_hi: NDArray[np.uint64]
     id_lo: NDArray[np.uint64]
     card: NDArray[np.int64]
+    merchant: NDArray[np.int64]
     txn_ts_ms: NDArray[np.int64]
     label_ts_ms: NDArray[np.int64]
     fraud_code: NDArray[np.int8]
@@ -191,6 +192,7 @@ class Simulator:
             id_hi=fraud.id_hi,
             id_lo=fraud.id_lo,
             card=fraud.card,
+            merchant=fraud.merchant,
             txn_ts_ms=fraud.ts_ms,
             label_ts_ms=label_ts[inv],
             fraud_code=fraud.fraud_code,
@@ -209,6 +211,7 @@ class Simulator:
             id_hi=sub.id_hi,
             id_lo=sub.id_lo,
             card=sub.card,
+            merchant=sub.merchant,
             txn_ts_ms=sub.ts_ms,
             label_ts_ms=sub.ts_ms + self._delays(rng, n),
             fraud_code=np.full(n, FRAUD_CODES[FraudType.FRIENDLY_FRAUD], dtype=np.int8),
@@ -224,6 +227,7 @@ def _empty_labels() -> LabelRows:
         id_hi=np.empty(0, np.uint64),
         id_lo=np.empty(0, np.uint64),
         card=z,
+        merchant=z,
         txn_ts_ms=z,
         label_ts_ms=z,
         fraud_code=np.empty(0, np.int8),

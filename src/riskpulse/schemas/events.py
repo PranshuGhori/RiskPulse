@@ -89,6 +89,9 @@ class LabelEvent(_Event):
     event_type: Literal["label"] = "label"
     txn_id: Annotated[str, Field(min_length=36, max_length=36)]
     card_id: EntityId
+    # Added in schema v1 as an optional field (backward compatible). Chargebacks are filed
+    # against a merchant, which enables merchant chargeback-ratio features (ADR-0009).
+    merchant_id: EntityId | None = None
     label_ts: AwareDatetime
     is_fraud: bool
     source: Literal["chargeback", "analyst"] = "chargeback"

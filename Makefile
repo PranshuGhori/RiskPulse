@@ -14,7 +14,7 @@ help: ## Show this help
 # ---------------------------------------------------------------- setup
 .PHONY: install
 install: ## Install dev environment (core deps + dev tools) and git hooks
-	uv sync
+	uv sync --extra ml
 	uv run pre-commit install
 
 .PHONY: install-all
@@ -82,6 +82,24 @@ sim-stream: ## Stream the simulation into Kafka at one simulated hour per second
 .PHONY: bench
 bench: ## Phase 1 benchmarks (needs make up); JSON results go to benchmarks/results/
 	uv run python benchmarks/bench_simulator.py --kafka localhost:9092
+
+.PHONY: features
+features: ## Backfill point-in-time features for the default dataset
+	uv run riskpulse features backfill data/sim/default -o data/features/default
+
+.PHONY: baselines
+baselines: ## Train/evaluate the Phase 2 baseline zoo (writes reports/phase2/simulator)
+	uv run riskpulse train baselines data/features/default --report-dir reports/phase2/simulator
+
+.PHONY: external-ulb
+external-ulb: ## Phase 2b: fetch ULB from OpenML (pinned hash) and run the protocol
+	uv run riskpulse external fetch ulb
+	uv run riskpulse external run ulb
+
+.PHONY: bench-ml
+bench-ml: ## Component benchmarks: feature engine and model inference
+	uv run python benchmarks/bench_features.py --dataset data/sim/default --days 14
+	uv run python benchmarks/bench_models.py --features data/features/default
 
 # ---------------------------------------------------------------- image
 .PHONY: image

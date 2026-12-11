@@ -25,7 +25,7 @@ uv run riskpulse sim stream -c configs/simulator/default.yaml --rate 10000     #
 | True fraud | **10,421 (0.233%)**: card testing 6,101 · account takeover 1,719 · stolen card (card-present) 1,405 · fraud ring 617 · mimicry 579 |
 | Label noise | 526 friendly-fraud disputes (legitimate transactions labelled fraud) |
 | Labels | 8,928 chargebacks. Median delay 5.1 days. About 19% of true fraud (2,019 of 10,421) is never reported |
-| Fingerprint | `ca543921bacee2e4…`. Regenerating gives the same fingerprint |
+| Fingerprint | `34a90d77382a1bba…` (changed in Phase 2 when labels gained `merchant_id`; transaction counts and fraud mix are unchanged). Regenerating gives the same fingerprint |
 | Generation | 21 s, 224 MB peak memory, 209 MB of Parquet (zstd) |
 
 ## Generative model

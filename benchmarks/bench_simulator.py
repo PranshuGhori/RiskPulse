@@ -12,10 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
-import platform
 import statistics
-import subprocess
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,6 +20,7 @@ from typing import Any
 
 from confluent_kafka import Producer
 
+from common import host
 from riskpulse.simulator.config import PopulationConfig, SimulatorConfig
 from riskpulse.simulator.engine import Simulator
 from riskpulse.simulator.output import Formatter
@@ -30,22 +28,6 @@ from riskpulse.simulator.pacing import Pacer, RatePacer, UnpacedPacer
 from riskpulse.simulator.sinks.kafka import KafkaStreamer, producer_config
 
 RESULTS = Path(__file__).parent / "results"
-
-
-def _host() -> dict[str, Any]:
-    def sh(*cmd: str) -> str:
-        try:
-            return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout.strip()
-        except (OSError, subprocess.SubprocessError):
-            return "unknown"
-
-    return {
-        "platform": platform.platform(),
-        "cpu": sh("sysctl", "-n", "machdep.cpu.brand_string") or platform.processor(),
-        "cpus": os.cpu_count(),
-        "python": platform.python_version(),
-        "git_sha": sh("git", "rev-parse", "--short", "HEAD"),
-    }
 
 
 def bench_generation(repeats: int) -> dict[str, Any]:
@@ -114,7 +96,7 @@ def main() -> None:
     result: dict[str, Any] = {
         "benchmark": "simulator",
         "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
-        "host": _host(),
+        "host": host(),
         "generation": bench_generation(args.repeats),
     }
     if args.kafka:

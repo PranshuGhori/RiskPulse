@@ -49,6 +49,7 @@ LABEL_SCHEMA = pa.schema(
     [
         ("txn_id", pa.string()),
         ("card_id", pa.string()),
+        ("merchant_id", pa.string()),
         ("label_ts", TS),
         ("is_fraud", pa.bool_()),
         ("source", pa.string()),
@@ -148,6 +149,7 @@ class Formatter:
             [
                 pa.array(format_uuids(r.id_hi, r.id_lo), pa.string()),
                 pa.array(card_ids(r.card), pa.string()),
+                pa.array(_fmt("M", 6, r.merchant), pa.string()),
                 pa.array(r.label_ts_ms, pa.int64()).cast(TS),
                 pa.array(np.ones(n, dtype=np.bool_), pa.bool_()),
                 pa.array(["chargeback"] * n, pa.string()),

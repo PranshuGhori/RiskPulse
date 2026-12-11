@@ -1,0 +1,400 @@
+"""Reference feature engine: the executable specification of every feature.
+
+It processes the event stream (transactions and labels) one event at a time, in canonical
+order, exactly as the online scorer will. Features for a transaction are computed from
+state *before* that transaction is applied, so point-in-time correctness holds by
+construction rather than by careful joins.
+
+The same class serves three roles:
+
+1. **Offline backfill** (:mod:`riskpulse.features.backfill`), which replays history to build
+   training data.
+2. **Specification** for the online Redis/Lua implementation (Phase 3) and the C++ engine
+   (Phase 5). Both are parity-tested against this one.
+3. **Replay-safety reference** (ADR-0006). A duplicate ``txn_id`` returns the *stored*
+   features of its first delivery and does not touch state.
+
+State is bounded per entity (capped LRU lists, pruned buckets), so the online equivalent
+fits Redis memory limits. The bounds are part of the spec version.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import math
+from collections import deque
+from dataclasses import dataclass
+
+from riskpulse.features.spec import N_FEATURES, PARAMS, FeatureParams
+
+_TWO_PI = 2.0 * math.pi
+_DAY_MS = 86_400_000
+_HOUR_MS = 3_600_000
+_EARTH_KM = 6371.0088
+
+
+@dataclass(frozen=True, slots=True)
+class TxnIn:
+    txn_id: str
+    ts: int  # event time, epoch ms
+    card: str
+    merchant: str
+    mcc: int
+    amount_cents: int
+    ecom: bool
+    lat: float
+    lon: float
+    issuer_country: str
+    merchant_country: str
+    device: str | None
+    ip: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class LabelIn:
+    txn_id: str
+    ts: int  # label time, epoch ms
+    card: str
+    merchant: str | None
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = p2 - p1
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * _EARTH_KM * math.asin(math.sqrt(min(1.0, max(0.0, a))))
+
+
+class BucketWindow:
+    """Time-bucketed (count, amount, small-count) window. See spec.py for the definition."""
+
+    __slots__ = ("buckets", "k", "newest", "width")
+
+    def __init__(self, width_ms: int, k: int) -> None:
+        self.width = width_ms
+        self.k = k
+        self.buckets: dict[int, list[int]] = {}
+        self.newest = -(1 << 62)
+
+    def add(self, ts: int, amount_cents: int, small: int) -> None:
+        b = ts // self.width
+        entry = self.buckets.get(b)
+        if entry is None:
+            self.buckets[b] = [1, amount_cents, small]
+        else:
+            entry[0] += 1
+            entry[1] += amount_cents
+            entry[2] += small
+        if b > self.newest:
+            self.newest = b
+            if len(self.buckets) > self.k:
+                lo = b - self.k
+                for old in [x for x in self.buckets if x <= lo]:
+                    del self.buckets[old]
+
+    def query(self, ref_ts: int) -> tuple[int, int, int]:
+        cur = ref_ts // self.width
+        lo = cur - self.k
+        n = amt = small = 0
+        for b, (c, a, s) in self.buckets.items():
+            if lo < b <= cur:
+                n += c
+                amt += a
+                small += s
+        return n, amt, small
+
+
+def _lru_touch(items: list[str], value: str, cap: int) -> None:
+    """Move ``value`` to the front of ``items``, keeping at most ``cap`` entries."""
+    with contextlib.suppress(ValueError):
+        items.remove(value)
+    items.insert(0, value)
+    del items[cap:]
+
+
+class _Card:
+    __slots__ = (
+        "countries",
+        "devices",
+        "first_ts",
+        "last_lat",
+        "last_lon",
+        "last_ts",
+        "m2",
+        "mean",
+        "merchants",
+        "n",
+        "recent",
+        "sum_cos",
+        "sum_lat",
+        "sum_lon",
+        "sum_sin",
+        "w1h",
+        "w10m",
+        "w24h",
+    )  # fmt: skip
+
+    def __init__(self, p: FeatureParams) -> None:
+        self.n = 0
+        self.first_ts = 0
+        self.last_ts = 0
+        self.last_lat = 0.0
+        self.last_lon = 0.0
+        self.mean = 0.0  # Welford over log-amount
+        self.m2 = 0.0
+        self.sum_lat = 0.0
+        self.sum_lon = 0.0
+        self.sum_sin = 0.0
+        self.sum_cos = 0.0
+        self.w10m = BucketWindow(*p.w_card_10m)
+        self.w1h = BucketWindow(*p.w_card_1h)
+        self.w24h = BucketWindow(*p.w_card_24h)
+        self.recent: deque[tuple[int, str]] = deque(maxlen=p.distinct_merchants_cap)
+        self.merchants: list[str] = []
+        self.devices: list[str] = []
+        self.countries: list[str] = []
+
+
+class _Merchant:
+    __slots__ = ("cb30", "txn30", "w1h")
+
+    def __init__(self, p: FeatureParams) -> None:
+        self.w1h = BucketWindow(*p.w_merchant_1h)
+        self.txn30 = BucketWindow(*p.w_merchant_30d)
+        self.cb30 = BucketWindow(*p.w_merchant_30d)
+
+
+class FeatureEngine:
+    def __init__(
+        self, params: FeatureParams = PARAMS, dedupe_ttl_ms: int | None = 86_400_000
+    ) -> None:
+        self.p = params
+        self.dedupe_ttl_ms = dedupe_ttl_ms
+        self._cards: dict[str, _Card] = {}
+        self._card7: dict[str, BucketWindow] = {}
+        self._devices: dict[str, dict[str, int]] = {}  # device -> card -> last ts
+        self._ips: dict[str, dict[str, int]] = {}
+        self._merchants: dict[str, _Merchant] = {}
+        self._pending_txns: deque[TxnIn] = deque()
+        self._pending_labels: deque[LabelIn] = deque()
+        self._seen: dict[str, tuple[float, ...]] = {}
+        self._seen_order: deque[tuple[int, str]] = deque()
+        self.duplicates = 0
+
+    # ------------------------------------------------------------------ public API
+    def on_label(self, label: LabelIn) -> None:
+        """Labels arrive in label-time order; they become visible after the staleness lag."""
+        self._pending_labels.append(label)
+
+    def on_transaction(self, t: TxnIn) -> tuple[float, ...]:
+        ref = t.ts - self.p.staleness_ms
+        self._advance_t2(ref)
+
+        if self.dedupe_ttl_ms is not None:
+            self._expire_seen(t.ts)
+            prior = self._seen.get(t.txn_id)
+            if prior is not None:
+                self.duplicates += 1
+                return prior
+
+        card = self._cards.get(t.card)
+        if card is None:
+            card = self._cards[t.card] = _Card(self.p)
+        feats = (*self._t0(t), *self._t1(t, card), *self._t2(t, ref))
+        self._apply_t1(t, card)
+        self._pending_txns.append(t)
+
+        if self.dedupe_ttl_ms is not None:
+            self._seen[t.txn_id] = feats
+            self._seen_order.append((t.ts, t.txn_id))
+        return feats
+
+    @property
+    def n_cards(self) -> int:
+        return len(self._cards)
+
+    # ------------------------------------------------------------------ T0
+    @staticmethod
+    def _t0(t: TxnIn) -> tuple[float, ...]:
+        hour_angle = _TWO_PI * (t.ts % _DAY_MS) / _DAY_MS
+        dow = (t.ts // _DAY_MS + 3) % 7  # 1970-01-01 was a Thursday; Monday = 0
+        dow_angle = _TWO_PI * dow / 7.0
+        return (
+            math.log1p(t.amount_cents / 100.0),
+            math.sin(hour_angle),
+            math.cos(hour_angle),
+            math.sin(dow_angle),
+            math.cos(dow_angle),
+            1.0 if t.ecom else 0.0,
+            1.0 if t.issuer_country != t.merchant_country else 0.0,
+            float(t.mcc),
+        )
+
+    # ------------------------------------------------------------------ T1
+    def _t1(self, t: TxnIn, c: _Card) -> tuple[float, ...]:
+        p = self.p
+        n = c.n
+        if n:
+            age_days = (t.ts - c.first_ts) / _DAY_MS
+            gap_s = max(0.0, (t.ts - c.last_ts) / 1000.0)
+            km_last = haversine_km(c.last_lat, c.last_lon, t.lat, t.lon)
+            speed = km_last / max(gap_s / 3600.0, p.speed_min_hours)
+            km_centroid = haversine_km(c.sum_lat / n, c.sum_lon / n, t.lat, t.lon)
+        else:
+            age_days = 0.0
+            gap_s = p.first_txn_gap_s
+            km_last = speed = km_centroid = 0.0
+
+        c10, _, small10 = c.w10m.query(t.ts)
+        c1h, a1h, _ = c.w1h.query(t.ts)
+        c24, a24, _ = c.w24h.query(t.ts)
+        horizon = t.ts - p.distinct_merchants_window_ms
+        distinct_1h = len({m for ts, m in c.recent if ts > horizon})
+
+        z = hour_dev = 0.0
+        if n >= p.min_history_for_stats:
+            std = math.sqrt(c.m2 / (n - 1)) if n > 1 else 0.0
+            z = (math.log1p(t.amount_cents / 100.0) - c.mean) / max(std, 0.05)
+            z = max(-10.0, min(10.0, z))
+            mean_angle = math.atan2(c.sum_sin, c.sum_cos)
+            angle = _TWO_PI * (t.ts % _DAY_MS) / _DAY_MS
+            diff = abs((angle - mean_angle + math.pi) % _TWO_PI - math.pi)
+            hour_dev = diff * 24.0 / _TWO_PI
+
+        new_device = 1.0 if t.ecom and (t.device is None or t.device not in c.devices) else 0.0
+        return (
+            math.log1p(n),
+            age_days,
+            0.0 if n else 1.0,
+            math.log1p(gap_s),
+            float(c10),
+            float(c1h),
+            float(c24),
+            math.log1p(a1h / 100.0),
+            math.log1p(a24 / 100.0),
+            float(small10),
+            float(distinct_1h),
+            z,
+            hour_dev,
+            math.log1p(km_last),
+            math.log1p(speed),
+            math.log1p(km_centroid),
+            new_device,
+            math.log1p(len(c.devices)),
+            0.0 if t.merchant in c.merchants else 1.0,
+            0.0 if t.merchant_country in c.countries else 1.0,
+        )
+
+    def _apply_t1(self, t: TxnIn, c: _Card) -> None:
+        p = self.p
+        if c.n == 0:
+            c.first_ts = t.ts
+        c.n += 1
+        la = math.log1p(t.amount_cents / 100.0)
+        delta = la - c.mean
+        c.mean += delta / c.n
+        c.m2 += delta * (la - c.mean)
+        c.last_ts = max(c.last_ts, t.ts)
+        c.last_lat, c.last_lon = t.lat, t.lon
+        c.sum_lat += t.lat
+        c.sum_lon += t.lon
+        angle = _TWO_PI * (t.ts % _DAY_MS) / _DAY_MS
+        c.sum_sin += math.sin(angle)
+        c.sum_cos += math.cos(angle)
+        small = 1 if t.amount_cents < p.small_amount_cents else 0
+        c.w10m.add(t.ts, t.amount_cents, small)
+        c.w1h.add(t.ts, t.amount_cents, small)
+        c.w24h.add(t.ts, t.amount_cents, small)
+        # Keep only the exact 1 h window (bounded by the cap): entries older than the
+        # horizon can never count again because a card's event times are non-decreasing.
+        horizon = t.ts - p.distinct_merchants_window_ms
+        recent = c.recent
+        while recent and recent[0][0] <= horizon:
+            recent.popleft()
+        recent.append((t.ts, t.merchant))
+        _lru_touch(c.merchants, t.merchant, p.recent_merchants_cap)
+        _lru_touch(c.countries, t.merchant_country, p.recent_countries_cap)
+        if t.ecom and t.device is not None:
+            _lru_touch(c.devices, t.device, p.recent_devices_cap)
+
+    # ------------------------------------------------------------------ T2
+    def _advance_t2(self, ref: int) -> None:
+        """Apply every queued transaction and label with timestamp <= ref."""
+        p = self.p
+        q = self._pending_txns
+        while q and q[0].ts <= ref:
+            t = q.popleft()
+            if t.device is not None:
+                d = self._devices.setdefault(t.device, {})
+                d[t.card] = max(d.get(t.card, t.ts), t.ts)
+            if t.ip is not None:
+                d = self._ips.setdefault(t.ip, {})
+                d[t.card] = max(d.get(t.card, t.ts), t.ts)
+            m = self._merchants.get(t.merchant)
+            if m is None:
+                m = self._merchants[t.merchant] = _Merchant(p)
+            m.w1h.add(t.ts, t.amount_cents, 0)
+            m.txn30.add(t.ts, t.amount_cents, 0)
+            w = self._card7.get(t.card)
+            if w is None:
+                w = self._card7[t.card] = BucketWindow(*p.w_card_7d)
+            w.add(t.ts, t.amount_cents, 0)
+        lq = self._pending_labels
+        while lq and lq[0].ts <= ref:
+            lab = lq.popleft()
+            if lab.merchant is None:
+                continue
+            m = self._merchants.get(lab.merchant)
+            if m is None:
+                m = self._merchants[lab.merchant] = _Merchant(p)
+            m.cb30.add(lab.ts, 0, 0)
+
+    def _distinct_cards(self, table: dict[str, dict[str, int]], key: str | None, ref: int) -> int:
+        if key is None:
+            return 0
+        cards = table.get(key)
+        if not cards:
+            return 0
+        horizon = ref - self.p.entity_distinct_window_ms
+        stale = [c for c, ts in cards.items() if ts <= horizon]
+        for c in stale:
+            del cards[c]
+        return len(cards)
+
+    def _t2(self, t: TxnIn, ref: int) -> tuple[float, ...]:
+        p = self.p
+        m = self._merchants.get(t.merchant)
+        if m is None:
+            m_count = 0
+            cb_rate = p.chargeback_prior_rate
+        else:
+            m_count = m.w1h.query(ref)[0]
+            n30 = m.txn30.query(ref)[0]
+            cb30 = m.cb30.query(ref)[0]
+            strength = p.chargeback_prior_strength
+            cb_rate = (cb30 + strength * p.chargeback_prior_rate) / (n30 + strength)
+        w = self._card7.get(t.card)
+        c7, a7, _ = w.query(ref) if w is not None else (0, 0, 0)
+        return (
+            float(self._distinct_cards(self._devices, t.device, ref)),
+            float(self._distinct_cards(self._ips, t.ip, ref)),
+            math.log1p(m_count),
+            cb_rate,
+            math.log1p(c7),
+            math.log1p(a7 / 100.0),
+        )
+
+    # ------------------------------------------------------------------ dedupe
+    def _expire_seen(self, now: int) -> None:
+        if self.dedupe_ttl_ms is None:
+            return
+        horizon = now - self.dedupe_ttl_ms
+        order = self._seen_order
+        while order and order[0][0] < horizon:
+            _, tid = order.popleft()
+            self._seen.pop(tid, None)
+
+
+if N_FEATURES != 8 + 20 + 6:  # pragma: no cover - guards spec/engine drift at import
+    raise ImportError("engine output layout must match spec.FEATURES")

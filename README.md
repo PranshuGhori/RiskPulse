@@ -5,8 +5,12 @@ production system would be: streaming ingestion, online feature computation, sup
 anomaly models, low-latency scoring, historical storage, drift monitoring, and automated
 retraining with rollback.
 
-> **Status:** Phase 0 (foundations) and Phase 1 (transaction simulator) are complete. See the
-> [plan](docs/PLAN.md) for what comes next.
+> **Status:** Phases 0–2 are complete: foundations, transaction simulator, point-in-time
+> features, and calibrated baseline models. Phase 2b, independent validation on public
+> data, is done for ULB; adapters for TabFormer and IEEE-CIS are ready. See the
+> [plan](docs/PLAN.md) for what comes next, and for the
+> [verification still pending](docs/PLAN.md#pending-verification-carried-forward-not-yet-run)
+> (Phase 2 integration tests on a live stack; TabFormer and IEEE-CIS runs).
 
 | | |
 |---|---|
@@ -42,6 +46,11 @@ make check                         # lint + strict types + unit tests
 make sim-data SIM_CONFIG=configs/simulator/small.yaml   # dataset in about 1 s
 uv run riskpulse sim summary data/sim/small
 
+make sim-data                      # default 8-week dataset (4.47M transactions, ~20 s)
+make features                      # point-in-time feature backfill (~4 min)
+make baselines                     # train/calibrate/evaluate the baseline zoo (~3 min)
+make external-ulb                  # public ULB data from OpenML, pinned SHA-256
+
 make up                            # Kafka + Redis + Cassandra (~1.5 GB of RAM)
 make bootstrap                     # topics + Cassandra migrations (idempotent)
 make health
@@ -62,9 +71,24 @@ From [docs/BENCHMARKS.md](docs/BENCHMARKS.md), measured on an 8 GB M3 under memo
 | Dataset generation | 4.47M transactions (8 weeks, 50k customers) in **21 s**, 224 MB peak RSS, reproducible down to the byte |
 | Kafka production (`acks=all`, idempotent) | **59k events/s** maximum. At a sustained 10k/s: ack p50 6.4 ms, p99 39 ms |
 
-Fraud-detection metrics (PR-AUC, recall at fixed FPR, false-positive rate), scoring latency
-and pipeline throughput are reported from Phase 2 onwards, against the targets in
-[ARCHITECTURE §11](docs/ARCHITECTURE.md#11-engineering-targets).
+Detection quality, with a temporal split and label cutoff, thresholds fixed on validation,
+and 95 % card-level bootstrap CIs
+([full report](reports/phase2/simulator/REPORT.md)):
+
+| Model (simulator test weeks) | PR-AUC | Recall @ FPR 0.1 % | Realised FPR / recall at the 1 % threshold |
+|---|---|---|---|
+| HistGradientBoosting | 0.648 [0.597, 0.694] | 0.838 [0.809, 0.858] | 0.97 % / 0.913 |
+| Random forest | 0.629 [0.567, 0.680] | 0.822 [0.791, 0.847] | 0.88 % / 0.891 |
+| Logistic regression | 0.615 [0.553, 0.662] | 0.778 [0.743, 0.809] | 0.52 % / 0.862 |
+| Expert rules | 0.292 [0.244, 0.335] | 0.377 [0.341, 0.410] | 0.75 % / 0.497 |
+| Same HGB, naive random split (leaky) | 0.760 | n/a | n/a |
+| HGB on real ULB card data ([report](reports/phase2b/ulb/REPORT.md)) | 0.818 [0.733, 0.904] | 0.840 [0.758, 0.914] | 0.095 % / 0.840 (at the 0.1 % threshold) |
+
+PR-AUC is measured against labels as an operator sees them (delayed chargebacks, including
+friendly fraud). Against simulator ground truth, HGB reaches 0.905. Scoring latency is
+measured end to end from Phase 3 onwards. Component numbers (feature engine, model
+inference) are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and are labelled as such
+([ADR-0014](docs/adr/0014-benchmark-taxonomy.md)).
 
 ## Documentation
 

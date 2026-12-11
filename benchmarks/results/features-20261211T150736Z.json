@@ -1,0 +1,112 @@
+{
+  "host": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "cpu": "Apple M3",
+    "cpus": 8,
+    "python": "3.12.13",
+    "git_sha": "028110b"
+  },
+  "component": "reference feature engine (pure Python, single thread, in process)",
+  "dataset": "default",
+  "dataset_fingerprint": "34a90d77382a1bbaae38235cb5868f64072e0ddcb9bfd42ef30df8f08a28c1c6",
+  "days_replayed": 14,
+  "feature_spec_version": "1-ec90bfeb83",
+  "repeats": 3,
+  "best_of_repeats": {
+    "dedupe_on": {
+      "events": 1117582,
+      "events_per_s": 33564,
+      "n": 1117582,
+      "mean_us": 29.57,
+      "p50_us": 18.88,
+      "p95_us": 40.33,
+      "p99_us": 92.51,
+      "p999_us": 550.71,
+      "max_us": 2109652.79
+    },
+    "dedupe_off": {
+      "events": 1117582,
+      "events_per_s": 37767,
+      "n": 1117582,
+      "mean_us": 26.24,
+      "p50_us": 18.17,
+      "p95_us": 29.33,
+      "p99_us": 57.54,
+      "p999_us": 328.11,
+      "max_us": 1454272.42
+    }
+  },
+  "all_runs": {
+    "dedupe_on": [
+      {
+        "events": 1117582,
+        "events_per_s": 33564,
+        "n": 1117582,
+        "mean_us": 29.57,
+        "p50_us": 18.88,
+        "p95_us": 40.33,
+        "p99_us": 92.51,
+        "p999_us": 550.71,
+        "max_us": 2109652.79
+      },
+      {
+        "events": 1117582,
+        "events_per_s": 24427,
+        "n": 1117582,
+        "mean_us": 40.67,
+        "p50_us": 20.17,
+        "p95_us": 74.88,
+        "p99_us": 212.21,
+        "p999_us": 965.45,
+        "max_us": 4371269.71
+      },
+      {
+        "events": 1117582,
+        "events_per_s": 16041,
+        "n": 1117582,
+        "mean_us": 62.0,
+        "p50_us": 29.21,
+        "p95_us": 114.88,
+        "p99_us": 300.38,
+        "p999_us": 1311.15,
+        "max_us": 4208770.12
+      }
+    ],
+    "dedupe_off": [
+      {
+        "events": 1117582,
+        "events_per_s": 37767,
+        "n": 1117582,
+        "mean_us": 26.24,
+        "p50_us": 18.17,
+        "p95_us": 29.33,
+        "p99_us": 57.54,
+        "p999_us": 328.11,
+        "max_us": 1454272.42
+      },
+      {
+        "events": 1117582,
+        "events_per_s": 15043,
+        "n": 1117582,
+        "mean_us": 66.07,
+        "p50_us": 29.71,
+        "p95_us": 136.33,
+        "p99_us": 361.76,
+        "p999_us": 1392.73,
+        "max_us": 4603039.38
+      },
+      {
+        "events": 1117582,
+        "events_per_s": 23678,
+        "n": 1117582,
+        "mean_us": 41.97,
+        "p50_us": 23.67,
+        "p95_us": 63.5,
+        "p99_us": 137.71,
+        "p999_us": 674.66,
+        "max_us": 3059792.29
+      }
+    ]
+  },
+  "max_rss_mb": 1341.1
+}

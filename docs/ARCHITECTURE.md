@@ -163,8 +163,8 @@ Features fall into four tiers by **where they are computed** and **how fresh the
 | Tier | Computed by | Freshness | Examples |
 |---|---|---|---|
 | **T0 request** | Scorer, from the event alone | Exact | log amount, cyclical hour and day-of-week, MCC, channel, card-present, cross-border |
-| **T1 synchronous state** (card-scoped) | Scorer through an atomic Redis Lua script | Exact, including the current transaction | Count and sum per card over the last 1 min, 10 min and 1 h; seconds since the last transaction; distance and implied speed from the last location; first time this device was seen for the card; amount z-score against the card's running mean and variance (Welford) |
-| **T2 streaming aggregates** | Spark Structured Streaming → Redis | Seconds behind (micro-batch trigger of 1–2 s) | Distinct cards per device (24 h) and per IP (1 h); merchant volume (1 h); card spend over 7 and 30 days; merchant fraud rate from matured labels |
+| **T1 synchronous state** (card-scoped) | Scorer through an atomic Redis Lua script | Exact as of the card's previous transaction (features are read, then the current transaction is applied) | Count and spend per card over 10 min, 1 h and 24 h; sub-$5 probe count; distinct merchants in 1 h; seconds since the last transaction; distance and implied speed from the last location and from the card's centroid; new device / merchant / country for the card; amount z-score against the card's running mean and variance (Welford); hour-of-day deviation |
+| **T2 streaming aggregates** | Spark Structured Streaming → Redis | Seconds behind; modelled offline as a fixed 10 s lag | Distinct cards per device and per IP (24 h); merchant volume (1 h); card count and spend over 7 days; merchant chargeback rate over 30 days (smoothed, from labels as they arrive) |
 | **T3 profile** | Spark batch, nightly | Hours | Customer tenure, spending mix by category, typical active hours |
 
 **Why split T1 from T2, and why Spark doesn't compute velocity features:** card-testing and
@@ -194,16 +194,20 @@ the hash tag, and the scope of T1 state are all the card, by design.
 **Training/serving consistency.** This is the most common source of silent failure in fraud
 ML. Four mechanisms prevent it:
 
-1. **A single feature spec** (`features/spec.py`): name, tier, window, dtype and default for
-   every feature. The vector layout used by Python, C++ and the models is generated from it.
-2. **Point-in-time backfill:** Spark batch replays history in event-time order, using exactly
-   the online T1 semantics. T2 features are as-of joined with a configurable staleness lag, so
-   training sees the same freshness serving does.
+1. **A single feature spec** (`features/spec.py`): name, tier, kind and default for every
+   feature, plus every window and parameter, hashed into `FEATURE_SPEC_VERSION`. The vector
+   layout used by Python, C++ and the models comes from it.
+2. **Point-in-time backfill by replay** ([ADR-0009](adr/0009-feature-semantics-and-point-in-time-correctness.md)):
+   the reference engine (`features/engine.py`) *is* the specification. Backfill replays
+   history through it in canonical order, so every transaction's features come from the state
+   before it. T2 uses only events and labels at least 10 s old, as served. There are no
+   hand-written as-of joins. Spark arrives in Phase 3 for streaming T2 and is parity-tested
+   against this engine.
 3. **Feature logging:** every scored transaction stores the feature vector it was scored
    with. Retraining on an unchanged feature set uses these logged vectors, which removes skew
    by construction. Backfill is needed only for new features.
 4. **Parity tests in CI:** a fixed event sequence is replayed through the online path (Redis
-   and the scorer) and the offline path (Spark), and every feature must match within 1e-6.
+   and the scorer, Spark T2) and the reference engine, and every feature must match within 1e-6.
    C++ is property-tested (Hypothesis) against the Python reference implementation.
 
 ---
@@ -212,9 +216,10 @@ ML. Four mechanisms prevent it:
 
 | Model | Library | Role |
 |---|---|---|
-| Logistic regression (class-weighted, scaled) | scikit-learn | Interpretable lower bound for performance |
+| Logistic regression (scaled, one-hot MCC, sample-weighted) | scikit-learn | Interpretable lower bound for performance |
 | `HistGradientBoostingClassifier` | scikit-learn | Main supervised model, strong on tabular data |
 | Isolation Forest | scikit-learn | Unsupervised anomaly baseline |
+| Expert rules, amount-only LR, prior, random forest | scikit-learn / Python | Phase 2 reference points: each step's gain is attributable |
 | Deep tabular classifier (MLP with embeddings for MCC and hashed merchant) | TensorFlow / Keras | Learns interactions and categorical structure |
 | Autoencoder trained on legitimate traffic only | TensorFlow / Keras | Reconstruction error as a **novelty** score, for fraud the labels haven't covered |
 | Stacker (logistic regression over GBM logit, DNN logit, AE score) | scikit-learn | Combined, **calibrated** probability |
@@ -222,16 +227,21 @@ ML. Four mechanisms prevent it:
 - **Imbalance:** class weights, plus optional negative down-sampling with weight correction.
   **Not SMOTE.** Synthetic points interpolated between temporal and velocity features don't
   correspond to real behaviour, and oversampling distorts calibration.
-- **Validation:** **out-of-time split** (train on weeks 1–6, validate on week 7, test on
-  week 8). A random split leaks future behaviour into training and inflates every metric. The
-  stacker is fit on the validation fold, never the training fold.
+- **Validation:** **out-of-time split with a label cutoff**
+  ([ADR-0010](adr/0010-temporal-validation-and-label-maturity.md)): burn-in days 0–6, train
+  7–27, validation 28–34, a gap week, and test 42–55. Train and validation see only labels
+  that arrived before day 42 (training time). A random split leaks future behaviour into
+  training and inflates every metric (measured: PR-AUC 0.76 against 0.65). The stacker is fit
+  on the validation fold, never the training fold.
 - **Decision policy:** two thresholds (review, decline) chosen on validation to meet an FPR
   budget, for example a decline FPR ≤ 0.1% and a review FPR ≤ 1%. A small explicit rules
   layer handles hard cases such as implied travel speed above 1,000 km/h. Real systems combine
   rules and models, and rules give a safe fallback.
-- **Metrics (each with a bootstrap 95% CI):** PR-AUC (average precision), fraud recall at FPR
-  0.5% and 1%, FPR at the operating threshold, precision at an alert budget, Brier score and
-  reliability curve, and **dollar-weighted recall** (the share of fraud *amount* caught).
+- **Metrics** ([ADR-0011](adr/0011-evaluation-methodology.md), card-cluster bootstrap 95% CIs):
+  PR-AUC (average precision), recall at FPR 0.1/0.5/1%, *realised* FPR and recall at
+  thresholds fixed on validation, precision at an alert budget, adaptive ECE, Brier, and
+  **dollar-weighted recall** (the share of fraud *amount* caught). Calibration:
+  [ADR-0012](adr/0012-probability-calibration.md).
 - **TensorFlow on the hot path:** calling Keras `model.predict` costs milliseconds per call
   in overhead alone. TF is used to *train*, the trained weights are exported to the C++
   engine for low-latency serving, and a SavedModel is also exported for the SageMaker path.
@@ -421,15 +431,15 @@ invariants (no transaction lost, no double-counted velocity state).
 These are *targets to be validated*, not results. Measured numbers go into
 `docs/BENCHMARKS.md` together with the hardware, the configuration, and the commit.
 
-| Metric | Target | Measured by |
-|---|---|---|
-| PR-AUC, out-of-time test set | ≥ 0.85, reported alongside each baseline | Evaluation harness |
-| Fraud recall at 1% FPR | ≥ 0.85 | Evaluation harness |
-| FPR at the decline threshold | ≤ 0.5% | Evaluation harness |
-| `rp_native` features + inference, one transaction | p99 ≤ 50 µs | `benchmarks/native` |
-| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/scoring` |
-| `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test |
-| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/stream` |
+| Metric | Target | Measured by | Status (Phase 2, simulator, HGB) |
+|---|---|---|---|
+| PR-AUC, out-of-time test set | ≥ 0.85, reported alongside each baseline | Evaluation harness | **0.905** against ground truth; **0.648** [0.597, 0.694] against operator-visible labels. The target was written without distinguishing the two. The gap is label noise and unreported fraud, not ranking ([ADR-0010](adr/0010-temporal-validation-and-label-maturity.md)) |
+| Fraud recall at 1% FPR | ≥ 0.85 | Evaluation harness | ✅ 0.913 at a realised FPR of 0.97 % (threshold fixed on validation) |
+| FPR at the decline threshold | ≤ 0.5% | Evaluation harness | ✅ 0.079 % realised at the 0.1 % decline threshold (recall 0.816) |
+| `rp_native` features + inference, one transaction | p99 ≤ 50 µs | `benchmarks/native` | Phase 5 |
+| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/scoring` | Phase 3 |
+| `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test | Phase 5 |
+| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/stream` | Phase 3 |
 
 ---
 
@@ -503,10 +513,11 @@ RiskPulse/
 │   ├── config/        # typed settings (pydantic-settings), one per environment
 │   ├── schemas/       # event contracts (Pydantic), versioned
 │   ├── simulator/     # agent-based generator, fraud scenarios, drift schedule
-│   ├── features/      # feature spec, Python reference implementation, Lua scripts
+│   ├── features/      # feature spec, reference engine (executable spec), backfill, Lua scripts
 │   ├── streaming/     # Spark jobs (T2 streaming, backfill, training extracts)
 │   ├── storage/       # Redis and Cassandra clients, CQL migrations
-│   ├── models/        # sklearn, TF, stacker, export to native, registry
+│   ├── ml/            # splits, metrics, calibration, model zoo, experiment, registry
+│   ├── external/      # public-dataset registry and adapters (Phase 2b)
 │   ├── scoring/       # scoring core, decision policy, Kafka worker
 │   ├── api/           # FastAPI app
 │   ├── monitoring/    # PSI/KS, label-based metrics, Prometheus exporters

@@ -18,9 +18,23 @@ biggest risks first**:
 |---|---|
 | 0 Foundations | ✅ Done (2026-12-10) |
 | 1 Simulator and event contracts | ✅ Done (2026-12-10) |
-| 2 Features, offline pipeline, baselines | Next |
-| 2b Independent dataset validation | Planned |
+| 2 Features, offline pipeline, baselines | ✅ Done (2026-12-11) |
+| 2b Independent dataset validation | ✅ ULB done; TabFormer / IEEE-CIS adapters ready, awaiting the user's download |
 | 3–8 | Planned |
+
+### Pending verification (carried forward, not yet run)
+
+These items are written and unit-tested, but they have **not** been executed against their real
+targets. They are not claimed as results anywhere in the docs.
+
+| Item | Why it is pending | How to close it |
+|---|---|---|
+| Integration tests for migration `0002_label_merchant.cql` (`ALTER TABLE ... ADD IF NOT EXISTS merchant_id`) and the `merchant_id` label field through Kafka and Cassandra | On 2026-12-11 the dev host's Docker VM (3.9 GB) was shared with another project's stack, and host swap was nearly exhausted. Starting Kafka and Cassandra risked starving it. | `make up && make bootstrap && make test-integration`; also runs in CI's integration job on every push |
+| TabFormer evaluation (Phase 2b) | The dataset is a manual download under IBM's terms | `riskpulse external prepare tabformer && riskpulse external run tabformer` |
+| IEEE-CIS evaluation (Phase 2b) | Needs the user to accept Kaggle's competition rules; the project never uses anyone's Kaggle credentials | Same commands with `ieee_cis` |
+
+Public-dataset runs are **evaluations of the frozen Phase 2 protocol**, not tuning rounds. Their
+results do not feed back into Phase 2 model choices.
 
 ## Cross-cutting tracks (every phase contributes)
 
@@ -28,7 +42,7 @@ biggest risks first**:
 |---|---|---|
 | **Replay safety** | Every new state mutation ships with a duplicate-delivery test | [ADR-0006](adr/0006-replay-safety.md) |
 | **Observability** | Every new component exports RED metrics and `build_info`, and appears on a provisioned dashboard before it counts as done | [ADR-0008](adr/0008-observability.md) |
-| **Model versioning and rollback** | From Phase 2 on, every trained model is an immutable bundle with a model card, including baselines. Registry and rollback land in Phase 5; automatic rollback in Phase 6 | [ADR-0007](adr/0007-model-versioning-and-rollback.md) |
+| **Model versioning and rollback** | From Phase 2 on, every trained model is an immutable bundle with a model card. The file registry (content-hashed bundles, stages, atomic rollback) exists since Phase 2; hot reload in serving lands in Phase 5, automatic rollback in Phase 6 | [ADR-0007](adr/0007-model-versioning-and-rollback.md) |
 | **Measured claims** | Every performance number links to a JSON result in `benchmarks/results/` | [BENCHMARKS.md](BENCHMARKS.md) |
 | **CI/CD** | Lint, strict types, unit tests (coverage ≥ 85%), integration tests against live services, image build, CodeQL. Images go to GHCR from `main` and from tags | `.github/workflows/` |
 
@@ -66,43 +80,68 @@ pacing, resume, and background prefetch. See [SIMULATOR.md](SIMULATOR.md).
 | Determinism | same seed gives identical output | ✅ byte-identical Parquet (tested), and legitimate traffic is independent of the fraud config (tested) |
 | Scenario signatures | each scenario detectable by its intended feature tier | ✅ one test per signature |
 
-## Phase 2 — Feature spec, offline features, baseline models
+## Phase 2 — Feature spec, offline features, baseline models ✅
 
-- `features/spec.py`: the single source of truth for every T0–T3 feature.
-- Python reference implementation of the T1 semantics (bucketed windows, Welford, haversine,
-  device novelty).
-- Spark batch backfill: point-in-time-correct T1 replay, T2 as-of join with simulated
-  staleness, T3 profiles. Spark SQL is used for the aggregate definitions.
-- Evaluation harness: out-of-time split, PR-AUC, recall at FPR, FPR at threshold,
-  precision at k, calibration, dollar-weighted recall, bootstrap confidence intervals, and an
-  HTML/Markdown report.
-- Baselines: logistic regression, HistGradientBoosting, Isolation Forest.
-- **Simulator calibration loop:** if the baselines score near 1.0, the problem is too easy.
-  Tune the overlap and label noise until the logistic regression is clearly beaten by the
-  GBM and neither is perfect.
+What was built, and where it departs from the original plan:
 
-**Exit criteria:** a reproducible `make train-baseline` produces an evaluation report, the
-GBM meets the PR-AUC target or the gap is understood, and the Python reference matches the
-Spark backfill on a fixed sample.
+- `features/spec.py`: 34 features (T0 8, T1 20, T2 6) and every semantic parameter,
+  hashed into `FEATURE_SPEC_VERSION`.
+- `features/engine.py`: the **reference engine is the executable specification**
+  ([ADR-0009](adr/0009-feature-semantics-and-point-in-time-correctness.md)). Backfill replays
+  history through it, so point-in-time correctness holds by construction. *Change from
+  plan:* the backfill is this engine, not Spark. Spark would have been a second
+  implementation to keep equivalent, and there is no JDK and no memory headroom on the host.
+  The Spark T2 job (Phase 3) is parity-tested against the engine instead.
+- T3 profile features are deferred to Phase 3 with the streaming path. The baselines show
+  T0+T1+T2 already saturate most scenarios.
+- `LabelEvent.merchant_id` (additive contract change plus migration 0002) enables the
+  merchant chargeback-rate feature.
+- Temporal protocol with label cutoff and maturity
+  ([ADR-0010](adr/0010-temporal-validation-and-label-maturity.md)); metrics, operating points
+  and card-cluster bootstrap ([ADR-0011](adr/0011-evaluation-methodology.md)); calibration by
+  temporal cross-fit ([ADR-0012](adr/0012-probability-calibration.md)).
+- Model zoo: prior, amount-only LR, expert rules, LR, random forest, HGB (with T0 / T0+T1 tier
+  ablations), isolation forest. Ablations: oracle labels and a naive random split.
+- File model registry: content-hashed bundles, model cards, stages, atomic rollback,
+  feature-spec compatibility check (ADR-0007, CLI `riskpulse models ...`).
 
-## Phase 2b — Independent dataset validation
+| Exit criterion | Result |
+|---|---|
+| Reproducible report | ✅ `make features baselines` regenerates [reports/phase2/simulator/REPORT.md](../reports/phase2/simulator/REPORT.md) (re-run gives identical metrics) |
+| Point-in-time correctness and leakage tests | ✅ future-perturbation property test, staleness boundary, label-visibility and dedupe tests |
+| GBM meets target or the gap is understood | ✅ HGB test PR-AUC **0.648 [0.597, 0.694]** on eventual labels (0.905 against ground truth), recall **91.3 %** at a realised FPR of 0.97 % (target 1 %). The gap to ground truth is understood: unreported fraud counts as false positives and friendly fraud is unpredictable |
+| Problem not too easy | ✅ PR-AUC well below 1; mimicry is detected at 8 % by LR and 67 % by HGB; rules reach 0.29 |
+| Python reference matches Spark | ↪ moved to Phase 3 (Spark T2 job parity test), per ADR-0009 |
 
-See [ADR-0005](adr/0005-simulator-and-external-validation.md) §4.
+Findings worth carrying forward:
+- **Champion selection is noisy.** On validation PR-AUC, LR, RF and HGB are within 0.007
+  (about 1,000 positives). The pre-registered rule picked LR, which is the weakest of the
+  three on test at the 0.1 % operating point (recall 0.78 against 0.84). From Phase 4, the
+  promotion gate uses validation recall at the decline-FPR operating point with a paired
+  bootstrap. This change is made *after* seeing these results, and is recorded here as such.
+- **T2 adds little on this simulator** (HGB 0.648 with T2 against 0.652 without, within the
+  CI) but lifts mimicry (0.61 → 0.67) and ring (0.95 → 0.97) recall.
+- **Calibration under immature labels** underpredicts by about 9 % (ADR-0010).
+- **Isotonic ties** cost HGB 0.015 PR-AUC relative to its raw score (ADR-0012).
+- **Single-row scikit-learn inference is overhead-bound.** HGB takes 12.5 ms p50 per row
+  with default OpenMP threads and about 0.8 ms with one thread (docs/BENCHMARKS.md).
+  Phase 3 pins scorer threads and batches micro-batches from the consumer.
 
-- Download scripts that use the user's own credentials. Each dataset's license and terms are
-  recorded and checked before use. Data is never committed, and checksums go into a
-  manifest.
-- Adapters: **IBM TabFormer** maps to `TransactionEvent`, so the full feature pipeline runs on
-  data from an independent generator. **IEEE-CIS** (real e-commerce) and **ULB** (real
-  card transactions, PCA-anonymised) run through the same training and evaluation harness
-  on their native features.
-- A report compares the model ranking, PR-AUC and recall at fixed FPR, and calibration across
-  the simulator and each external dataset. Large disagreements are investigated, never
-  tuned away.
+## Phase 2b — Independent dataset validation ✅ (ULB) / ready (TabFormer, IEEE-CIS)
 
-**Exit criteria:** `make validate-external` reproduces the comparison report for each
-dataset the user has downloaded, and the report states clearly which conclusions hold
-beyond the simulator.
+[ADR-0013](adr/0013-public-dataset-validation.md). A dataset registry records licence,
+citation and a pinned SHA-256. Data stays under `data/external/` and is never committed.
+
+| Dataset | Status | Result |
+|---|---|---|
+| ULB credit card (OpenML 1597) | ✅ run | HGB PR-AUC **0.818 [0.733, 0.904]**, RF 0.794, LR 0.684, IF 0.040; time-blind split 0.904. Same family ranking and same direction of split optimism as the simulator ([report](../reports/phase2b/ulb/REPORT.md)) |
+| IBM TabFormer | adapter + tests | needs a manual download: `riskpulse external prepare tabformer` then `riskpulse external run tabformer` |
+| IEEE-CIS | adapter + tests | needs Kaggle rules acceptance by the user; same commands with `ieee_cis` |
+
+What holds beyond the simulator: gradient boosting > random forest > linear > unsupervised;
+time-blind evaluation inflates PR-AUC by about 0.1; Platt calibration after a temporal
+split gives ECE ≤ 0.0003. What does not transfer: absolute PR-AUC (it depends on
+the label definition and prevalence of each dataset).
 
 ## Phase 3 — Streaming path, end to end
 
@@ -110,7 +149,8 @@ beyond the simulator.
   Hash-tagged keys.
 - Spark Structured Streaming job: T2 windowed aggregates from `txn.raw` and `txn.labels` to
   Redis through `foreachBatch` (idempotent by `batch_id`), with checkpointing.
-- Scoring worker: consume, validate, fetch features, score (Python model for now), decide,
+- Scoring worker: consume, validate, fetch features, score (Python model for now; one
+  inference thread per worker, micro-batched per poll), decide,
   produce to `txn.scored`, then commit. DLQ handling. Graceful shutdown and rebalance
   handling.
 - Persistence writer: Kafka to Cassandra, async with prepared statements and backpressure.

@@ -1,0 +1,83 @@
+{
+  "host": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "cpu": "Apple M3",
+    "cpus": 8,
+    "python": "3.12.13",
+    "git_sha": "028110b"
+  },
+  "component": "model + calibrator inference (scikit-learn, in process, 1 thread for RF; HGB uses OpenMP)",
+  "dataset": "default",
+  "dataset_fingerprint": "34a90d77382a1bbaae38235cb5868f64072e0ddcb9bfd42ef30df8f08a28c1c6",
+  "feature_spec_version": "1-ec90bfeb83",
+  "models": {
+    "rules": {
+      "single_row": {
+        "n": 3000,
+        "mean_us": 39.93,
+        "p50_us": 39.92,
+        "p95_us": 40.29,
+        "p99_us": 40.71,
+        "p999_us": 45.92,
+        "max_us": 49.38
+      },
+      "batch": {
+        "rows_per_s_batch_1": 24698,
+        "rows_per_s_batch_32": 820322,
+        "rows_per_s_batch_1024": 15973549,
+        "rows_per_s_batch_65536": 8971272
+      }
+    },
+    "logreg": {
+      "single_row": {
+        "n": 3000,
+        "mean_us": 469.16,
+        "p50_us": 369.29,
+        "p95_us": 411.83,
+        "p99_us": 441.09,
+        "p999_us": 953.12,
+        "max_us": 281606.29
+      },
+      "batch": {
+        "rows_per_s_batch_1": 2576,
+        "rows_per_s_batch_32": 80148,
+        "rows_per_s_batch_1024": 1899919,
+        "rows_per_s_batch_65536": 3724953
+      }
+    },
+    "random_forest": {
+      "single_row": {
+        "n": 3000,
+        "mean_us": 3664.79,
+        "p50_us": 3641.62,
+        "p95_us": 3833.9,
+        "p99_us": 4138.63,
+        "p999_us": 5145.81,
+        "max_us": 9958.96
+      },
+      "batch": {
+        "rows_per_s_batch_1": 247,
+        "rows_per_s_batch_32": 6600,
+        "rows_per_s_batch_1024": 74492,
+        "rows_per_s_batch_65536": 86263
+      }
+    },
+    "hgb": {
+      "single_row": {
+        "n": 3000,
+        "mean_us": 13693.57,
+        "p50_us": 12473.38,
+        "p95_us": 18950.36,
+        "p99_us": 39891.88,
+        "p999_us": 146138.29,
+        "max_us": 219593.29
+      },
+      "batch": {
+        "rows_per_s_batch_1": 47,
+        "rows_per_s_batch_32": 2465,
+        "rows_per_s_batch_1024": 65040,
+        "rows_per_s_batch_65536": 211541
+      }
+    }
+  }
+}

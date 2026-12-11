@@ -40,7 +40,7 @@ def version() -> None:
 
 
 def _load_sim_config(config: Path, seed: int | None, days: int | None, customers: int | None):  # type: ignore[no-untyped-def]
-    from riskpulse.simulator.config import SimulatorConfig  # noqa: PLC0415 - fast CLI startup
+    from riskpulse.simulator.config import SimulatorConfig
 
     return SimulatorConfig.from_yaml(
         config, seed=seed, days=days, **{"population.n_customers": customers}
@@ -57,7 +57,7 @@ def sim_generate(
     overwrite: Annotated[bool, typer.Option(help="Replace an existing dataset")] = False,
 ) -> None:
     """Generate a reproducible Parquet dataset (with manifest)."""
-    from riskpulse.simulator.sinks.parquet import generate_dataset  # noqa: PLC0415
+    from riskpulse.simulator.sinks.parquet import generate_dataset
 
     cfg = _load_sim_config(config, seed, days, customers)
     manifest = generate_dataset(cfg, out, overwrite=overwrite)
@@ -86,16 +86,16 @@ def sim_stream(
     customers: CustOpt = None,
 ) -> None:
     """Stream the simulation into Kafka (txn.raw + txn.labels) in event-time order."""
-    from confluent_kafka import Producer  # noqa: PLC0415
+    from confluent_kafka import Producer
 
-    from riskpulse.observability.metrics import build_info, serve_metrics  # noqa: PLC0415
-    from riskpulse.simulator.pacing import (  # noqa: PLC0415
+    from riskpulse.observability.metrics import build_info, serve_metrics
+    from riskpulse.simulator.pacing import (
         Pacer,
         RatePacer,
         SpeedupPacer,
         UnpacedPacer,
     )
-    from riskpulse.simulator.sinks.kafka import KafkaStreamer, producer_config  # noqa: PLC0415
+    from riskpulse.simulator.sinks.kafka import KafkaStreamer, producer_config
 
     if rate is not None and speedup is not None:
         raise typer.BadParameter("use either --rate or --speedup, not both")
@@ -138,10 +138,10 @@ def sim_stream(
 @sim_app.command("summary")
 def sim_summary(path: Annotated[Path, typer.Argument(exists=True, file_okay=False)]) -> None:
     """Summarise a generated dataset: volumes, fraud mix, label delay."""
-    import pyarrow.compute as pc  # noqa: PLC0415
-    import pyarrow.dataset as ds  # noqa: PLC0415
+    import pyarrow.compute as pc
+    import pyarrow.dataset as ds
 
-    from riskpulse.simulator.sinks.parquet import load_manifest  # noqa: PLC0415
+    from riskpulse.simulator.sinks.parquet import load_manifest
 
     manifest = load_manifest(path)
     truth = ds.dataset(path / "ground_truth", format="parquet", partitioning="hive").to_table()
@@ -169,7 +169,7 @@ def infra_bootstrap(
     cassandra: Annotated[bool, typer.Option(help="Apply Cassandra migrations")] = True,
 ) -> None:
     """Idempotently provision Kafka topics and apply Cassandra migrations."""
-    from riskpulse.infra.bootstrap import bootstrap_cassandra, bootstrap_kafka  # noqa: PLC0415
+    from riskpulse.infra.bootstrap import bootstrap_cassandra, bootstrap_kafka
 
     settings = get_settings()
     if kafka:
@@ -181,10 +181,212 @@ def infra_bootstrap(
 @infra_app.command("health")
 def infra_health() -> None:
     """Check connectivity to Kafka, Redis and Cassandra. Exit code 1 if any is down."""
-    from riskpulse.infra.bootstrap import check_health  # noqa: PLC0415
+    from riskpulse.infra.bootstrap import check_health
 
     results = check_health(get_settings())
     for r in results:
         typer.echo(f"{'OK ' if r.ok else 'FAIL'} {r.component:10s} {r.detail}")
     if not all(r.ok for r in results):
         sys.exit(1)
+
+
+# --------------------------------------------------------------------------- features / ML
+# ML imports are lazy: scikit-learn is the optional ``ml`` extra.
+features_app = typer.Typer(no_args_is_help=True, help="Feature engineering")
+train_app = typer.Typer(no_args_is_help=True, help="Model training and evaluation")
+models_app = typer.Typer(no_args_is_help=True, help="Model registry: stages and rollback")
+app.add_typer(features_app, name="features")
+app.add_typer(train_app, name="train")
+app.add_typer(models_app, name="models")
+
+RegistryOpt = Annotated[Path, typer.Option("--registry", help="Model registry root")]
+DEFAULT_REGISTRY = Path("models/registry")
+
+
+def _days(value: str) -> tuple[int, int]:
+    a, _, b = value.partition(":")
+    return int(a), int(b)
+
+
+@features_app.command("backfill")
+def features_backfill(
+    dataset: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
+    out: Annotated[Path, typer.Option("--out", "-o", help="Feature output directory")],
+) -> None:
+    """Replay a dataset through the reference feature engine (point-in-time correct)."""
+    from riskpulse.features.backfill import backfill
+
+    m = backfill(dataset, out)
+    m.pop("features")
+    typer.echo(json.dumps(m, indent=2))
+
+
+@train_app.command("baselines")
+def train_baselines(
+    features: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
+    report_dir: Annotated[Path, typer.Option("--report-dir", help="Where to write reports")],
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+    train: Annotated[str, typer.Option(help="Train days start:end (end exclusive)")] = "7:28",
+    valid: Annotated[str, typer.Option(help="Validation days start:end")] = "28:35",
+    test: Annotated[str, typer.Option(help="Test days start:end")] = "42:56",
+    cutoff: Annotated[int, typer.Option(help="Label cutoff day (= training time)")] = 42,
+    neg_rate: Annotated[float, typer.Option(help="Training negative sampling rate")] = 0.2,
+    n_boot: Annotated[int, typer.Option(help="Bootstrap replicates for CIs")] = 200,
+    seed: Annotated[int, typer.Option(help="Random seed")] = 0,
+    ablations: Annotated[bool, typer.Option(help="Run oracle and naive-split ablations")] = True,
+) -> None:
+    """Train, calibrate and evaluate the baseline zoo under the temporal protocol."""
+    from riskpulse.ml.data import TemporalSplit
+    from riskpulse.ml.experiment import ExperimentConfig, run_experiment
+
+    cfg = ExperimentConfig(
+        split=TemporalSplit(_days(train), _days(valid), _days(test), cutoff),
+        neg_sample_rate=neg_rate,
+        seed=seed,
+        n_boot=n_boot,
+        run_ablations=ablations,
+    )
+    r = run_experiment(features, report_dir, registry, cfg)
+    typer.echo(
+        json.dumps(
+            {
+                "champion": r["champion"],
+                "bundle": r.get("registered_bundle"),
+                "report": str(report_dir / "REPORT.md"),
+                "wall_seconds": r["wall_seconds"],
+            },
+        )
+    )
+
+
+@models_app.command("list")
+def models_list(registry: RegistryOpt = DEFAULT_REGISTRY) -> None:
+    """List registered bundles with their stage."""
+    from riskpulse.ml.registry import Registry
+
+    reg = Registry(registry)
+    champion = reg.champion()
+    for path in sorted((registry / "bundles").iterdir()):
+        if path.name.startswith("."):
+            continue
+        b = reg.get(path.name)
+        mark = "*" if b.bundle_id == champion else " "
+        typer.echo(
+            f"{mark} {b.bundle_id} {reg.stage_of(b.bundle_id)!s:10s} {b.card.get('model', '?'):18s}"
+            f" spec={b.card['feature_spec_version']} at={b.card['registered_at']}"
+        )
+
+
+@models_app.command("promote")
+def models_promote(
+    bundle_id: str,
+    stage: Annotated[str, typer.Option(help="candidate | shadow | champion")] = "champion",
+    reason: Annotated[str, typer.Option(help="Why (recorded in history)")] = "",
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+) -> None:
+    """Move a bundle to a stage. Promoting a champion demotes the current one."""
+    from riskpulse.ml.registry import Registry, Stage
+
+    Registry(registry).promote(bundle_id, Stage(stage), reason=reason)
+    typer.echo(f"{bundle_id} -> {stage}")
+
+
+@models_app.command("rollback")
+def models_rollback(
+    reason: Annotated[str, typer.Option(help="Why (recorded in history)")],
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+) -> None:
+    """Restore the previous champion (atomic pointer flip)."""
+    from riskpulse.ml.registry import Registry
+
+    typer.echo(f"champion is now {Registry(registry).rollback(reason=reason)}")
+
+
+# --------------------------------------------------------------------------- external data
+external_app = typer.Typer(no_args_is_help=True, help="Public datasets (Phase 2b validation)")
+app.add_typer(external_app, name="external")
+
+
+@external_app.command("list")
+def external_list() -> None:
+    """Show registered public datasets, licences and whether they are present locally."""
+    from riskpulse.external.registry import DATASETS, DatasetUnavailableError, verify
+
+    for ds in DATASETS.values():
+        try:
+            verify(ds)
+            status = "present"
+        except DatasetUnavailableError:
+            status = "missing"
+        typer.echo(f"{ds.name:10s} {ds.acquisition:9s} {status:8s} {ds.title}")
+        typer.echo(f"{'':10s} licence: {ds.licence}")
+
+
+@external_app.command("fetch")
+def external_fetch(name: str) -> None:
+    """Download an automatically fetchable dataset and verify its pinned SHA-256."""
+    from riskpulse.external.registry import DATASETS, fetch
+
+    typer.echo(str(fetch(DATASETS[name])))
+
+
+@external_app.command("prepare")
+def external_prepare(
+    name: Annotated[str, typer.Argument(help="tabformer | ieee_cis")],
+    label_delay_days: Annotated[float, typer.Option(help="Assumed report delay")] = 30.0,
+    start: Annotated[str | None, typer.Option(help="TabFormer window start (ISO date)")] = None,
+    end: Annotated[str | None, typer.Option(help="TabFormer window end (ISO date)")] = None,
+    max_users: Annotated[int | None, typer.Option(help="TabFormer: keep users < N")] = None,
+) -> None:
+    """Convert a manually downloaded dataset to the canonical layout."""
+    from riskpulse.external import adapters
+    from riskpulse.external.registry import DATASETS, dataset_dir, verify
+
+    ds = DATASETS[name]
+    sources = verify(ds)
+    d = dataset_dir(name)
+    if name == "tabformer":
+        df = adapters.tabformer_frame(d / ds.files[0], start=start, end=end, max_users=max_users)
+        params = {"start": start, "end": end, "max_users": max_users}
+    elif name == "ieee_cis":
+        df = adapters.ieee_frame(d / ds.files[0], d / ds.files[1])
+        params = {}
+    else:
+        raise typer.BadParameter(f"{name} has no transaction-level adapter")
+    m = adapters.write_canonical(
+        df, d / "canonical", dataset=name, sources=sources,
+        label_delay_days=label_delay_days, params=params,
+    )  # fmt: skip
+    typer.echo(json.dumps({k: m[k] for k in ("dataset", "rows", "frauds", "days")}))
+
+
+@external_app.command("run")
+def external_run(
+    name: str,
+    report_root: Annotated[Path, typer.Option(help="Report root")] = Path("reports/phase2b"),
+    n_boot: Annotated[int, typer.Option(help="Bootstrap replicates")] = 200,
+) -> None:
+    """Run the Phase 2 protocol on a public dataset and write its report."""
+    from riskpulse.external.registry import dataset_dir
+    from riskpulse.simulator.sinks.parquet import load_manifest
+
+    if name == "ulb":
+        from riskpulse.external.ulb import run_ulb
+
+        r = run_ulb(report_root / name, n_boot=n_boot)
+        typer.echo(json.dumps({"champion": r["champion"], "wall_seconds": r["wall_seconds"]}))
+        return
+
+    from riskpulse.external.adapters import split_days_for
+    from riskpulse.features.backfill import backfill
+    from riskpulse.ml.data import TemporalSplit
+    from riskpulse.ml.experiment import ExperimentConfig, run_experiment
+
+    canonical = dataset_dir(name) / "canonical"
+    man = load_manifest(canonical)
+    tr, va, te, cutoff = split_days_for(man["days"], man["label_delay_days"])
+    features = dataset_dir(name) / "features"
+    backfill(canonical, features)
+    cfg = ExperimentConfig(split=TemporalSplit(tr, va, te, cutoff), n_boot=n_boot)
+    r = run_experiment(features, report_root / name, None, cfg)
+    typer.echo(json.dumps({"champion": r["champion"], "wall_seconds": r["wall_seconds"]}))

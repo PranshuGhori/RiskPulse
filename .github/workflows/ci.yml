@@ -27,7 +27,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - run: uv sync
+      - run: uv sync --extra ml
       - run: uv lock --check
         env: { UV_FROZEN: "false" }  # --check must compare against pyproject.toml
       - run: uv run ruff format --check .
@@ -43,7 +43,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - run: uv sync
+      - run: uv sync --extra ml
       - name: pytest (coverage gate 85%)
         run: >-
           uv run pytest tests/unit
@@ -68,7 +68,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - run: uv sync
+      - run: uv sync --extra ml
       - name: Validate compose file (all profiles)
         run: docker compose -f infra/docker-compose.yml --profile core --profile observability --profile app config -q
       - name: Start core stack
