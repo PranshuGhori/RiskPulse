@@ -125,3 +125,47 @@ def test_experiment_end_to_end(features_dir: Path, tmp_path: Path) -> None:
     r2 = run_experiment(features_dir, tmp_path / "report2", tmp_path / "registry", cfg)
     assert r2["ledger"]["already_burned"] is True
     assert len(ledger.read_text().splitlines()) == 2
+
+
+@pytest.mark.filterwarnings("ignore::DeprecationWarning", "ignore::FutureWarning")
+def test_experiment_with_deep_models_and_ensemble(features_dir: Path, tmp_path: Path) -> None:
+    pytest.importorskip("tensorflow")
+    ledger = tmp_path / "ledger.jsonl"
+    cfg = ExperimentConfig(split=SPLIT, n_boot=20, n_jobs=1, ledger=str(ledger), deep=True)
+    r = run_experiment(features_dir, tmp_path / "report", tmp_path / "registry", cfg)
+    assert {"mlp", "autoencoder", "ensemble"} <= set(r["models"])
+    assert len(r["models"]["mlp"]["selection"]["trials"]) == 3
+    sel = r["models"]["ensemble"]["selection"]
+    assert set(sel["stacker_coefficients"]) == {"hgb", "mlp", "autoencoder", "intercept"}
+    assert sel["valid_pr_auc_kind"].startswith("out-of-fold")
+    evb = r["promotion"]["ensemble_vs_best_single"]
+    assert evb["best_single_by_pr_auc"] in {"logreg", "hgb", "random_forest", "mlp"}
+    # every eligible candidate carries a decision policy; T0-only models never get rules
+    assert r["models"]["hgb_t0"]["calibration"]["decision_policy"]["reason"] == (
+        "no rules configured"
+    )
+    assert "enabled" in r["models"]["ensemble"]["calibration"]["decision_policy"]
+    nov = r["ablations"]["novelty"]
+    assert nov["types"]
+    for d in nov["types"].values():
+        assert set(d["held_out"]) == {
+            "hgb", "mlp", "autoencoder", "ensemble_without_ae", "ensemble",
+        }  # fmt: skip
+        assert d["train_rows_removed"] >= 0
+    text = (tmp_path / "report" / "REPORT.md").read_text()
+    assert "Phase 4 networks and stacked ensemble" in text
+    assert "Novelty ablation" in text
+    assert "novelty ablation" in r["ledger"]["note"]
+    # the ablation re-runs alone, reproduces the main run's models, and logs the opening
+    from riskpulse.ml.experiment import rerun_novelty
+
+    again = rerun_novelty(features_dir, tmp_path / "report", ledger, n_jobs=1)
+    for d in again["types"].values():
+        assert all("recall_at_test_fpr_1pct" in v for v in d["held_out"].values())
+    assert len(ledger.read_text().splitlines()) == 2
+    assert "matched 1% FPR" in (tmp_path / "report" / "REPORT.md").read_text()
+    # the registered champion scores, whatever family won
+    reg = Registry(tmp_path / "registry")
+    scorer = reg.load(r["registered_bundles"]["champion"])
+    te = load_splits(features_dir, SPLIT)["test"]
+    assert scorer.decide(scorer.predict_proba(te.X), te.X).shape == (te.n,)

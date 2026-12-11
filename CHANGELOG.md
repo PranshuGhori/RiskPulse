@@ -7,6 +7,23 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 4, deep models and ensemble** (ADR-0018, pre-registered before any network was
+  trained on simulator data): TensorFlow embeddings-plus-MLP classifier (3-configuration grid:
+  weighted BCE, positives ×5, focal), autoencoder trained on as-of legitimate rows only (one
+  fixed configuration), and a logistic-regression stacker over hgb, mlp and autoencoder
+  scores, fit on validation and judged out of fold (stacker and calibrator cross-fitted on
+  validation halves). Networks are served by a NumPy forward pass stored in the bundle;
+  scoring never imports TensorFlow (tested), and Keras/NumPy parity is tested to 1e-5.
+  Escalation-only decision rules (impossible travel) with a jointly chosen review threshold
+  and a pre-declared enablement criterion; `riskpulse_scorer_rule_escalations_total`.
+  Held-out attack type (novelty) ablation, with an FPR-matched view, re-runnable alone and
+  checked for reproducibility (`riskpulse train novelty`). `riskpulse train baselines
+  --deep`, `make models`. Result: the ensemble passed gates G1–G5 and replaced logreg as
+  champion. Measured costs and issues, recorded as open issues OI-6 and OI-7: a 1.18 %
+  review FPR on test against a 1 % budget (drift in `card_age_days` through the
+  autoencoder), and an in-process p50 of 2.25 ms against the 1 ms target.
+- **Open-issue register** in PLAN.md (OI-1 to OI-7): latency tail, real-time T2 freshness,
+  public datasets, CI verification, `make demo`, threshold stability, ensemble latency.
 - **Phase 3, streaming path:** online T1 as one atomic Redis Lua script per transaction
   (de-dup, snapshot, update; bit-exact with the reference engine); T2 snapshot aggregator with
   event-time watermark, per-entity versions, retention, late-event accounting and checkpointed
@@ -48,6 +65,10 @@ All notable changes to this project are documented here. The format follows
   `ScoredTransaction`).
 
 ### Changed
+- Promotion policy version 2 (`POLICY_MAJOR = 2`): `mlp` and `ensemble` appended to the
+  eligible families at the end of the cost order, as ADR-0015 fixed; statistics and gates
+  unchanged. The scoring worker decides per batch through the bundle's decision policy.
+  The CI unit job installs the `deep` extra.
 - **Feature spec v2** (`2-35179eb398`): T2 features read the 5 s snapshot grid
   (`floor((t − 5 s) / 5 s) · 5 s`, staleness 5–10 s) instead of a per-transaction `t − 10 s`
   anchor, so an asynchronous aggregator can serve them exactly (ADR-0016). The Phase 2 report

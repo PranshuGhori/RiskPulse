@@ -37,13 +37,15 @@ jobs:
   unit:
     name: Unit tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - run: uv sync --extra ml
+      # TensorFlow trains the Phase 4 networks (ADR-0018); its tests and their coverage run
+      # here. Serving never needs it: bundles hold NumPy weights.
+      - run: uv sync --extra ml --extra deep
       - name: pytest (coverage gate 85%)
         run: >-
           uv run pytest tests/unit

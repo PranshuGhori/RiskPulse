@@ -19,5 +19,6 @@
 | [0015](0015-model-promotion-policy.md) | Model promotion policy, fixed before any test set is opened | accepted |
 | [0016](0016-online-feature-path.md) | Online feature path: Redis Lua T1, snapshot T2 aggregator, spec v2 (Spark deferred) | accepted |
 | [0017](0017-scoring-worker-delivery-and-degradation.md) | Scoring worker: delivery semantics, micro-batching, degraded mode | accepted |
+| [0018](0018-deep-models-ensemble-and-decision-rules.md) | Deep models, stacked ensemble and decision rules, pre-registered | accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md).

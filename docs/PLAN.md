@@ -21,22 +21,27 @@ biggest risks first**:
 | 2 Features, offline pipeline, baselines | ✅ Done (2026-12-11) |
 | 2b Independent dataset validation | ✅ ULB done; TabFormer / IEEE-CIS adapters ready, awaiting the user's download |
 | 3 Streaming path end to end | ✅ Done (2026-12-11); Spark T2 deferred (ADR-0016) |
-| 4–8 | Planned |
+| 4 TensorFlow models and ensemble | ✅ Done (2026-12-11); ensemble promoted under policy v2; see OI-6, OI-7 |
+| 5–8 | Planned |
 
-### Pending verification (carried forward, not yet run)
+### Open issues before final completion
 
-These items are written and unit-tested, but they have **not** been executed against their real
-targets. They are not claimed as results anywhere in the docs. (The migration 0002 integration
-tests, pending after Phase 2, ran and passed on 2026-12-11 with Phase 3's integration suite.)
+Each issue stays open until its closure criterion is met and the evidence is linked here. None
+of them is claimed as a result anywhere in the docs. Targets that do not exist yet are fixed
+**before** the measurement that closes the issue, as model selection is (ADR-0015).
 
-| Item | Why it is pending | How to close it |
-|---|---|---|
-| TabFormer evaluation (Phase 2b) | The dataset is a manual download under IBM's terms | `riskpulse external prepare tabformer && riskpulse external run tabformer` |
-| IEEE-CIS evaluation (Phase 2b) | Needs the user to accept Kaggle's competition rules; the project never uses anyone's Kaggle credentials | Same commands with `ieee_cis` |
-| Phase 3 integration suite in CI (11 tests: parity, duplicate delivery, crash recovery, DLQ, degraded mode, persistence) | Passed locally against the dev stack on 2026-12-11; nothing has been pushed, so CI has not run it | The next push runs it in the integration job |
+| ID | Area | Status and evidence | Closure criterion | Phase |
+|---|---|---|---|---|
+| OI-1 | **End-to-end latency tail** | At 5,000/s the end-to-end p99 is 842 ms with 2 scorers and 1,037 ms with 1 (p50 35–51 ms). At 2,000/s it is 63 ms. Measured on the 8 GB laptop under swap, with one scorer near its capacity ([BENCHMARKS](BENCHMARKS.md#phase-3-streaming-path)). §11 has no end-to-end p99 target yet. | Fix an end-to-end p99 target in ARCHITECTURE §11. Then measure 5,000/s on a host that is not swapping (CI's 16 GB runner, or the laptop with nothing else running), with the scorer count chosen from the measured per-scorer capacity. | 8 |
+| OI-2 | **T2 feature freshness in real time** | Exact T2 reads were measured only under replays compressed 60–5,400× in time. That compression turns tens of milliseconds of aggregator lag into seconds or minutes of event time. The real-time behaviour is inferred from a model that matched the 60× run, not measured. The most contended run had 3 late events. | Two runs with time compression c ≈ 1, each at least 30 minutes long. The first is a replay at real-time rate; with the default population that is only about 1 transaction/s. The second uses a population large enough that thousands of transactions per second are real time, so freshness is measured under load without compression. Each run reports the exact-read share, the staleness distribution against spec v2's 5–10 s design bound, and the late events. Close it with 0 late events and staleness inside the bound, or explain each departure. | 8 |
+| OI-3 | **Public dataset validation** | ULB done (Phase 2b). The TabFormer and IEEE-CIS adapters are ready but not run: both are manual downloads under their owners' terms, and the project never uses anyone's Kaggle credentials. Both sets stay sealed (ADR-0015). | Once you have downloaded them: `riskpulse external prepare <name> && riskpulse external run <name>`, with the protocol and candidate list frozen before the run, and the run recorded in the evaluation ledger. | when the data is available |
+| OI-4 | **CI verification** | Nothing has been pushed, so CI has run none of the following: the 11 Phase 3 integration tests (parity, duplicate delivery, crash recovery, DLQ, degraded mode, persistence), the TensorFlow unit tests and the coverage gate with them (Phase 4 adds the `deep` extra to the unit job), and the image build. All of them pass locally. | A green CI run on the pushed commit, linked here. | next push |
+| OI-5 | `make demo` | The streaming services run as separate make targets. | A single orchestrated target, once the services have container images. | 5 |
+| OI-6 | **Non-stationary `card_age_days`; threshold stability** | The feature is "days since the card was first seen", which the dataset's start bounds, so its mean drifts upward through the 56 days. That drift is visible from train to validation, not only on test. It makes the autoencoder's 1 % validation threshold produce 28–37 % FPR on test. Through the autoencoder's stacker input, it pushes the champion ensemble to 1.18 % review FPR on test, against a 1 % budget; the decline FPR holds at 0.073 % ([ADR-0018 results](adr/0018-deep-models-ensemble-and-decision-rules.md#results-2026-12-11-appended-after-the-run-the-decisions-above-are-unchanged)). | (1) Feature spec v3 with a stationary card-age feature, for example capped at the burn-in length or a "new card" indicator, through the online Lua path and the parity tests. (2) A threshold-stability gate (realised FPR after a gap of at least a week), fixed in an ADR before it is applied, and only to sealed sets. (3) Re-run selection, then evaluate the frozen choice once on a sealed set (fresh seed). Until then, Phase 6 drift monitoring should alert on the review rate. | 6 (before retraining automation) |
+| OI-7 | **In-process scoring latency with the ensemble champion** | One transaction, including the Redis round trip: p50 2.25 ms, p99 3.66 ms. The §11 target is p50 ≤ 1 ms, p99 ≤ 5 ms, so the p50 is missed; logreg met it at 0.95 ms. Model time is 1.71 ms of that, mostly scikit-learn's per-call overhead on single rows. The serving gate measured only 256-row batches (4.4 ms against its 20 ms limit). The end-to-end benchmarks in BENCHMARKS were taken with logreg and have not been re-run with the ensemble. | The Phase 5 native engine (trees plus dense layers) meets the target with the ensemble, or the miss is reported. Add a single-row latency check to the serving gate by ADR, prospectively. Re-run `bench_stream` with the champion of the time as part of OI-1. | 5 |
 
-Public-dataset runs are **evaluations of the frozen Phase 2 protocol**, not tuning rounds. Their
-results do not feed back into Phase 2 model choices.
+Public-dataset runs are **evaluations of the frozen protocol**, not tuning rounds. Their
+results do not feed back into model choices.
 
 ## Cross-cutting tracks (every phase contributes)
 
@@ -196,18 +201,42 @@ As built ([ADR-0016](adr/0016-online-feature-path.md), [ADR-0017](adr/0017-scori
   about 1 KB per active card. The development cap of 192 MB holds about 500k transactions
   of de-dup state; production sizing is in ARCHITECTURE §7.
 
-## Phase 4 — TensorFlow models and ensemble
+## Phase 4 — TensorFlow models and ensemble ✅
 
-- Deep tabular classifier (embeddings plus MLP, weighted loss or focal loss) and an
-  autoencoder trained on legitimate traffic only.
-- Stacker fitted on the validation fold, calibration, and two-threshold decision policy
-  chosen against FPR budgets. Rules layer.
-- Degraded-mode model (T0 features only) for when Redis is down.
-- Ablation report: each model alone against the ensemble, and the autoencoder's
-  contribution on scenarios *held out of training* (novelty detection).
+Pre-registered in [ADR-0018](adr/0018-deep-models-ensemble-and-decision-rules.md) before any
+network was trained on simulator data. As built:
 
-**Exit criteria:** the ensemble beats the best single model on PR-AUC (or the report shows
-why not), and all metric targets are met or explained.
+- ✅ **`mlp`**: an embeddings-plus-MLP classifier. The grid covered weighted BCE, positives ×5,
+  and focal loss; BCE with positives ×5 was selected. Early stopping uses the latest 15 % of
+  the training window, so validation stays reserved for selection.
+- ✅ **`autoencoder`**: trained on as-of legitimate rows only, in one fixed configuration with
+  no label-based tuning.
+- ✅ **Stacker**: logistic regression over hgb, mlp and the log of the autoencoder error. It is
+  fit on validation and judged out of fold: the stacker and its calibrator are cross-fitted
+  on validation halves.
+- ✅ **Serving without TensorFlow**: weights live in the bundle and a NumPy forward pass
+  serves them. A test checks that the scorer never imports TF; Keras parity holds to 1e-5.
+- ✅ **Decision policy**: two thresholds plus escalation-only rules, with a jointly chosen
+  review threshold and a pre-declared enablement criterion. Rules are not applied in
+  degraded mode. The scorer exports `riskpulse_scorer_rule_escalations_total`.
+- ✅ **Degraded-mode model** (T0 only): delivered in Phase 3 (`hgb_t0`) and re-confirmed by the
+  policy.
+- ✅ **Ablations**: each model alone and the ensemble, with the stacker coefficients. The
+  novelty ablation holds out five attack types; `riskpulse train novelty` re-runs it alone,
+  and its reproducibility is checked.
+- ✅ **Promotion** (policy v2): the **ensemble** replaced logreg after passing gates G1–G5 on
+  validation. G1 was Δ recall at FPR 0.1 % = +0.084, p05 +0.050.
+
+**Exit criteria.**
+- The ensemble beats the best single model on PR-AUC: ✅ on validation, out of fold
+  (+0.031, p05 +0.005), and on the burned test window (0.685 against 0.675 for mlp).
+- Metric targets: decline FPR ✅ 0.073 % realised. Recall at 1 % FPR is 0.930, but at a
+  realised review FPR of 1.18 %, over budget (OI-6). PR-AUC against operator labels is
+  0.685; against ground truth 0.945 (the §11 caveat about the two label views still applies).
+- In-process latency p50 is ❌ with the ensemble (OI-7).
+
+**Not built:** a hashed-merchant embedding (the merchant id is not a spec feature; ADR-0018).
+The SavedModel export moves to Phase 7.
 
 ## Phase 5 — Serving: FastAPI, registry, C++ native core
 
@@ -233,6 +262,11 @@ its target with a measured speed-up over the Phase 3 baseline.
 - Monitor service: PSI and KS against frozen reference bins, score drift, label-matured
   PR-AUC and recall. Prometheus exporters and Grafana dashboards (operations, model quality,
   drift).
+- **Spark batch backfill** (retained by the owner's decision of 2026-12-11): a PySpark job
+  computes the spec's features over the Parquet history, for retraining extracts and T3
+  profiles. It is checked against the reference engine with the parity test that the online
+  path passes; any tolerance it needs (floating-point summation order) is stated and
+  justified in an ADR.
 - Retraining controller: trigger policy with cooldown → Spark extract → train → gates →
   register → shadow → promote. **Automatic rollback** when post-promotion guardrails are
   breached (error rate, p99 latency, decline rate, score PSI against the shadow baseline).
@@ -286,3 +320,14 @@ link to raw results.
    without an explicit request.
 2. **The project will be public on GitHub.** CI/CD, repository standards, and GHCR image
    publishing (free for public repositories) are set up from Phase 0.
+
+### 2026-12-11
+
+3. **Spark is retained for distributed batch processing.** The online T2 path stays the
+   snapshot aggregator (ADR-0016). Spark's role is batch: feature backfills and training
+   extracts at a scale one process cannot handle. Phase 6 builds the Spark backfill and checks
+   it against the reference engine with the same bit-level parity test that the online path
+   passes.
+4. **Performance targets never justify weaker correctness.** Open issues stay on
+   the record until they are closed with evidence. Where a target and a correctness property
+   conflict, the property wins and the target is reported as missed.

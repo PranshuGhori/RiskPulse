@@ -243,3 +243,40 @@ wall time into 50 ms × *c* of event time:
     (`idle_grace_s`).
 - The first watermark design, idleness from a broker query every 200 ms, had 0 late events but
   only 1–6 % exact reads at the same rates. ADR-0016 records the sequence of designs.
+
+## Phase 4: ensemble champion
+
+The Phase 4 run (`make models`, [report](../reports/phase4/simulator/REPORT.md)) promoted the
+stacked **ensemble** (hgb + mlp + autoencoder, logistic-regression stacker, isotonic
+calibrator) under policy v2 (ADR-0018). Same machine; 5.5 of 7 GB swap in use.
+
+### Model cost (component, from the experiment)
+
+| Model | Batch scoring µs/row (1.1M test rows) | 256-row batch p95, 1 thread (serving gate) |
+|---|---:|---:|
+| logreg | 0.41 | 0.48 ms |
+| mlp (NumPy forward pass) | 0.90 | 0.11 ms |
+| hgb | 2.80 | 4.04 ms |
+| ensemble | 3.83 | 4.44 ms |
+
+### In-process scoring including the Redis round trip (pipeline), ensemble champion
+
+`make bench-scoring`, same method as Phase 3; the timed path now includes the decision
+policy. Raw result:
+[`scoring-20261211T203112Z.json`](../benchmarks/results/scoring-20261211T203112Z.json).
+
+| Batch | Calls | Per call p50 / p99 | Redis + features (p50) | Model (p50) | Mean per transaction | Throughput, one thread |
+|---|---|---|---|---|---|---|
+| 1 | 2,000 | **2.25 ms / 3.66 ms** | 0.44 ms | 1.71 ms | 2,382 µs | 420/s |
+| 32 | 2,000 | 6.35 ms / 11.1 ms | 4.15 ms | 2.19 ms | 212 µs | 4,712/s |
+| 256 | 54 | 32.4 ms / 216 ms | 27.2 ms | 5.16 ms | 156 µs | 6,410/s |
+
+- **ARCHITECTURE §11 target** (p50 ≤ 1 ms, p99 ≤ 5 ms for one transaction): **p50 missed**
+  (OI-7). The model step costs 1.71 ms at batch 1 against logreg's 0.46 ms. Most of that is
+  scikit-learn's per-call overhead (HGB pipeline, stacker pipeline, isotonic calibrator) on a
+  single row. The networks' NumPy forward passes are a small share.
+- At batch 256 the model costs 5.2 ms against 0.9 ms with logreg, so one scorer's capacity
+  falls from about 9,200 to about 6,400 transactions/s. The 216 ms p99 at batch 256 is
+  Redis/feature time on a swapping host (54 calls), not the model.
+- The end-to-end tables above were measured with logreg and have **not** been re-run with
+  the ensemble (OI-1, OI-7).

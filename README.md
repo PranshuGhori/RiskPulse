@@ -5,13 +5,22 @@ production system would be: streaming ingestion, online feature computation, sup
 anomaly models, low-latency scoring, historical storage, drift monitoring, and automated
 retraining with rollback.
 
-> **Status:** Phases 0–3 are complete: foundations, transaction simulator, point-in-time
-> features, calibrated baselines under a pre-registered promotion policy, and the streaming
-> path (Kafka → Redis online features → scoring → Kafka → Cassandra) with bit-exact
-> online/offline parity. Phase 2b is done for ULB; adapters for TabFormer and IEEE-CIS are
-> ready, and their runs are the
-> [verification still pending](docs/PLAN.md#pending-verification-carried-forward-not-yet-run).
-> Spark Structured Streaming was deferred in favour of an exact snapshot aggregator
+> **Status:** Phases 0–4 are complete:
+> - foundations and the transaction simulator;
+> - point-in-time features and calibrated baselines under a pre-registered promotion policy;
+> - the streaming path (Kafka → Redis online features → scoring → Kafka → Cassandra), with
+>   bit-exact online/offline parity;
+> - TensorFlow models and a stacked ensemble, now the champion
+>   ([ADR-0018](docs/adr/0018-deep-models-ensemble-and-decision-rules.md)).
+>
+> Known gaps are tracked as
+> [open issues before final completion](docs/PLAN.md#open-issues-before-final-completion):
+> - the ensemble misses the 1 ms p50 in-process latency target;
+> - it overshoots its review FPR budget on test because of a drifting feature;
+> - TabFormer and IEEE-CIS are not yet evaluated;
+> - CI has not run yet.
+>
+> Spark serves batch processing; the online T2 path is an exact snapshot aggregator
 > ([ADR-0016](docs/adr/0016-online-feature-path.md)).
 
 | | |
@@ -51,6 +60,7 @@ uv run riskpulse sim summary data/sim/small
 make sim-data                      # default 8-week dataset (4.47M transactions, ~20 s)
 make features                      # point-in-time feature backfill (~4 min)
 make baselines                     # train/calibrate/evaluate the baseline zoo (~3 min)
+make models                        # Phase 4: + TensorFlow models and stacked ensemble (needs the deep extra, ~6 min)
 make external-ulb                  # public ULB data from OpenML, pinned SHA-256
 
 make up                            # Kafka + Redis + Cassandra (~1.5 GB of RAM)
@@ -80,24 +90,27 @@ From [docs/BENCHMARKS.md](docs/BENCHMARKS.md), measured on an 8 GB M3 under memo
 | Dataset generation | 4.47M transactions (8 weeks, 50k customers) in **21 s**, 224 MB peak RSS, reproducible down to the byte |
 | Kafka production (`acks=all`, idempotent) | **59k events/s** maximum. At a sustained 10k/s: ack p50 6.4 ms, p99 39 ms |
 | Online/offline feature parity | All 34 features **bit for bit** equal between the Redis online path and the offline reference (about 19.5k transactions; duplicate-delivery property and crash-before-commit tests included) |
-| Scoring, one transaction, in process incl. Redis | p50 **0.95 ms**, p99 **3.47 ms** (target 1 ms / 5 ms) |
-| End to end (producer → Kafka → T2 + scorer → Kafka → consumer) | **5,029 transactions/s** with 2 scorers, 0 lost; p50 35 ms. At 2,000/s: p50 19 ms, p99 63 ms. Tails at 5k/s are queueing on a contended laptop ([details](docs/BENCHMARKS.md#phase-3-streaming-path)) |
+| Scoring, one transaction, in process incl. Redis | Ensemble champion: p50 **2.25 ms**, p99 **3.66 ms**. The target is 1 ms / 5 ms, so the **p50 is missed** (open issue OI-7). Logistic regression, the Phase 3 champion: 0.95 ms / 3.47 ms |
+| End to end (producer → Kafka → T2 + scorer → Kafka → consumer), logreg champion | **5,029 transactions/s** with 2 scorers, 0 lost; p50 35 ms. At 2,000/s: p50 19 ms, p99 63 ms. Tails at 5k/s are queueing on a contended laptop ([details](docs/BENCHMARKS.md#phase-3-streaming-path)) |
 
 Detection quality, with a temporal split and label cutoff, thresholds fixed on validation,
-and 95 % card-level bootstrap CIs
-([full report](reports/phase2/simulator/REPORT.md)):
+and 95 % card-level bootstrap CIs. All simulator rows come from one run, the
+[Phase 4 report](reports/phase4/simulator/REPORT.md) (feature spec v2). The test weeks have
+been opened before, so they report results but do not select models (ADR-0015):
 
 | Model (simulator test weeks) | PR-AUC | Recall @ FPR 0.1 % | Realised FPR / recall at the 1 % threshold |
 |---|---|---|---|
-| HistGradientBoosting | 0.648 [0.597, 0.694] | 0.838 [0.809, 0.858] | 0.97 % / 0.913 |
-| Random forest | 0.629 [0.567, 0.680] | 0.822 [0.791, 0.847] | 0.88 % / 0.891 |
-| Logistic regression | 0.615 [0.553, 0.662] | 0.778 [0.743, 0.809] | 0.52 % / 0.862 |
+| **Stacked ensemble (Phase 4 champion)** | **0.685 [0.631, 0.731]** | **0.843 [0.820, 0.869]** | **1.18 % / 0.930**: over the 1 % budget (OI-6) |
+| Embeddings + MLP (TensorFlow, NumPy-served) | 0.675 [0.628, 0.716] | 0.824 [0.797, 0.847] | 0.43 % / 0.894 |
+| HistGradientBoosting | 0.646 [0.593, 0.690] | 0.831 [0.805, 0.859] | 0.64 % / 0.903 |
+| Random forest | 0.631 [0.569, 0.681] | 0.824 [0.789, 0.848] | 0.74 % / 0.890 |
+| Logistic regression (Phase 3 champion) | 0.616 [0.556, 0.662] | 0.778 [0.743, 0.809] | 0.78 % / 0.876 |
 | Expert rules | 0.292 [0.244, 0.335] | 0.377 [0.341, 0.410] | 0.75 % / 0.497 |
-| Same HGB, naive random split (leaky) | 0.760 | n/a | n/a |
+| Same HGB, naive random split (leaky) | 0.757 | n/a | n/a |
 | HGB on real ULB card data ([report](reports/phase2b/ulb/REPORT.md)) | 0.818 [0.733, 0.904] | 0.840 [0.758, 0.914] | 0.095 % / 0.840 (at the 0.1 % threshold) |
 
 PR-AUC is measured against labels as an operator sees them (delayed chargebacks, including
-friendly fraud). Against simulator ground truth, HGB reaches 0.905. Scoring latency is
+friendly fraud). Against simulator ground truth, the ensemble reaches 0.945 and HGB 0.901. Scoring latency is
 measured end to end in Phase 3 (table above). Component numbers (feature engine, model
 inference) are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and are labelled as such
 ([ADR-0014](docs/adr/0014-benchmark-taxonomy.md)).

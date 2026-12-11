@@ -43,7 +43,7 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "Decisions / s",
+      "title": "Decisions / s (and rule-only escalations)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -65,6 +65,11 @@
           "refId": "A",
           "expr": "sum by (decision) (rate(riskpulse_scorer_decisions_total[30s]))",
           "legendFormat": "{{decision}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (rule) (rate(riskpulse_scorer_rule_escalations_total[30s]))",
+          "legendFormat": "rule only: {{rule}}"
         }
       ]
     },

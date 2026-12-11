@@ -38,6 +38,7 @@ from threadpoolctl import threadpool_limits
 from riskpulse.features.engine import TxnIn, t0_features
 from riskpulse.features.spec import DEFAULTS, FEATURE_SPEC_VERSION, N_FEATURES
 from riskpulse.infra.topics import TXN_DLQ, TXN_RAW, TXN_SCORED
+from riskpulse.ml.decision import APPROVE, DECLINE, REVIEW
 from riskpulse.ml.registry import Registry
 from riskpulse.ml.scorer import Scorer
 from riskpulse.observability.logging import get_logger
@@ -94,12 +95,11 @@ class Models:
         return cls(reg.load(cid).single_threaded(), cid, reg.load(did).single_threaded(), did)
 
 
-def decide(p: float, thresholds: dict[str, float]) -> Decision:
-    if p > thresholds["0.001"]:
-        return Decision.DECLINE
-    if p > thresholds["0.01"]:
-        return Decision.REVIEW
-    return Decision.APPROVE
+DECISIONS: dict[int, Decision] = {
+    APPROVE: Decision.APPROVE,
+    REVIEW: Decision.REVIEW,
+    DECLINE: Decision.DECLINE,
+}
 
 
 @dataclass
@@ -145,6 +145,14 @@ class ScoringCore:
             X = np.array([o.features for o in online], np.float32)
             scorer, model_id = self.models.champion, self.models.champion_id
         p = scorer.predict_proba(X)
+        # Escalation rules need T1 features, so they are not applied in degraded mode.
+        codes = scorer.decide(p, None if degraded else X)
+        if not degraded and scorer.policy is not None:
+            below = p <= scorer.policy.review_threshold
+            for rule in scorer.policy.rules:
+                n = int((rule.hits(X) & below).sum())
+                if n:
+                    m.SCORER_RULE_ESCALATIONS.labels(rule.name).inc(n)
         m.SCORER_STAGE.labels("model").observe(time.perf_counter() - t)
 
         now = datetime.now(UTC)
@@ -152,7 +160,7 @@ class ScoringCore:
         latency_us = int((time.perf_counter() - started) * 1e6)
         out = ScoredBatch(degraded=degraded)
         for i, (x, ev) in enumerate(zip(txns, events, strict=True)):
-            d = decide(float(p[i]), scorer.thresholds)
+            d = DECISIONS[int(codes[i])]
             m.SCORER_DECISIONS.labels(d.value).inc()
             o = online[i] if online is not None else None
             if o is not None:

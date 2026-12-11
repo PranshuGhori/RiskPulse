@@ -1,0 +1,201 @@
+{
+  "champion": {
+    "decided_at": "2026-12-11T20:18:33.474941+00:00",
+    "details": {
+      "G1_improvement": {
+        "delta": 0.08412,
+        "p05": 0.04975,
+        "p95": 0.09529,
+        "passed": true
+      },
+      "G2_review_noninferiority": {
+        "delta": 0.04064,
+        "p05": 0.02413,
+        "p95": 0.05767,
+        "passed": true
+      },
+      "G3_pr_auc_noninferiority": {
+        "delta": 0.03119,
+        "p05": 0.00492,
+        "p95": 0.05826,
+        "passed": true
+      },
+      "G4_calibration": {
+        "log_loss_ratio": 0.8047,
+        "passed": true
+      },
+      "G5_serving": {
+        "batch_rows": 256,
+        "max_ms": 4.633,
+        "p50_ms": 4.134,
+        "p95_ms": 4.439,
+        "passed": true,
+        "spec_ok": true
+      },
+      "challenger_selection": {
+        "decided_at": "2026-12-11T20:18:33.451615+00:00",
+        "details": {
+          "candidates": {
+            "ensemble": {
+              "not_significantly_worse": true,
+              "primary": 0.88185,
+              "serving": {
+                "batch_rows": 256,
+                "max_ms": 4.633,
+                "p50_ms": 4.134,
+                "p95_ms": 4.439,
+                "passed": true,
+                "spec_ok": true
+              },
+              "vs_leader": {
+                "delta": 0.0,
+                "p05": 0.0,
+                "p95": 0.0
+              }
+            },
+            "hgb": {
+              "not_significantly_worse": false,
+              "primary": 0.84688,
+              "serving": {
+                "batch_rows": 256,
+                "max_ms": 4.397,
+                "p50_ms": 3.826,
+                "p95_ms": 4.038,
+                "passed": true,
+                "spec_ok": true
+              },
+              "vs_leader": {
+                "delta": -0.03497,
+                "p05": -0.07645,
+                "p95": -0.01881
+              }
+            },
+            "logreg": {
+              "not_significantly_worse": false,
+              "primary": 0.79773,
+              "serving": {
+                "batch_rows": 256,
+                "max_ms": 0.806,
+                "p50_ms": 0.424,
+                "p95_ms": 0.476,
+                "passed": true,
+                "spec_ok": true
+              },
+              "vs_leader": {
+                "delta": -0.08412,
+                "p05": -0.09529,
+                "p95": -0.04975
+              }
+            },
+            "mlp": {
+              "not_significantly_worse": false,
+              "primary": 0.8431,
+              "serving": {
+                "batch_rows": 256,
+                "max_ms": 0.11,
+                "p50_ms": 0.103,
+                "p95_ms": 0.107,
+                "passed": true,
+                "spec_ok": true
+              },
+              "vs_leader": {
+                "delta": -0.03875,
+                "p05": -0.06046,
+                "p95": -0.02212
+              }
+            },
+            "random_forest": {
+              "not_significantly_worse": false,
+              "primary": 0.84026,
+              "serving": {
+                "batch_rows": 256,
+                "max_ms": 15.49,
+                "p50_ms": 6.31,
+                "p95_ms": 6.531,
+                "passed": true,
+                "spec_ok": true
+              },
+              "vs_leader": {
+                "delta": -0.04159,
+                "p05": -0.05657,
+                "p95": -0.01886
+              }
+            }
+          },
+          "leader": "ensemble"
+        },
+        "feature_spec_version": "2-35179eb398",
+        "kind": "first_selection",
+        "policy_version": "2-c6f3f8672e",
+        "reason": "leader by recall_at_fpr_0.001 is ensemble; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is ensemble",
+        "selected": "ensemble"
+      },
+      "incumbent_bundle": "92aad1cc2712fd45"
+    },
+    "feature_spec_version": "2-35179eb398",
+    "kind": "challenge",
+    "policy_version": "2-c6f3f8672e",
+    "reason": "all gates passed",
+    "selected": "ensemble"
+  },
+  "degraded": {
+    "decided_at": "2026-12-11T20:18:33.475041+00:00",
+    "details": {
+      "candidates": {
+        "hgb_t0": {
+          "not_significantly_worse": true,
+          "primary": 0.20983,
+          "serving": {
+            "batch_rows": 256,
+            "max_ms": 2.484,
+            "p50_ms": 2.069,
+            "p95_ms": 2.252,
+            "passed": true,
+            "spec_ok": true
+          },
+          "vs_leader": {
+            "delta": 0.0,
+            "p05": 0.0,
+            "p95": 0.0
+          }
+        }
+      },
+      "leader": "hgb_t0"
+    },
+    "feature_spec_version": "2-35179eb398",
+    "kind": "first_selection",
+    "policy_version": "2-c6f3f8672e",
+    "reason": "leader by recall_at_fpr_0.001 is hgb_t0; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb_t0",
+    "selected": "hgb_t0"
+  },
+  "ensemble_vs_best_single": {
+    "best_single_by_pr_auc": "logreg",
+    "pr_auc": {
+      "best_single": 0.62635,
+      "delta": 0.03119,
+      "ensemble": 0.65753,
+      "p05": 0.00492,
+      "p95": 0.05826,
+      "significantly_better": true
+    },
+    "recall_at_fpr_0.001": {
+      "best_single": 0.79773,
+      "delta": 0.08412,
+      "ensemble": 0.88185,
+      "p05": 0.04975,
+      "p95": 0.09529,
+      "significantly_better": true
+    },
+    "recall_at_fpr_0.01": {
+      "best_single": 0.88847,
+      "delta": 0.04064,
+      "ensemble": 0.92911,
+      "p05": 0.02413,
+      "p95": 0.05767,
+      "significantly_better": true
+    }
+  },
+  "policy_version": "2-c6f3f8672e",
+  "validation_positives_asof": 1058,
+  "validation_rows": 557877
+}

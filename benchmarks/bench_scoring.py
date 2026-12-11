@@ -105,7 +105,7 @@ def main() -> None:  # noqa: PLR0915 - a linear benchmark script
                 online = store.compute(batch)
                 b = time.perf_counter_ns()
                 X = np.array([o.features for o in online], np.float32)
-                models.champion.predict_proba(X)
+                models.champion.decide(models.champion.predict_proba(X), X)
                 c = time.perf_counter_ns()
                 feat_ns.append(b - a)
                 model_ns.append(c - b)
@@ -127,9 +127,10 @@ def main() -> None:  # noqa: PLR0915 - a linear benchmark script
         {
             "kind": "pipeline",
             "path": "decoded txns → Redis (T1 Lua + T2 reads, 1 pipelined round trip) → "
-            "features → champion model (1 thread)",
+            "features → champion model + decision policy (1 thread)",
             "champion": models.champion_id,
             "champion_model": type(models.champion.model).__name__,
+            "decision_rules": [r.name for r in getattr(models.champion.policy, "rules", ())],
             "feature_spec_version": FEATURE_SPEC_VERSION,
             "warm_transactions": len(warm),
             "warm_seconds": round(warm_s, 1),

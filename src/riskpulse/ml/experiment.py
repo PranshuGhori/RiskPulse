@@ -13,6 +13,9 @@ Protocol (ADR-0010, ADR-0011, ADR-0012). Each step uses only data available at t
    ranking metrics with card-cluster bootstrap CIs, the *realised* operating points of the
    fixed thresholds, calibration, recall per fraud type and amount-weighted recall.
 
+With ``deep=True`` (Phase 4, ADR-0018) the zoo adds the TensorFlow ``mlp`` and
+``autoencoder`` and a stacked ``ensemble`` fit on validation, judged out of fold.
+
 Two ablations quantify what the protocol guards against:
 
 * ``oracle_labels``: the best model trained on ground truth instead of delayed, noisy
@@ -29,6 +32,7 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from functools import partial
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +46,9 @@ from riskpulse.features.spec import FEATURE_SPEC_VERSION, Tier
 from riskpulse.ml import models as zoo
 from riskpulse.ml.calibration import select_calibrator
 from riskpulse.ml.data import SplitData, TemporalSplit, load_split, load_splits, start_ms_of
+from riskpulse.ml.decision import ESCALATION_RULES, REVIEW, fit_policy
+from riskpulse.ml.deep import AutoencoderConfig, AutoencoderModel, MLPConfig, MLPModel
+from riskpulse.ml.ensemble import StackedEnsemble, crossfit_ensemble
 from riskpulse.ml.metrics import (
     FPR_TARGETS,
     calibration,
@@ -51,6 +58,7 @@ from riskpulse.ml.metrics import (
     ranking_metrics,
     threshold_for_fpr,
 )
+from riskpulse.ml.novelty import run_novelty_ablation
 from riskpulse.ml.promotion import (
     POLICY,
     POLICY_VERSION,
@@ -78,6 +86,37 @@ def _log_loss(y: NDArray[Any], p: NDArray[Any]) -> float:
     return float(-np.mean(yf * np.log(pf) + (1 - yf) * np.log(1 - pf)))
 
 
+def _oof(scorer: Scorer, va: SplitData) -> NDArray[np.float64]:
+    """Out-of-fold calibrated validation scores of the deployed function (ADR-0015 §2).
+
+    For the ensemble the stacker is cross-fitted too (ADR-0018 §3).
+    """
+    if isinstance(scorer.model, StackedEnsemble):
+        Z = scorer.model.base_matrix(va.X)
+        return crossfit_ensemble(Z, va.y_asof, va.ts_ms, scorer.calibrator.method)
+    return crossfit_calibrated(
+        scorer.model.score(va.X), va.y_asof, va.ts_ms, scorer.calibrator.method
+    )
+
+
+def _ensemble_vs_best_single(boot: Any, eligible: list[str]) -> dict[str, Any]:
+    """PLAN exit criterion: ensemble vs the best single model on PR-AUC (validation, OOF)."""
+    singles = [n for n in eligible if n != "ensemble"]
+    best = max(singles, key=lambda n: boot.point[n]["pr_auc"])
+    out: dict[str, Any] = {"best_single_by_pr_auc": best}
+    for metric in ("pr_auc", "recall_at_fpr_0.001", "recall_at_fpr_0.01"):
+        d, lo, hi = boot.delta("ensemble", best, metric)
+        out[metric] = {
+            "ensemble": round(boot.point["ensemble"][metric], 5),
+            "best_single": round(boot.point[best][metric], 5),
+            "delta": round(d, 5),
+            "p05": round(lo, 5),
+            "p95": round(hi, 5),
+            "significantly_better": lo > 0.0,
+        }
+    return out
+
+
 def _decide(
     scorers: dict[str, Scorer], va: SplitData, reg: Registry | None
 ) -> tuple[Decision, Decision, dict[str, Any]]:
@@ -85,12 +124,7 @@ def _decide(
     names = [n for n in (*POLICY.eligible, *POLICY.degraded_eligible) if n in scorers]
     for n in names:
         scorers[n].single_threaded()  # the serving configuration is what gets judged
-    oof = {
-        n: crossfit_calibrated(
-            scorers[n].model.score(va.X), va.y_asof, va.ts_ms, scorers[n].calibrator.method
-        )
-        for n in names
-    }
+    oof = {n: _oof(scorers[n], va) for n in names}
     serving = {n: serving_check(scorers[n], va.X) for n in names}
     incumbent: str | None = None
     cid = reg.champion() if reg is not None else None
@@ -100,9 +134,7 @@ def _decide(
         and (reg.get(cid).card.get("feature_spec_version") == FEATURE_SPEC_VERSION)
     ):
         inc = reg.load(cid).single_threaded()
-        oof["incumbent"] = crossfit_calibrated(
-            inc.model.score(va.X), va.y_asof, va.ts_ms, inc.calibrator.method
-        )
+        oof["incumbent"] = _oof(inc, va)
         incumbent = cid
     boot = paired_bootstrap(va.y_asof, oof, va.card)
     first = first_selection(boot, serving, POLICY.eligible)
@@ -123,6 +155,9 @@ def _decide(
         "champion": decision.to_dict(),
         "degraded": degraded.to_dict(),
     }
+    eligible = [n for n in POLICY.eligible if n in scorers]
+    if "ensemble" in eligible and len(eligible) > 1:
+        record["ensemble_vs_best_single"] = _ensemble_vs_best_single(boot, eligible)
     return decision, degraded, record
 
 
@@ -135,6 +170,8 @@ class ExperimentConfig:
     n_jobs: int = 4
     run_ablations: bool = True
     ledger: str = str(LEDGER)
+    deep: bool = False  # Phase 4 TensorFlow families and the stacked ensemble (ADR-0018)
+    novelty: bool = True  # with deep: the held-out-attack-type ablation (ADR-0018 §6)
 
 
 Factory = Callable[[], zoo.ScoreModel]
@@ -147,7 +184,7 @@ def _candidates(cfg: ExperimentConfig) -> dict[str, list[tuple[dict[str, Any], F
         {"learning_rate": 0.1, "max_iter": 200, "max_leaf_nodes": 31},
         {"learning_rate": 0.1, "max_iter": 300, "max_leaf_nodes": 63},
     ]
-    return {
+    out: dict[str, list[tuple[dict[str, Any], Factory]]] = {
         "prior": [({}, zoo.PriorModel)],
         "amount_lr": [({}, zoo.amount_lr)],
         "rules": [({}, zoo.RulesModel)],
@@ -156,11 +193,23 @@ def _candidates(cfg: ExperimentConfig) -> dict[str, list[tuple[dict[str, Any], F
         "isolation_forest": [({}, lambda: zoo.isolation_forest(s, j))],
         "hgb": [(g, partial(zoo.hgb, "hgb", seed=s, **g)) for g in hgb_grid],
     }
+    if cfg.deep:  # ADR-0018 §1: the grid and the fixed autoencoder were set before training
+        mlp_grid: list[dict[str, Any]] = [
+            {"loss": "bce"},
+            {"loss": "bce", "positive_weight": 5.0},
+            {"loss": "focal", "focal_gamma": 2.0},
+        ]
+        out["mlp"] = [(g, partial(MLPModel, MLPConfig(seed=s, threads=j, **g))) for g in mlp_grid]
+        out["autoencoder"] = [({}, partial(AutoencoderModel, AutoencoderConfig(seed=s, threads=j)))]
+    return out
 
 
 def _fit(model: zoo.ScoreModel, d: SplitData, y: NDArray[Any]) -> float:
     t0 = time.perf_counter()
-    model.fit(d.X, y, d.weight)
+    if isinstance(model, MLPModel | AutoencoderModel):  # early stopping needs event time
+        model.fit(d.X, y, d.weight, ts=d.ts_ms)
+    else:
+        model.fit(d.X, y, d.weight)
     return time.perf_counter() - t0
 
 
@@ -183,10 +232,15 @@ def _select(
         fit_s = _fit(model, tr, tr.y_asof)
         sv, _ = _score_timed(model, va.X)
         ap = ranking_metrics(va.y_asof, sv)["pr_auc"]
-        trials.append({"params": params, "valid_pr_auc": ap, "fit_seconds": round(fit_s, 2)})
+        trial = {"params": params, "valid_pr_auc": ap, "fit_seconds": round(fit_s, 2)}
+        if isinstance(model, MLPModel | AutoencoderModel):
+            trial["training"] = model.training
+        trials.append(trial)
         log.info("trial", family=family, params=params, valid_pr_auc=round(ap, 4))
         if best is None or ap > best[0]:
             sel = {"params": params, "fit_seconds": round(fit_s, 2), "valid_pr_auc": round(ap, 5)}
+            if isinstance(model, MLPModel | AutoencoderModel):
+                sel["training"] = model.training
             best = (ap, model, sel)
     if best is None:  # pragma: no cover - every family has at least one option
         raise RuntimeError(f"no candidates for {family}")
@@ -198,12 +252,17 @@ def _calibrate(model: zoo.ScoreModel, va: SplitData) -> tuple[Scorer, dict[str, 
     cal, cv = select_calibrator(sv, va.y_asof, va.ts_ms)
     pv = cal.predict(sv)
     thresholds = {f"{t:g}": threshold_for_fpr(va.y_asof, pv, t) for t in OPERATING_FPRS}
+    # Escalation rules need their features; T0-only (degraded) models never get rules, or
+    # their review threshold would be raised for rules that cannot fire (ADR-0018 §5).
+    rules = tuple(r for r in ESCALATION_RULES if r.feature in model.features)
+    policy, policy_info = fit_policy(va.y_asof, pv, va.X, rules)
     info = {
         "method": cal.method,
         "crossfit_log_loss": {k: round(v, 6) for k, v in cv.items()},
         "valid": _calibration_brief(va.y_asof, pv),
+        "decision_policy": policy_info,
     }
-    return Scorer(model, cal, thresholds), info
+    return Scorer(model, cal, thresholds, policy), info
 
 
 def _calibration_brief(y: NDArray[Any], p: NDArray[Any]) -> dict[str, Any]:
@@ -235,7 +294,22 @@ def _evaluate(scorer: Scorer, te: SplitData, cfg: ExperimentConfig) -> dict[str,
             "recall_by_fraud_type": per_type,
         }
     k = max(1, len(p) // 1000)
+    policy: dict[str, Any] = {}
+    if scorer.policy is not None:
+        codes = scorer.decide(p, te.X)
+        flagged = codes >= REVIEW
+        neg, pos = te.y_eventual == 0, te.y_eventual == 1
+        hits = scorer.policy.rule_hits(te.X)
+        policy = {
+            "rules": [r.name for r in scorer.policy.rules],
+            "review_or_decline_fpr": round(float(flagged[neg].mean()), 6),
+            "review_or_decline_recall": round(float(flagged[pos].mean()), 5),
+            "rule_only_alerts_per_10k": round(
+                1e4 * float((hits & (p <= scorer.policy.review_threshold)).mean()), 2
+            ),
+        }
     return {
+        "decision_policy": policy,
         "ranking_eventual": {k_: {m: round(v, 5) for m, v in d.items()} for k_, d in boot.items()},
         "ranking_ground_truth": {m: round(v, 5) for m, v in vs_truth.items()},
         "pr_auc_raw_score": round(pr_auc_raw, 5),
@@ -312,6 +386,63 @@ def _tier_ablations(
     return out
 
 
+def _add_ensemble(scorers: dict[str, Scorer], results: dict[str, Any], va: SplitData) -> None:
+    """Fit the stacker on validation over the selected bases (ADR-0018 §3)."""
+    t0 = time.perf_counter()
+    ens = StackedEnsemble({n: scorers[n].model for n in ("hgb", "mlp", "autoencoder")})
+    Z = ens.base_matrix(va.X)
+    ens.fit_matrix(Z, va.y_asof)
+    oof = crossfit_ensemble(Z, va.y_asof, va.ts_ms, "none")
+    fit_s = time.perf_counter() - t0
+    scorer, cal = _calibrate(ens, va)
+    scorers["ensemble"] = scorer
+    results["ensemble"] = {
+        "selection": {
+            "params": {"bases": list(ens.bases)},
+            "fit_seconds": round(fit_s, 2),
+            "valid_pr_auc": round(ranking_metrics(va.y_asof, oof)["pr_auc"], 5),
+            "valid_pr_auc_kind": "out-of-fold (stacker cross-fitted on validation halves)",
+            "stacker_coefficients": ens.coefficients(),
+        },
+        "calibration": cal,
+    }
+    log.info("ensemble", **ens.coefficients())
+
+
+def _ablations(
+    features_dir: Path,
+    *,
+    candidates: dict[str, list[tuple[dict[str, Any], Factory]]],
+    results: dict[str, Any],
+    scorers: dict[str, Scorer],
+    splits: dict[str, SplitData],
+    cfg: ExperimentConfig,
+) -> dict[str, Any]:
+    ablations: dict[str, Any] = {}
+    fam = "hgb"
+    params = results[fam]["selection"]["params"]
+    ablations["oracle_labels"] = _oracle_ablation(fam, candidates[fam], params, splits)
+    ablations["naive_random_split"] = _naive_split_ablation(
+        features_dir, candidates[fam], params, cfg
+    )
+    if cfg.deep and cfg.novelty:
+        ablations["novelty"] = run_novelty_ablation(
+            splits,
+            hgb_params=results["hgb"]["selection"]["params"],
+            mlp_config=scorers["mlp"].model.config,
+            ae_config=scorers["autoencoder"].model.config,
+            seen_models={n: scorers[n].model for n in ("hgb", "mlp", "autoencoder", "ensemble")},
+            seed=cfg.seed,
+        )
+    ablations["temporal_reference"] = {
+        "model": fam,
+        "ranking_eventual": {
+            m: v["value"] for m, v in results[fam]["test"]["ranking_eventual"].items()
+        },
+    }
+    return ablations
+
+
 def run_experiment(
     features_dir: Path,
     report_dir: Path,
@@ -340,6 +471,9 @@ def run_experiment(
         scorers[family] = scorer
         results[family] = {"selection": sel, "calibration": cal}
 
+    if cfg.deep:
+        _add_ensemble(scorers, results, splits["valid"])
+
     best_hgb_params = results["hgb"]["selection"]["params"]
     for name, (scorer, sel, cal) in _tier_ablations(best_hgb_params, splits, cfg).items():
         scorers[name] = scorer
@@ -361,7 +495,11 @@ def run_experiment(
         window=f"test_days={list(cfg.split.test_days)}",
         bundles={},
         decision=decision,
-        note=f"riskpulse train baselines ({len(scorers)} models)",
+        note=(
+            f"riskpulse train baselines ({len(scorers)} models"
+            + (", novelty ablation" if cfg.deep and cfg.novelty and cfg.run_ablations else "")
+            + ")"
+        ),
     )
     for name, scorer in scorers.items():
         results[name]["test"] = _evaluate(scorer, te, cfg)
@@ -371,20 +509,18 @@ def run_experiment(
         )  # fmt: skip
     champion = decision.selected  # None: the registered incumbent stays champion
 
-    ablations: dict[str, Any] = {}
-    if cfg.run_ablations:
-        fam = "hgb"
-        params = results[fam]["selection"]["params"]
-        ablations["oracle_labels"] = _oracle_ablation(fam, candidates[fam], params, splits)
-        ablations["naive_random_split"] = _naive_split_ablation(
-            features_dir, candidates[fam], params, cfg
+    ablations = (
+        _ablations(
+            features_dir,
+            candidates=candidates,
+            results=results,
+            scorers=scorers,
+            splits=splits,
+            cfg=cfg,
         )
-        ablations["temporal_reference"] = {
-            "model": fam,
-            "ranking_eventual": {
-                m: v["value"] for m, v in results[fam]["test"]["ranking_eventual"].items()
-            },
-        }
+        if cfg.run_ablations
+        else {}
+    )
 
     start_ms = start_ms_of(features_dir)
     report: dict[str, Any] = {
@@ -433,7 +569,14 @@ def run_experiment(
                 "test_metrics": results[model_name]["test"]["ranking_eventual"],
                 "riskpulse_version": __version__,
                 "sklearn_version": sklearn.__version__,
+                "decision_policy": (
+                    scorers[model_name].policy.to_dict()  # type: ignore[union-attr]
+                    if scorers[model_name].policy is not None
+                    else None
+                ),
             }
+            if cfg.deep:
+                card["tensorflow_version_trained_with"] = metadata.version("tensorflow")
             bundle = reg.register(scorers[model_name], card)
             stage = Stage.CHAMPION if role == "champion" else Stage.DEGRADED
             reg.promote(bundle.bundle_id, stage, reason=f"ADR-0015 {promotion[role]['kind']}")
@@ -487,6 +630,229 @@ def _promotion_lines(p: dict[str, Any]) -> list[str]:
     return out
 
 
+def _phase4_lines(r: dict[str, Any]) -> list[str]:
+    models = r["models"]
+    if "ensemble" not in models:
+        return []
+    out = [
+        "## Phase 4 networks and stacked ensemble (ADR-0018)",
+        "",
+        "| model | config | valid PR-AUC | epochs run (best) | stopped early "
+        "| fit / early-stop rows | train seconds |",
+        "|---|---|---:|---:|:-:|---:|---:|",
+    ]
+    for n in ("mlp", "autoencoder"):
+        for trial in models[n]["selection"]["trials"]:
+            t = trial.get("training", {})
+            out.append(
+                f"| {n} | `{trial['params'] or 'fixed'}` | {trial['valid_pr_auc']:.3f} "
+                f"| {t.get('epochs_run')} ({t.get('best_epoch')}) "
+                f"| {'yes' if t.get('stopped_early') else 'no'} "
+                f"| {t.get('fit_rows', 0):,} / {t.get('early_stop_rows', 0):,} "
+                f"| {t.get('seconds')} |"
+            )
+    sel = models["mlp"]["selection"]["params"]
+    coefs = models["ensemble"]["selection"]["stacker_coefficients"]
+    out += [
+        "",
+        f"Selected `mlp` configuration: `{sel}` (raw validation PR-AUC, as for every family). "
+        "The autoencoder has one fixed configuration and no label-based tuning; its "
+        "validation PR-AUC is shown for reference only.",
+        "",
+        "Stacker (fit on validation): log-odds weight per standard deviation of each base's "
+        "transformed score: "
+        + ", ".join(f"{k} {v:+.3f}" for k, v in coefs.items() if k != "intercept")
+        + f"; intercept {coefs['intercept']:+.3f}.",
+    ]
+    evb = r["promotion"].get("ensemble_vs_best_single")
+    if evb:
+        best = evb["best_single_by_pr_auc"]
+        out += [
+            "",
+            f"**Ensemble against the best single model ({best}), validation, out of fold, "
+            "paired card-cluster bootstrap:**",
+            "",
+            f"| metric | ensemble | {best} | Δ [p05, p95] | significantly better |",
+            "|---|---:|---:|---|:-:|",
+        ]
+        for metric in ("pr_auc", "recall_at_fpr_0.001", "recall_at_fpr_0.01"):
+            e = evb[metric]
+            out.append(
+                f"| {metric} | {e['ensemble']:.3f} | {e['best_single']:.3f} "
+                f"| {e['delta']:+.3f} [{e['p05']:+.3f}, {e['p95']:+.3f}] "
+                f"| {'yes' if e['significantly_better'] else 'no'} |"
+            )
+        te_e = models["ensemble"]["test"]["ranking_eventual"]["pr_auc"]
+        te_b = models[best]["test"]["ranking_eventual"]["pr_auc"]
+        out += [
+            "",
+            f"Test window (burned, reporting only): ensemble PR-AUC {_ci(te_e)}, "
+            f"{best} {_ci(te_b)}.",
+        ]
+    return [*out, ""]
+
+
+def _policy_lines(r: dict[str, Any]) -> list[str]:
+    rows = [n for n in POLICY.eligible if n in r["models"]]
+    out = [
+        "## Decision policy and escalation rules (ADR-0018 §5)",
+        "",
+        "Rules can only raise APPROVE to REVIEW, inside the 1% review budget. A rule ships only "
+        "if it does not lower validation recall at that budget.",
+        "",
+        "| model | rules shipped | valid review recall, model only → joint "
+        "| rule fires on valid negatives / positives | test FPR, review or decline "
+        "| test recall, review or decline | rule-only alerts per 10k (test) |",
+        "|---|---|---|---|---:|---:|---:|",
+    ]
+    for n in rows:
+        dp = r["models"][n]["calibration"].get("decision_policy", {})
+        tp = r["models"][n]["test"].get("decision_policy", {})
+        rule: dict[str, Any] = next(iter(dp.get("rules", {}).values()), {})
+        joint = dp.get("joint", {})
+        out.append(
+            f"| {n} | {', '.join(tp.get('rules', [])) or 'none'} "
+            f"| {dp.get('model_only', {}).get('review_recall', float('nan')):.4f} → "
+            f"{joint.get('review_recall', float('nan')):.4f} "
+            f"| {rule.get('fires_on_negatives', float('nan')):.4%} / "
+            f"{rule.get('fires_on_positives', float('nan')):.4f} "
+            f"| {tp.get('review_or_decline_fpr', float('nan')):.3%} "
+            f"| {tp.get('review_or_decline_recall', float('nan')):.3f} "
+            f"| {tp.get('rule_only_alerts_per_10k', float('nan')):.2f} |"
+        )
+    return [*out, ""]
+
+
+def _novelty_lines(nov: dict[str, Any]) -> list[str]:
+    cols = ("hgb", "mlp", "autoencoder", "ensemble_without_ae", "ensemble")
+    head = "| held-out type | n (test) | " + " | ".join(cols) + " | seen: hgb | seen: ensemble |"
+    sep = "|---|---:|" + "---:|" * (len(cols) + 2)
+
+    def table(key: str) -> list[str]:
+        rows = [head, sep]
+        for ft, d in nov["types"].items():
+            h, seen = d["held_out"], d["seen_in_training"]
+            rows.append(
+                f"| {ft} | {d['test_rows_of_type']} | "
+                + " | ".join(f"{h[c][key]:.3f}" for c in cols)
+                + f" | {seen['hgb'][key]:.3f} | {seen['ensemble'][key]:.3f} |"
+            )
+        return rows
+
+    fpr_row = [head.replace("n (test)", "-"), sep]
+    for ft, d in nov["types"].items():
+        h, seen = d["held_out"], d["seen_in_training"]
+        fpr_row.append(
+            f"| {ft} | - | "
+            + " | ".join(f"{h[c]['test_fpr_legit']:.2%}" for c in cols)
+            + f" | {seen['hgb']['test_fpr_legit']:.2%} "
+            f"| {seen['ensemble']['test_fpr_legit']:.2%} |"
+        )
+    has_matched = all(
+        "recall_at_test_fpr_1pct" in v
+        for d in nov["types"].values()
+        for v in d["held_out"].values()
+    )
+    out = [
+        "",
+        "## Novelty ablation: attack types held out of training (ADR-0018 §6)",
+        "",
+        "Each type's rows are removed from train and validation; models and stackers are "
+        "retrained. 'Seen' columns are the main run's models, which trained on the type. "
+        "Test window: burned, reporting only.",
+        "",
+        f"**(a) Recall on the held-out type at the threshold giving {nov['review_fpr']:.0%} FPR "
+        "on validation** (as pre-registered):",
+        "",
+        *table("recall_held_out_type"),
+        "",
+        "Realised FPR on the test window's legitimate rows at those thresholds. Where it is far "
+        "above 1 %, the recall in (a) is bought with false positives and is not comparable:",
+        "",
+        *fpr_row,
+    ]
+    if has_matched:
+        out += [
+            "",
+            "**(b) Recall on the held-out type at a matched 1% FPR on the test window's "
+            "legitimate rows** (added after (a) showed the autoencoder's threshold does not "
+            "hold on test; reporting only):",
+            "",
+            *table("recall_at_test_fpr_1pct"),
+        ]
+    return out
+
+
+def rerun_novelty(
+    features_dir: Path, report_dir: Path, ledger: Path = LEDGER, n_jobs: int = 4
+) -> dict[str, Any]:
+    """Re-run only the novelty ablation of an existing ``--deep`` report.
+
+    The main run's models are retrained from the configurations recorded in ``metrics.json``
+    (training is deterministic) and the stacker coefficients are checked against the
+    recorded ones, so the re-run provably uses the same models. The promotion decision and
+    the registry are not touched. The test opening is written to the ledger.
+    """
+    path = report_dir / "metrics.json"
+    r: dict[str, Any] = json.loads(path.read_text("utf-8"))
+    fman = load_features_manifest(features_dir)
+    if (fman["dataset_fingerprint"], FEATURE_SPEC_VERSION) != (
+        r["dataset_fingerprint"],
+        r["feature_spec_version"],
+    ):
+        raise RuntimeError("features or feature spec differ from the report's")
+    sp = r["split"]
+    split = TemporalSplit(
+        tuple(sp["train_days"]),
+        tuple(sp["valid_days"]),
+        tuple(sp["test_days"]),
+        int(sp["label_cutoff_day"]),
+    )
+    seed = int(r["config"]["seed"])
+    splits = load_splits(
+        features_dir, split, neg_sample_rate=r["config"]["neg_sample_rate"], seed=seed
+    )
+    hgb_params = r["models"]["hgb"]["selection"]["params"]
+    mlp_cfg = MLPConfig(seed=seed, threads=n_jobs, **r["models"]["mlp"]["selection"]["params"])
+    ae_cfg = AutoencoderConfig(seed=seed, threads=n_jobs)
+    seen: dict[str, Any] = {
+        "hgb": zoo.hgb("hgb", seed=seed, **hgb_params),
+        "mlp": MLPModel(mlp_cfg),
+        "autoencoder": AutoencoderModel(ae_cfg),
+    }
+    tr, va = splits["train"], splits["valid"]
+    for m in seen.values():
+        _fit(m, tr, tr.y_asof)
+    ens = StackedEnsemble(dict(seen)).fit(va.X, va.y_asof)
+    recorded = r["models"]["ensemble"]["selection"]["stacker_coefficients"]
+    if ens.coefficients() != recorded:
+        raise RuntimeError(
+            f"retrained models differ from the report's: {ens.coefficients()} != {recorded}"
+        )
+    seen["ensemble"] = ens
+    entry = record_evaluation(
+        ledger,
+        dataset_fingerprint=fman["dataset_fingerprint"],
+        window=f"test_days={list(split.test_days)}",
+        bundles={},
+        decision=None,
+        note="novelty ablation re-run (FPR-matched view added); decides nothing",
+    )
+    r["ablations"]["novelty"] = run_novelty_ablation(
+        splits,
+        hgb_params=hgb_params,
+        mlp_config=mlp_cfg,
+        ae_config=ae_cfg,
+        seen_models=seen,
+        seed=seed,
+    )
+    r["ablations"]["novelty"]["ledger"] = entry
+    path.write_text(json.dumps(r, indent=2, default=float) + "\n", "utf-8")
+    (report_dir / "REPORT.md").write_text(render_markdown(r), "utf-8")
+    out: dict[str, Any] = r["ablations"]["novelty"]
+    return out
+
+
 def render_markdown(r: dict[str, Any]) -> str:
     lines = [
         f"# Baseline report: `{r['dataset']}`",
@@ -521,6 +887,8 @@ def render_markdown(r: dict[str, Any]) -> str:
         "",
         *_promotion_lines(r["promotion"]),
         "",
+        *_phase4_lines(r),
+        *_policy_lines(r),
         "## Test ranking quality (eventual labels, 95% card-cluster bootstrap CI)",
         "",
         "| model | valid PR-AUC | PR-AUC | ROC-AUC | recall @ FPR 0.1% | recall @ FPR 1% "
@@ -602,6 +970,8 @@ def render_markdown(r: dict[str, Any]) -> str:
             f"| {a['naive_random_split']['ranking_eventual']['pr_auc']:.3f} "
             f"| {a['naive_random_split']['ranking_eventual']['recall_at_fpr_0.01']:.3f} |",
         ]
+        if "novelty" in a:
+            lines += _novelty_lines(a["novelty"])
     lines += [
         "",
         "## Cost (component level, this host)",

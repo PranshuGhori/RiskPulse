@@ -87,6 +87,10 @@ bench: ## Phase 1 benchmarks (needs make up); JSON results go to benchmarks/resu
 features: ## Backfill point-in-time features for the default dataset
 	uv run riskpulse features backfill data/sim/default -o data/features/default
 
+.PHONY: models
+models: ## Phase 4: zoo + TensorFlow models + stacked ensemble, decide, evaluate (reports/phase4/simulator)
+	uv run riskpulse train baselines data/features/default --deep --report-dir reports/phase4/simulator
+
 .PHONY: baselines
 baselines: ## Train, decide (ADR-0015), then evaluate the baseline zoo (writes reports/phase3/simulator)
 	uv run riskpulse train baselines data/features/default --report-dir reports/phase3/simulator

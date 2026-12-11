@@ -25,7 +25,7 @@ and overstate production performance. Here every split is defined by a **label c
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +74,14 @@ class SplitData:
         """Share of eventually reported labels already known at the cutoff."""
         ev = int(self.y_eventual.sum())
         return float(self.y_asof.sum() / ev) if ev else float("nan")
+
+    def subset(self, mask: NDArray[np.bool_]) -> SplitData:
+        """The rows where ``mask`` is true (every per-row array filtered alike)."""
+        kw: dict[str, Any] = {f.name: getattr(self, f.name) for f in fields(self)}
+        for k, v in kw.items():
+            if isinstance(v, np.ndarray):
+                kw[k] = v[mask]
+        return SplitData(**kw)
 
     def summary(self) -> dict[str, Any]:
         return {

@@ -228,9 +228,9 @@ ML. Four mechanisms prevent it:
 | `HistGradientBoostingClassifier` | scikit-learn | Main supervised model, strong on tabular data |
 | Isolation Forest | scikit-learn | Unsupervised anomaly baseline |
 | Expert rules, amount-only LR, prior, random forest | scikit-learn / Python | Phase 2 reference points: each step's gain is attributable |
-| Deep tabular classifier (MLP with embeddings for MCC and hashed merchant) | TensorFlow / Keras | Learns interactions and categorical structure |
+| Deep tabular classifier (MLP with an MCC embedding; a hashed-merchant embedding was not built, [ADR-0018](adr/0018-deep-models-ensemble-and-decision-rules.md)) | TensorFlow / Keras | Learns interactions and categorical structure |
 | Autoencoder trained on legitimate traffic only | TensorFlow / Keras | Reconstruction error as a **novelty** score, for fraud the labels haven't covered |
-| Stacker (logistic regression over GBM logit, DNN logit, AE score) | scikit-learn | Combined, **calibrated** probability |
+| Stacker (logistic regression over GBM logit, DNN logit, log AE error) | scikit-learn | Combined, **calibrated** probability. Judged out of fold: stacker and calibrator are cross-fitted on validation halves |
 
 - **Imbalance:** class weights, plus optional negative down-sampling with weight correction.
   **Not SMOTE.** Synthetic points interpolated between temporal and velocity features don't
@@ -244,16 +244,21 @@ ML. Four mechanisms prevent it:
 - **Decision policy:** two thresholds (review, decline) chosen on validation to meet an FPR
   budget, for example a decline FPR ≤ 0.1% and a review FPR ≤ 1%. A small explicit rules
   layer handles hard cases such as implied travel speed above 1,000 km/h. Real systems combine
-  rules and models, and rules give a safe fallback.
+  rules and models, and rules give a safe fallback. As built (ADR-0018 §5), rules only
+  escalate to REVIEW. They spend the review budget, because the review threshold is chosen
+  jointly with them. A rule ships only if it does not lower validation recall at that
+  budget, and rules never run in degraded mode.
 - **Metrics** ([ADR-0011](adr/0011-evaluation-methodology.md), card-cluster bootstrap 95% CIs):
   PR-AUC (average precision), recall at FPR 0.1/0.5/1%, *realised* FPR and recall at
   thresholds fixed on validation, precision at an alert budget, adaptive ECE, Brier, and
   **dollar-weighted recall** (the share of fraud *amount* caught). Calibration:
   [ADR-0012](adr/0012-probability-calibration.md).
 - **TensorFlow on the hot path:** calling Keras `model.predict` costs milliseconds per call
-  in overhead alone. TF is used to *train*, the trained weights are exported to the C++
-  engine for low-latency serving, and a SavedModel is also exported for the SageMaker path.
-  Parity tests check the exported models against TF outputs.
+  in overhead alone. TF is used to *train*. The trained weights live in the registry bundle
+  as NumPy arrays, and a NumPy forward pass serves them (Phase 4): the scorer never imports
+  TF, which is tested. The same weights feed the C++ engine (Phase 5). A SavedModel is
+  exported for the SageMaker path (Phase 7). Parity tests check the exported models against
+  TF outputs.
 
 ---
 
@@ -446,15 +451,15 @@ invariants (no transaction lost, no double-counted velocity state).
 These are *targets to be validated*, not results. Measured numbers go into
 `docs/BENCHMARKS.md` together with the hardware, the configuration, and the commit.
 
-| Metric | Target | Measured by | Status (Phase 2, simulator, HGB) |
+| Metric | Target | Measured by | Status (latest; simulator) |
 |---|---|---|---|
-| PR-AUC, out-of-time test set | ≥ 0.85, reported alongside each baseline | Evaluation harness | **0.905** against ground truth; **0.648** [0.597, 0.694] against operator-visible labels. The target was written without distinguishing the two. The gap is label noise and unreported fraud, not ranking ([ADR-0010](adr/0010-temporal-validation-and-label-maturity.md)) |
-| Fraud recall at 1% FPR | ≥ 0.85 | Evaluation harness | ✅ 0.913 at a realised FPR of 0.97 % (threshold fixed on validation) |
-| FPR at the decline threshold | ≤ 0.5% | Evaluation harness | ✅ 0.079 % realised at the 0.1 % decline threshold (recall 0.816) |
+| PR-AUC, out-of-time test set | ≥ 0.85, reported alongside each baseline | Evaluation harness | Phase 4 ensemble champion: **0.945** against ground truth; **0.685** [0.631, 0.731] against operator-visible labels (Phase 2 HGB: 0.905 / 0.648). The target was written without distinguishing the two. The gap is label noise and unreported fraud, not ranking ([ADR-0010](adr/0010-temporal-validation-and-label-maturity.md)) |
+| Fraud recall at 1% FPR | ≥ 0.85 | Evaluation harness | ⚠️ Phase 4 ensemble: 0.930 recall, but at a realised FPR of **1.18 %**, over the 1 % budget, caused by autoencoder input drift (open issue OI-6 in PLAN.md). Phase 2 HGB: 0.913 at 0.97 % |
+| FPR at the decline threshold | ≤ 0.5% | Evaluation harness | ✅ Phase 4 ensemble: 0.073 % realised at the 0.1 % decline threshold (recall 0.843; Phase 2 HGB 0.079 %, recall 0.816) |
 | `rp_native` features + inference, one transaction | p99 ≤ 50 µs | `benchmarks/native` | Phase 5 |
-| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/bench_scoring.py` | ✅ Phase 3: p50 0.95 ms, p99 3.47 ms for one transaction (logreg champion); 108 µs per transaction at batch 256 |
+| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/bench_scoring.py` | ❌ p50 missed with the Phase 4 ensemble champion: one transaction p50 2.25 ms, p99 3.66 ms (OI-7, for the Phase 5 native engine). Phase 3 logreg: ✅ p50 0.95 ms, p99 3.47 ms |
 | `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test | Phase 5 |
-| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/bench_stream.py` | ✅ Phase 3: 5,029/s with 2 scorers, 0 lost, end-to-end p50 35 ms / p99 842 ms (contended, swapping host); at 2,000/s p99 63 ms |
+| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/bench_stream.py` | ✅ Phase 3: 5,029/s with 2 scorers, 0 lost, end-to-end p50 35 ms / p99 842 ms (contended, swapping host); at 2,000/s p99 63 ms. Measured with the logreg champion; not re-run with the ensemble (OI-1, OI-7) |
 
 ---
 

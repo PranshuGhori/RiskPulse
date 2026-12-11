@@ -15,6 +15,11 @@ SCORER_EVENTS = Counter(
     ["outcome"],  # scored | degraded | invalid
 )
 SCORER_DECISIONS = Counter("riskpulse_scorer_decisions_total", "Decisions produced", ["decision"])
+SCORER_RULE_ESCALATIONS = Counter(
+    "riskpulse_scorer_rule_escalations_total",
+    "Transactions raised to REVIEW by an escalation rule alone (ADR-0018)",
+    ["rule"],
+)
 SCORER_ERRORS = Counter(
     "riskpulse_scorer_errors_total", "Scorer errors by component", ["component"]
 )

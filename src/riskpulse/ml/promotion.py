@@ -42,8 +42,8 @@ class PromotionPolicy:
     pr_auc_noninferiority: float = -0.02  # G3
     log_loss_ratio_max: float = 1.05  # G4
     # Fixed cost order (fastest batch inference first, Phase 2 benchmark); ties go to the
-    # earliest. Phase 4 appends its models.
-    eligible: tuple[str, ...] = ("logreg", "hgb", "random_forest")
+    # earliest. Phase 4 models are appended at the end, as ADR-0015 fixed (ADR-0018 §4).
+    eligible: tuple[str, ...] = ("logreg", "hgb", "random_forest", "mlp", "ensemble")
     degraded_eligible: tuple[str, ...] = ("hgb_t0",)
     serving_batch_rows: int = 256
     serving_p95_ms: float = 20.0
@@ -58,7 +58,9 @@ def _policy_hash(p: PromotionPolicy) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:10]
 
 
-POLICY_VERSION = f"1-{_policy_hash(POLICY)}"
+# Major version: 1 = ADR-0015; 2 = ADR-0018 (Phase 4 families appended; gates unchanged).
+POLICY_MAJOR = 2
+POLICY_VERSION = f"{POLICY_MAJOR}-{_policy_hash(POLICY)}"
 
 PRIMARY = "recall_at_fpr_0.001"
 REVIEW = "recall_at_fpr_0.01"
@@ -66,6 +68,13 @@ METRICS = (PRIMARY, REVIEW, "pr_auc")
 
 
 # ---------------------------------------------------------------------------- statistics
+def temporal_halves(time_key: NDArray[Any]) -> tuple[NDArray[np.intp], NDArray[np.intp]]:
+    """Row indices of the earlier and the later half of a window, by event time."""
+    order = np.argsort(np.asarray(time_key), kind="mergesort")
+    half = len(order) // 2
+    return order[:half], order[half:]
+
+
 def crossfit_calibrated(
     scores: NDArray[Any], y: NDArray[Any], time_key: NDArray[Any], method: str
 ) -> NDArray[np.float64]:
@@ -75,9 +84,8 @@ def crossfit_calibrated(
     """
     s = np.asarray(scores, dtype=np.float64)
     yv = np.asarray(y).astype(np.int8)
-    order = np.argsort(np.asarray(time_key), kind="mergesort")
-    half = len(order) // 2
-    a, b = order[:half], order[half:]
+    a, b = temporal_halves(time_key)
+    order = np.r_[a, b]
     out = np.empty_like(s)
     for fold, pred_idx in ((a, b), (b, a)):
         fit_idx = fold

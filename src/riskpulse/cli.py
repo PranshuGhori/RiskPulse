@@ -237,8 +237,14 @@ def train_baselines(
     ledger: Annotated[
         Path, typer.Option(help="Evaluation ledger (ADR-0015): every opened test set is logged")
     ] = Path("reports/evaluation_ledger.jsonl"),
+    deep: Annotated[
+        bool, typer.Option(help="Add the TensorFlow models and the stacked ensemble (ADR-0018)")
+    ] = False,
+    novelty: Annotated[
+        bool, typer.Option(help="With --deep: run the held-out attack type ablation")
+    ] = True,
 ) -> None:
-    """Train, calibrate and evaluate the baseline zoo under the temporal protocol."""
+    """Train, calibrate and evaluate the model zoo under the temporal protocol."""
     from riskpulse.ml.data import TemporalSplit
     from riskpulse.ml.experiment import ExperimentConfig, run_experiment
 
@@ -249,6 +255,8 @@ def train_baselines(
         n_boot=n_boot,
         run_ablations=ablations,
         ledger=str(ledger),
+        deep=deep,
+        novelty=novelty,
     )
     r = run_experiment(features, report_dir, registry, cfg)
     typer.echo(
@@ -262,6 +270,21 @@ def train_baselines(
             },
         )
     )
+
+
+@train_app.command("novelty")
+def train_novelty(
+    features: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
+    report_dir: Annotated[Path, typer.Option("--report-dir", help="An existing --deep report")],
+    ledger: Annotated[Path, typer.Option(help="Evaluation ledger (ADR-0015)")] = Path(
+        "reports/evaluation_ledger.jsonl"
+    ),
+) -> None:
+    """Re-run only the novelty ablation of a --deep report (decides nothing)."""
+    from riskpulse.ml.experiment import rerun_novelty
+
+    nov = rerun_novelty(features, report_dir, ledger)
+    typer.echo(json.dumps({"types": list(nov["types"]), "report": str(report_dir / "REPORT.md")}))
 
 
 @models_app.command("list")

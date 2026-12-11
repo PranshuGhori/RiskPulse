@@ -20,7 +20,7 @@ from riskpulse.online import keys, t1
 from riskpulse.online.aggregator import PartitionClock
 from riskpulse.online.events import decode_label, decode_txn, epoch_ms
 from riskpulse.online.persist import rows_for
-from riskpulse.online.scoring import CircuitBreaker, Models, ScoringCore, decide
+from riskpulse.online.scoring import DECISIONS, CircuitBreaker, Models, ScoringCore
 from riskpulse.online.store import OnlineFeatures
 from riskpulse.online.t2 import T2Read
 from riskpulse.schemas.events import Decision, ScoredTransaction
@@ -140,10 +140,33 @@ def _batch(raw_events: list[tuple[bytes, bytes]]) -> tuple[list[TxnIn], list[Any
 
 
 def test_decide_thresholds() -> None:
-    thr = {"0.001": 0.5, "0.01": 0.3}
-    assert [decide(p, thr) for p in (0.6, 0.4, 0.1)] == [
+    sc = Scorer(model=None, calibrator=Calibrator("none"), thresholds={"0.001": 0.5, "0.01": 0.3})
+    codes = sc.decide(np.array([0.6, 0.4, 0.1]))
+    assert [DECISIONS[int(c)] for c in codes] == [
         Decision.DECLINE, Decision.REVIEW, Decision.APPROVE,
     ]  # fmt: skip
+
+
+def test_escalation_rules_apply_online_but_never_in_degraded_mode(
+    raw_events: list[tuple[bytes, bytes]],
+) -> None:
+    from riskpulse.ml.decision import DecisionPolicy, EscalationRule
+    from riskpulse.online import metrics as om
+
+    txns, evs = _batch(raw_events)
+    rule = EscalationRule("test_rule", "log_speed_kmh", 1.5)  # fires on row 2 (features = 2.0)
+    models = _models()
+    models.champion.policy = DecisionPolicy(0.5, 0.3, (rule,))
+    models.degraded.policy = DecisionPolicy(0.5, 0.3, (rule,))
+    counter = om.SCORER_RULE_ESCALATIONS.labels("test_rule")
+    before = counter._value.get()
+    out = ScoringCore(_Store(), models, CircuitBreaker()).score(txns, evs, 0.0)  # type: ignore[arg-type]
+    decisions = [ScoredTransaction.model_validate_json(b).decision for _, b in out.payloads]
+    assert decisions == [Decision.APPROVE, Decision.APPROVE, Decision.REVIEW]  # score 0.2: rule
+    assert counter._value.get() == before + 1
+    deg = ScoringCore(None, models, CircuitBreaker()).score(txns, evs, 0.0)
+    assert deg.degraded
+    assert counter._value.get() == before + 1  # no rules without T1 features
 
 
 def test_scoring_core_payloads_satisfy_the_contract(raw_events: list[tuple[bytes, bytes]]) -> None:

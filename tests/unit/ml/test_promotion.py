@@ -38,7 +38,7 @@ def _data(n: int = 40_000, seed: int = 0) -> tuple[np.ndarray, np.ndarray, dict[
 
 
 def test_policy_version_is_a_content_hash() -> None:
-    assert POLICY_VERSION.startswith("1-")
+    assert POLICY_VERSION.startswith("2-")
     assert len(POLICY_VERSION) == 12
 
 
