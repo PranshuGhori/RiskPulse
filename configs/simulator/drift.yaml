@@ -1,0 +1,26 @@
+# Drift experiment (Phase 6). The legitimate traffic is identical to default.yaml (same seed;
+# independent RNG streams), so any change in model behaviour comes from the drift phases.
+#   weeks 5-6  benign drift: holiday spending (+25% amounts, +30% online). Feature PSI rises,
+#              but the fraud patterns don't change, so a good monitor should NOT report a
+#              drop in model quality.
+#   week 6+    harmful drift: mimicry fraud triples and card testing doubles. Label-based
+#              recall should fall and trigger retraining.
+name: drift
+seed: 42
+start_date: 2026-01-05
+days: 56
+population:
+  n_customers: 50000
+  n_merchants: 8000
+drift:
+  - name: holiday_season
+    start_day: 28
+    end_day: 42
+    spend_multiplier: 1.25
+    ecom_multiplier: 1.3
+  - name: new_attack_wave
+    start_day: 35
+    end_day: 56
+    fraud_multipliers:
+      mimicry: 3.0
+      card_testing: 2.0

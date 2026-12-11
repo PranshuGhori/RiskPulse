@@ -1,0 +1,177 @@
+# RiskPulse local stack.
+#
+# Profiles let you start only what you need. The development laptop has 8 GB of RAM and
+# Docker Desktop gets about 3.8 GiB, so every service has a hard memory limit
+# (ARCHITECTURE §12):
+#   core           Kafka + Redis + Cassandra     limits 2.5 GB, measured idle ~1.6 GB
+#   observability  Prometheus + Grafana + exporters             ~0.5 GB
+#   app            bootstrap job + simulator (built image)      ~0.3 GB
+#
+#   docker compose -f infra/docker-compose.yml --profile core up -d --wait
+#
+# Host ports can be overridden (RISKPULSE_REDIS_PORT=6380 ...) when they clash with other
+# local services; put them in infra/.env (gitignored).
+#
+# Credentials and network exposure are for development only. Nothing here is hardened.
+
+name: riskpulse
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  # ------------------------------------------------------------------ core
+  kafka:
+    <<: *defaults
+    image: apache/kafka:4.4.0
+    profiles: [core]
+    hostname: kafka
+    ports: ["${RISKPULSE_KAFKA_PORT:-9092}:9092"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:19092,EXTERNAL://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      # Topics are only ever created by `riskpulse infra bootstrap` (riskpulse/infra/topics.py),
+      # never implicitly by a typo'd producer.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+    volumes: [kafka-data:/var/lib/kafka/data]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD-SHELL", "KAFKA_HEAP_OPTS=-Xmx64m /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    <<: *defaults
+    image: redis:8.2-alpine
+    profiles: [core]
+    ports: ["${RISKPULSE_REDIS_PORT:-6379}:6379"]
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    volumes:
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis-data:/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  cassandra:
+    <<: *defaults
+    image: cassandra:5.0
+    profiles: [core]
+    ports: ["${RISKPULSE_CASSANDRA_PORT:-9042}:9042"]
+    environment:
+      CASSANDRA_CLUSTER_NAME: riskpulse
+      CASSANDRA_DC: dc1
+      CASSANDRA_RACK: rack1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+      # Single node: don't wait for gossip to settle.
+      JVM_EXTRA_OPTS: -Dcassandra.skip_wait_for_gossip_to_settle=0
+    volumes: [cassandra-data:/var/lib/cassandra]
+    mem_limit: 1536m
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'SELECT release_version FROM system.local' >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  # ------------------------------------------------------------------ observability
+  prometheus:
+    <<: *defaults
+    image: prom/prometheus:v3.5.0
+    profiles: [observability]
+    ports: ["${RISKPULSE_PROMETHEUS_PORT:-9090}:9090"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=3d
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus-data:/prometheus
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    mem_limit: 256m
+
+  grafana:
+    <<: *defaults
+    image: grafana/grafana-oss:12.1.0
+    profiles: [observability]
+    ports: ["${RISKPULSE_GRAFANA_PORT:-3000}:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-riskpulse-dev-only}  # dev default; override in infra/.env
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    mem_limit: 192m
+
+  redis-exporter:
+    <<: *defaults
+    image: oliver006/redis_exporter:v1.74.0
+    profiles: [observability]
+    environment: { REDIS_ADDR: "redis://redis:6379" }
+    mem_limit: 64m
+
+  kafka-exporter:
+    <<: *defaults
+    image: danielqsj/kafka-exporter:v1.9.0
+    profiles: [observability]
+    command: ["--kafka.server=kafka:19092"]
+    mem_limit: 64m
+
+  # ------------------------------------------------------------------ app
+  bootstrap:
+    image: ghcr.io/riskpulse/riskpulse:local
+    build: { context: .., dockerfile: Dockerfile }
+    profiles: [app]
+    restart: "no"
+    command: ["infra", "bootstrap"]
+    environment: &app-env
+      RISKPULSE_ENV: local
+      RISKPULSE_KAFKA__BOOTSTRAP_SERVERS: kafka:19092
+      RISKPULSE_REDIS__URL: redis://redis:6379/0
+      RISKPULSE_CASSANDRA__CONTACT_POINTS: '["cassandra"]'
+      RISKPULSE_OBSERVABILITY__LOG_JSON: "true"
+    depends_on:
+      kafka: { condition: service_healthy }
+      cassandra: { condition: service_healthy }
+
+  simulator:
+    <<: *defaults
+    image: ghcr.io/riskpulse/riskpulse:local
+    profiles: [app]
+    command: ["sim", "stream", "--config", "/app/configs/simulator/default.yaml", "--rate", "1000"]
+    environment:
+      <<: *app-env
+      RISKPULSE_OBSERVABILITY__METRICS_PORT: "9101"
+    depends_on:
+      bootstrap: { condition: service_completed_successfully }
+    mem_limit: 384m
+
+volumes:
+  kafka-data:
+  redis-data:
+  cassandra-data:
+  prometheus-data:

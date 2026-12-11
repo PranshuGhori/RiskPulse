@@ -1,0 +1,9 @@
+# Baseline dataset: 8 weeks, 50k customers (~4.5M transactions, ~0.3% true fraud).
+# Weeks 1-6 train, week 7 validation, week 8 test (out-of-time split, ARCHITECTURE §5).
+name: default
+seed: 42
+start_date: 2026-01-05
+days: 56
+population:
+  n_customers: 50000
+  n_merchants: 8000

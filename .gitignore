@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+.coverage
+coverage.xml
+htmlcov/
+
+# Data and generated artifacts (never commit datasets: reproduce them from configs + seed)
+data/
+models/
+*.parquet
+
+# Local configuration and secrets
+.env
+*.env
+!.env.example
+infra/.env
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store

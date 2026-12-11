@@ -1,0 +1,99 @@
+{
+  "benchmark": "simulator",
+  "timestamp": "2026-12-11T05:26:15+00:00",
+  "host": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "cpu": "Apple M3",
+    "cpus": 8,
+    "python": "3.12.13",
+    "git_sha": "unknown"
+  },
+  "generation": {
+    "transactions_per_run": 446779,
+    "txn_per_s_median": 293598,
+    "txn_per_s_min": 232757,
+    "repeats": 3
+  },
+  "kafka": [
+    {
+      "mode": "unpaced (no prefetch)",
+      "ack_latency_ms": {
+        "p50": 466.45,
+        "p95": 878.58,
+        "p99": 985.85,
+        "warmup_excluded_s": 1.0
+      },
+      "events": 300000,
+      "delivered": 300000,
+      "failed": 0,
+      "wall_seconds": 5.07,
+      "events_per_s": 59223,
+      "producer": {
+        "enable.idempotence": true,
+        "acks": "all",
+        "compression.type": "lz4",
+        "linger.ms": 5
+      }
+    },
+    {
+      "mode": "unpaced",
+      "ack_latency_ms": {
+        "p50": 27.97,
+        "p95": 600.0,
+        "p99": 755.47,
+        "warmup_excluded_s": 1.0
+      },
+      "events": 300000,
+      "delivered": 300000,
+      "failed": 0,
+      "wall_seconds": 6.07,
+      "events_per_s": 49414,
+      "producer": {
+        "enable.idempotence": true,
+        "acks": "all",
+        "compression.type": "lz4",
+        "linger.ms": 5
+      }
+    },
+    {
+      "mode": "paced@10000/s (no prefetch)",
+      "ack_latency_ms": {
+        "p50": 6.53,
+        "p95": 31.6,
+        "p99": 41.79,
+        "warmup_excluded_s": 1.0
+      },
+      "events": 100000,
+      "delivered": 100000,
+      "failed": 0,
+      "wall_seconds": 11.17,
+      "events_per_s": 8951,
+      "producer": {
+        "enable.idempotence": true,
+        "acks": "all",
+        "compression.type": "lz4",
+        "linger.ms": 5
+      }
+    },
+    {
+      "mode": "paced@10000/s",
+      "ack_latency_ms": {
+        "p50": 6.39,
+        "p95": 15.17,
+        "p99": 38.57,
+        "warmup_excluded_s": 1.0
+      },
+      "events": 100000,
+      "delivered": 100000,
+      "failed": 0,
+      "wall_seconds": 10.53,
+      "events_per_s": 9499,
+      "producer": {
+        "enable.idempotence": true,
+        "acks": "all",
+        "compression.type": "lz4",
+        "linger.ms": 5
+      }
+    }
+  ]
+}

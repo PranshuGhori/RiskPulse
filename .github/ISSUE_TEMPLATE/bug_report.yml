@@ -1,0 +1,20 @@
+name: Bug report
+description: Something behaves incorrectly
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: Include the command and its output. }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What you expected }
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Simulator config and seed if relevant. Datasets are reproducible from these.
+  - type: input
+    id: version
+    attributes: { label: Version / commit, placeholder: "riskpulse version, git SHA" }

@@ -1,0 +1,26 @@
+# The heavy optional stacks (TensorFlow, PySpark) are not installed in the main CI jobs.
+# This workflow checks weekly, and whenever dependencies change, that the whole stack still
+# installs and imports together on the pinned Python.
+name: Dependency smoke test
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  pull_request:
+    paths: [pyproject.toml, uv.lock, .python-version]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --frozen --all-extras
+      - run: uv run python scripts/smoke_imports.py

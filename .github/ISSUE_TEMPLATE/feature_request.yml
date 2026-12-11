@@ -1,0 +1,17 @@
+name: Feature / design proposal
+description: Propose a capability or an architectural change
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes: { label: Problem, description: What need or limitation motivates this? }
+    validations: { required: true }
+  - type: textarea
+    id: proposal
+    attributes: { label: Proposal and alternatives considered }
+    validations: { required: true }
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact on latency, correctness or operability
+      description: Which engineering targets (ARCHITECTURE §11) could this move?

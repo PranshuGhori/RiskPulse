@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
+  - job_name: redis
+    static_configs: [{ targets: ["redis-exporter:9121"] }]
+  - job_name: kafka
+    static_configs: [{ targets: ["kafka-exporter:9308"] }]
+  # RiskPulse processes, both containerised (by service name) and on the host (for dev).
+  - job_name: riskpulse
+    static_configs:
+      - targets: ["simulator:9101"]
+        labels: { deployment: container }
+      - targets: ["host.docker.internal:9101"]
+        labels: { deployment: host }

@@ -1,0 +1,520 @@
+# RiskPulse — System Architecture
+
+Status: **v1.1**. Phases 0–1 are implemented; later sections are the agreed design. · Last updated 2026-12-10
+
+The design decisions are recorded as ADRs in [`docs/adr/`](adr/README.md). Where an ADR and this document disagree, the more recent ADR wins.
+
+RiskPulse is a real-time fraud detection platform for payment-card transactions. It simulates
+a transaction stream, scores every transaction as it happens, stores history, watches its own
+models for drift, and retrains them. This document sets out the design and the reasons behind
+each major choice. The phased build order is in [PLAN.md](PLAN.md).
+
+---
+
+## 1. Goals, non-goals, constraints
+
+**Goals**
+
+1. Score every transaction within an authorization-style latency budget, with a measurable
+   p50/p99.
+2. Detect both *known* fraud patterns (supervised models) and *novel* ones (anomaly detection).
+3. Keep training and serving consistent: a feature means the same thing offline and online.
+4. Survive component failures without losing transactions and without double-counting state.
+5. Be reproducible: fixed seeds, pinned dependencies, versioned data and models.
+6. Run end to end on one laptop, and deploy the model tier to AWS SageMaker.
+
+**Non-goals:** integrating with a real card network, PCI-DSS compliance, multi-region
+replication, and an analyst case-management UI. A thin read API is enough for the last one.
+
+**Constraints that shape the design**
+
+| Constraint | Consequence |
+|---|---|
+| Development machine: Apple M3, 8 cores, **8 GB RAM** | The full stack must fit in about 5.5 GB of Docker memory. Every service runs single-node and memory-tuned, and Docker Compose profiles let you start only what you need (§12). |
+| Card authorizations are synchronous. The merchant waits about 100 ms for the whole network round trip. | Scoring has to finish in single-digit milliseconds. Nothing slow (Spark, Cassandra, a remote endpoint) can be on the synchronous path by default. |
+| Fraud labels arrive late (chargebacks take days to weeks). | Drift monitoring can't depend on labels alone. The simulator models label delay explicitly. |
+| Extreme class imbalance (about 0.3–1% fraud) | ROC-AUC and accuracy are misleading. PR-AUC and recall at a fixed false-positive rate (FPR) are the primary metrics. |
+
+---
+
+## 2. Architecture overview
+
+The design is **Kappa-style**: Kafka is the system of record for events, and every consumer
+can rebuild its state by replaying it. Batch work (training and backfills) reads historical
+data from Cassandra rather than a separate batch pipeline.
+
+```mermaid
+flowchart LR
+    SIM[Transaction simulator<br/>agent-based, seeded] -->|txn.raw<br/>key=card_id| K[(Kafka · KRaft)]
+    SIM -->|txn.labels<br/>delayed chargebacks| K
+
+    K -->|consumer group: scorer| SC[Scoring workers<br/>Python + C++ native core]
+    SC <-->|T1 state: atomic Lua<br/>read+update per card| R[(Redis<br/>online features)]
+    SC -->|txn.scored| K
+
+    K -->|txn.raw, txn.labels| SP[Spark Structured Streaming<br/>windowed aggregates]
+    SP -->|T2 features, foreachBatch| R
+
+    K -->|txn.raw, txn.scored, txn.labels| PW[Persistence writer]
+    PW --> C[(Cassandra<br/>history, scores, labels)]
+
+    API[FastAPI<br/>POST /v1/score · history · model info] --> SC
+    API --> C
+
+    K -->|txn.scored, txn.labels| MON[Drift monitor]
+    MON -->|metrics| PROM[Prometheus / Grafana]
+    MON -->|trigger| RT[Retraining pipeline<br/>Spark batch → sklearn + TF]
+    C --> RT
+    RT -->|champion/challenger gate| REG[(Model registry)]
+    REG -->|hot reload| SC
+    REG -.->|optional backend| SM[AWS SageMaker<br/>training jobs + endpoint]
+```
+
+### Event flow for a single transaction
+
+1. The simulator produces a `TransactionEvent` to `txn.raw`, keyed by `card_id`.
+2. A scoring worker consumes it and validates the schema. Bad messages go to `txn.dlq`.
+3. One Redis round trip runs a Lua script that, atomically for this card, de-duplicates by
+   `txn_id`, reads the card's T1 state, updates it with this transaction, and returns it. The
+   same pipeline also fetches the T2 aggregates for the merchant, device and IP.
+4. The C++ core assembles the feature vector and runs the model ensemble.
+5. The decision policy maps the calibrated score to APPROVE, REVIEW or DECLINE. A small rules
+   layer runs first.
+6. The worker produces a `ScoredTransaction` (score, decision, model version, feature
+   snapshot) to `txn.scored`, then commits the Kafka offset.
+7. Off the hot path, the persistence writer saves the transaction and its score to Cassandra,
+   Spark updates the windowed aggregates, and the monitor updates its drift statistics.
+
+### Kafka topics
+
+| Topic | Key | Partitions (local) | Retention | Purpose |
+|---|---|---|---|---|
+| `txn.raw` | `card_id` | 12 | 7 days | Source of truth for transactions |
+| `txn.scored` | `txn_id` | 12 | 7 days | Decisions plus the feature snapshot used |
+| `txn.labels` | `txn_id` | 3 | 30 days | Delayed fraud labels (chargebacks) |
+| `txn.dlq` | — | 1 | 30 days | Poison or invalid messages, with the error attached |
+
+**Why key by `card_id`:** Kafka keeps order within a partition. Keying by card means all of a
+card's transactions go to one partition and one worker, in order. That is what makes the
+per-card velocity state (T1) consistent without distributed locks. The partition count caps
+consumer parallelism, so it is set high enough (12) to scale out without repartitioning.
+Hot keys aren't a concern, because one card does not generate high throughput.
+
+**Message format:** JSON validated by Pydantic models, with a `schema_version` field, and
+`orjson` for speed. *Trade-off:* Avro or Protobuf with a Schema Registry would enforce
+compatibility at the broker and produce smaller messages, but it adds a container (about
+512 MB) and tooling. The event schemas live in a single module and have contract tests, so
+the migration path stays open.
+
+---
+
+## 3. Transaction simulator
+
+**Decision:** build an **agent-based simulator** rather than replaying a public dataset.
+
+The best-known public dataset (the Kaggle/ULB credit-card set) contains only anonymized PCA
+components. It has no card, merchant, device or location entities, so velocity, geography
+and device features can't be built from it, and those features are the substance of real
+fraud detection. PaySim and Sparkov showed that generating transactions from simulated
+customer behaviour works, and RiskPulse takes the same approach:
+
+- **Entities:** customers (home location, income tier, spending profile by merchant
+  category, active-hours distribution), cards, devices, IPs, and merchants (MCC, location,
+  risk tier).
+- **Legitimate behaviour:** a non-homogeneous Poisson process per customer (daily and weekly
+  seasonality), amounts drawn per category (log-normal), mostly local, occasional travel.
+- **Fraud scenarios**, each with its own signature:
+  - *Card testing:* bursts of tiny charges at online merchants, followed by a large charge.
+  - *Account takeover:* new device and IP, geographic jump, high amount.
+  - *Stolen card / impossible travel:* card-present at two places too far apart for the time
+    between them.
+  - *Compromised merchant:* many cards seen at one merchant later defraud elsewhere.
+  - *Fraud ring:* a few devices or IPs shared across many unrelated cards.
+  - *Friendly fraud:* normal-looking transactions labelled fraud. This is label noise, so the
+    task is not trivially separable.
+- **Label delay:** fraud labels are emitted to `txn.labels` after a sampled delay of 1–30
+  days (compressed in simulated time).
+- **Controllable drift:** a scenario schedule changes fraud mix, spending seasonality, or
+  introduces a new attack type part-way through the run. This tests the monitor.
+- **Reproducibility:** a single seed drives every random draw. The same seed produces the same
+  output in batch mode (Parquet) and in streaming mode (Kafka at a target rate).
+
+*Risk:* metrics measured on synthetic data partly reflect how hard the simulator is. This is
+mitigated by overlapping distributions, label noise, fraudsters who imitate their victims, and
+by **always reporting the baselines next to the best model**.
+
+**Leakage controls** (implemented and tested, [ADR-0005](adr/0005-simulator-and-external-validation.md)):
+device and IP ids are made opaque with a seeded 64-bit bijection, so fraud's separate id
+range leaks nothing. Legitimate customers also churn devices and use one-off devices, so
+"new device" is a signal, not the label. Labels exist only in a separate stream.
+
+**Independent validation (Phase 2b):** the same training and evaluation harness also runs on
+public datasets produced independently of this simulator. IBM TabFormer, an independent
+synthetic generator with entities and timestamps, tests the full feature pipeline.
+IEEE-CIS and ULB (real, anonymised) test the model and evaluation level. Results are
+reported per dataset and never pooled.
+
+---
+
+## 4. Feature design (the central problem)
+
+Features fall into four tiers by **where they are computed** and **how fresh they are**:
+
+| Tier | Computed by | Freshness | Examples |
+|---|---|---|---|
+| **T0 request** | Scorer, from the event alone | Exact | log amount, cyclical hour and day-of-week, MCC, channel, card-present, cross-border |
+| **T1 synchronous state** (card-scoped) | Scorer through an atomic Redis Lua script | Exact, including the current transaction | Count and sum per card over the last 1 min, 10 min and 1 h; seconds since the last transaction; distance and implied speed from the last location; first time this device was seen for the card; amount z-score against the card's running mean and variance (Welford) |
+| **T2 streaming aggregates** | Spark Structured Streaming → Redis | Seconds behind (micro-batch trigger of 1–2 s) | Distinct cards per device (24 h) and per IP (1 h); merchant volume (1 h); card spend over 7 and 30 days; merchant fraud rate from matured labels |
+| **T3 profile** | Spark batch, nightly | Hours | Customer tenure, spending mix by category, typical active hours |
+
+**Why split T1 from T2, and why Spark doesn't compute velocity features:** card-testing and
+account-takeover attacks play out within seconds, so a velocity feature that lags by one
+micro-batch misses the burst it is meant to catch. Spark Structured Streaming's default
+micro-batch engine adds latency on the order of seconds. Spark 4.1 introduced a
+millisecond-latency *Real-Time Mode*, but the open-source guide limits it to stateless,
+map-like queries. These windowed aggregations are stateful, so T2 stays on micro-batch. The
+per-event, card-scoped state is therefore computed **in the scorer itself** (T1), and Spark
+handles the cross-entity, longer-window aggregates (T2), where a few seconds of lag doesn't
+matter.
+
+*Alternative considered:* Apache Flink computes stateful per-event features with low latency
+and would merge T1 and T2 into one engine. It isn't in the required stack. Keeping T1 in the
+scorer also means scoring depends only on Redis and keeps working when Spark is down (§10).
+
+*Alternative considered (T1 state):* keep T1 state in the worker's own memory, as Kafka
+Streams does, and rebuild it from a changelog topic. That saves one network round trip
+(about 100–300 µs locally), but a rebalance means restoring state, which adds code and makes
+failover slower. **Decision:** Redis is the source of truth for T1, with one pipelined round
+trip per transaction.
+
+**Redis key layout.** T1 keys use Redis Cluster hash tags (`{c:<card_id>}`), so a Lua script
+touches a single slot and the design scales to Redis Cluster unchanged. The partition key,
+the hash tag, and the scope of T1 state are all the card, by design.
+
+**Training/serving consistency.** This is the most common source of silent failure in fraud
+ML. Four mechanisms prevent it:
+
+1. **A single feature spec** (`features/spec.py`): name, tier, window, dtype and default for
+   every feature. The vector layout used by Python, C++ and the models is generated from it.
+2. **Point-in-time backfill:** Spark batch replays history in event-time order, using exactly
+   the online T1 semantics. T2 features are as-of joined with a configurable staleness lag, so
+   training sees the same freshness serving does.
+3. **Feature logging:** every scored transaction stores the feature vector it was scored
+   with. Retraining on an unchanged feature set uses these logged vectors, which removes skew
+   by construction. Backfill is needed only for new features.
+4. **Parity tests in CI:** a fixed event sequence is replayed through the online path (Redis
+   and the scorer) and the offline path (Spark), and every feature must match within 1e-6.
+   C++ is property-tested (Hypothesis) against the Python reference implementation.
+
+---
+
+## 5. Models
+
+| Model | Library | Role |
+|---|---|---|
+| Logistic regression (class-weighted, scaled) | scikit-learn | Interpretable lower bound for performance |
+| `HistGradientBoostingClassifier` | scikit-learn | Main supervised model, strong on tabular data |
+| Isolation Forest | scikit-learn | Unsupervised anomaly baseline |
+| Deep tabular classifier (MLP with embeddings for MCC and hashed merchant) | TensorFlow / Keras | Learns interactions and categorical structure |
+| Autoencoder trained on legitimate traffic only | TensorFlow / Keras | Reconstruction error as a **novelty** score, for fraud the labels haven't covered |
+| Stacker (logistic regression over GBM logit, DNN logit, AE score) | scikit-learn | Combined, **calibrated** probability |
+
+- **Imbalance:** class weights, plus optional negative down-sampling with weight correction.
+  **Not SMOTE.** Synthetic points interpolated between temporal and velocity features don't
+  correspond to real behaviour, and oversampling distorts calibration.
+- **Validation:** **out-of-time split** (train on weeks 1–6, validate on week 7, test on
+  week 8). A random split leaks future behaviour into training and inflates every metric. The
+  stacker is fit on the validation fold, never the training fold.
+- **Decision policy:** two thresholds (review, decline) chosen on validation to meet an FPR
+  budget, for example a decline FPR ≤ 0.1% and a review FPR ≤ 1%. A small explicit rules
+  layer handles hard cases such as implied travel speed above 1,000 km/h. Real systems combine
+  rules and models, and rules give a safe fallback.
+- **Metrics (each with a bootstrap 95% CI):** PR-AUC (average precision), fraud recall at FPR
+  0.5% and 1%, FPR at the operating threshold, precision at an alert budget, Brier score and
+  reliability curve, and **dollar-weighted recall** (the share of fraud *amount* caught).
+- **TensorFlow on the hot path:** calling Keras `model.predict` costs milliseconds per call
+  in overhead alone. TF is used to *train*, the trained weights are exported to the C++
+  engine for low-latency serving, and a SavedModel is also exported for the SageMaker path.
+  Parity tests check the exported models against TF outputs.
+
+---
+
+## 6. C++ native component (`rp_native`)
+
+A C++20 extension built with **pybind11** and **scikit-build-core/CMake**, with three parts:
+
+1. **`FeatureAssembler`:** turns the raw event, T1 state and T2 values into a `float32`
+   vector. It covers haversine distance, cyclical time encoding, z-scores, log transforms,
+   hashed categoricals and imputation. The vector layout comes from a header generated from
+   the feature spec, so Python and C++ can't drift apart.
+2. **`TreeEnsemble`:** runs inference for the exported `HistGradientBoosting` trees, stored as
+   flat structure-of-arrays node tables with little branching. It has single-row and batch
+   APIs.
+3. **`DenseNet`:** a forward pass for the exported MLP and autoencoder. The networks are
+   small, so plain loops at `-O3` are sufficient. Apple Accelerate or Eigen are optional
+   speed-ups.
+
+Batch calls release the Python GIL. The **benchmark harness** compares the Python reference
+implementations (NumPy, scikit-learn, Keras) with `rp_native` for single-row p50/p99 latency
+and batch throughput, and writes JSON that feeds `docs/BENCHMARKS.md`.
+
+*Why build it rather than use ONNX Runtime or Treelite:* those are the production-grade
+answer, and the benchmark will include at least one as a reference point. A hand-written
+engine is the required C++ component. It is small, its correctness is easy to check (parity
+tests), and it addresses the real bottleneck: scikit-learn and Keras overhead on single-row
+inference, which is typically 0.1–1 ms or more per call. *pybind11 vs nanobind:* nanobind has
+lower per-call overhead. pybind11 is more mature and better documented. The binding layer is
+thin, so switching later is cheap, and the benchmark will show whether the binding overhead
+matters.
+
+---
+
+## 7. Storage
+
+### Redis (online features and serving state)
+
+| Key | Type | Contents | TTL |
+|---|---|---|---|
+| `t1:{c:<card>}` | hash | Running counters in time buckets, last timestamp and location, Welford mean and variance | 30 days idle |
+| `t1:{c:<card>}:dev` | set | Devices seen for this card | 90 days |
+| `seen:{c:<card>}:<txn_id>` | string | De-duplication marker, written inside the same Lua script | 24 h |
+| `t2:dev:<id>`, `t2:ip:<id>`, `t2:m:<id>`, `t2:card:<id>` | hash | Streaming aggregates plus `updated_at`, so staleness is visible | 7 days |
+| `model:champion` | string | Pointer to the active model version; pub/sub on `model.events` for hot reload | — |
+
+Windowed counts use **time-bucketed counters** (for example, 1-minute buckets for the 1-hour
+window) rather than sorted sets. Memory per card is fixed instead of growing with the number
+of transactions, at the cost of bucket-edge approximation. The offline backfill uses the same
+bucketing, so the approximation is identical in both paths. Persistence: AOF `everysec` (at
+most about 1 s of state lost on a crash). That state can be rebuilt by replaying Kafka.
+
+### Cassandra (history)
+
+Tables are modelled **around queries**, with time-bucketed partitions so no partition grows
+without bound:
+
+```sql
+-- Analyst / API lookup: a card's recent history
+CREATE TABLE transactions_by_card (
+  card_id text, month text,                -- partition bounded to one month
+  event_ts timestamp, txn_id uuid,
+  amount decimal, merchant_id text, mcc int, channel text,
+  lat double, lon double, device_id text, ip text,
+  PRIMARY KEY ((card_id, month), event_ts, txn_id)
+) WITH CLUSTERING ORDER BY (event_ts DESC, txn_id ASC)
+  AND compaction = {'class': 'TimeWindowCompactionStrategy',
+                    'compaction_window_unit': 'DAYS', 'compaction_window_size': 1};
+
+-- Training extracts: time-bounded scans spread over 16 buckets per day
+CREATE TABLE transactions_by_day (
+  day date, bucket smallint, event_ts timestamp, txn_id uuid, payload blob,
+  PRIMARY KEY ((day, bucket), event_ts, txn_id));
+
+CREATE TABLE scores_by_txn (txn_id uuid PRIMARY KEY, scored_at timestamp, score float,
+  decision text, model_version text, features list<float>, degraded boolean);
+
+CREATE TABLE labels_by_txn (txn_id uuid PRIMARY KEY, is_fraud boolean,
+  fraud_type text, label_ts timestamp);
+```
+
+Every write is an **idempotent upsert** keyed by `txn_id`, so Kafka's at-least-once delivery
+causes no duplicates. The writer uses prepared statements and async execution, and groups
+writes into batches only within a single partition. Consistency is `ONE` locally and
+`LOCAL_QUORUM` in production (RF = 3).
+
+**Where SQL is used:** Spark SQL defines the backfill and the training-set queries; CQL
+(above) serves Cassandra; and a SQLite-backed local model registry and metrics store stands
+in for SageMaker Model Registry when running locally.
+
+---
+
+## 8. Serving and deployment
+
+- **One scoring core, three callers:** the Kafka scoring worker (streaming), FastAPI
+  `POST /v1/score` (synchronous, authorization style), and the SageMaker container
+  (`/invocations`). The behaviour is the same in all three.
+- **`ModelBackend` interface:** `InProcessBackend` (default, C++ core, no network hop) or
+  `SageMakerBackend` (remote endpoint). *Trade-off:* SageMaker provides managed autoscaling,
+  production variants for canaries, and Model Monitor, but adds a network round trip (several
+  milliseconds or more) and cost. Both are benchmarked. The default for the latency-critical
+  path is in-process, with SageMaker for training, the registry, and managed deployment.
+- **Hot reload:** workers subscribe to `model.events`, load the new artifacts in the
+  background, and swap them in between messages. Rollback is a pointer flip.
+- **Shadow mode:** a challenger model scores the same traffic and its results are logged,
+  not acted on. This happens before it is promoted.
+- **SageMaker (bring your own container):** one Docker image with `serve` (FastAPI on port
+  8080, implementing `/ping` and `/invocations`) and `train` entry points; the image is
+  pushed to ECR. Spark exports training data to S3 as Parquet. A SageMaker training job
+  registers a model package in a Model Package Group, and approving it deploys it to an
+  endpoint with production variants. Infrastructure (S3, ECR, IAM roles) is Terraform; jobs
+  and endpoints use the SageMaker Python SDK. The container contract is **testable locally
+  with no AWS account**. Real deployment needs credentials and costs money, so it runs only
+  when explicitly requested.
+
+---
+
+## 9. Monitoring, drift, and retraining
+
+| Signal | Method | Needs labels? |
+|---|---|---|
+| Operational | Prometheus: latency histograms, throughput, consumer lag, DLQ rate, Redis/Cassandra errors, T2 feature staleness | No |
+| Data drift | Population stability index (PSI) per feature against frozen training-time quantile bins (hourly windows; 0.10 warn, 0.25 alert), plus a Kolmogorov–Smirnov (KS) test on key continuous features | No |
+| Prediction drift | PSI of the score distribution, and alert or decline rate | No |
+| Concept drift | Rolling PR-AUC and recall on **matured** labels (past the label-delay window) | Yes (delayed) |
+
+**Retraining trigger policy:** retrain on a schedule (weekly), **or** when at least *k*
+important features have PSI > 0.25 for *n* consecutive hours, **or** when recall on matured
+labels drops more than 10% relative to the champion's. A cooldown period stops repeated
+retrains (flapping).
+
+**Pipeline:** extract with Spark (logged features plus point-in-time backfill) → train
+scikit-learn and TF models → **champion/challenger evaluation on the same most-recent labelled
+window** → gates (PR-AUC no worse than the champion minus ε, recall at FPR no worse than the
+champion's, C++ latency within budget, parity tests pass) → register → shadow → promote.
+
+Note that not all drift is harmful: a seasonal change in spending shifts feature
+distributions without hurting accuracy. The simulator's drift schedule includes both benign
+drift and a new attack type, so the policy can be checked for both false alarms and missed
+alarms.
+
+**Orchestration:** locally, a small Python controller (an explicit state machine running in
+its own container). Airflow would need about 1.5 GB of RAM, which the laptop budget can't
+spare. On AWS, SageMaker Pipelines. The pipeline steps are plain functions, so either
+orchestrator can call them.
+
+---
+
+## 10. Fault tolerance
+
+| Failure | Behaviour |
+|---|---|
+| A scoring worker crashes | The consumer group rebalances, and uncommitted offsets are reprocessed. The Lua de-duplication makes T1 updates idempotent, and `txn.scored` consumers upsert by `txn_id`. |
+| Redis is unavailable | A circuit breaker opens. Scoring continues on T0 features with defaults and a **degraded-mode model** trained on T0 features only. Output is flagged `degraded=true`. |
+| Spark is down or lagging | T2 features go stale. The model receives the staleness as a feature, an alert fires, and Spark resumes from its checkpoint. Scoring is unaffected. |
+| Cassandra is unavailable | The persistence writer stops consuming (backpressure), and Kafka keeps the data for 7 days, so it replays on recovery. **Cassandra is not on the scoring path.** |
+| Malformed message | Sent to `txn.dlq` with the error, and counted in metrics. |
+| A new model fails to load or fails validation | Workers keep the current model and report the failure. |
+| Broker loss (production) | RF = 3, `min.insync.replicas=2`, and producers use `acks=all` with idempotence. Locally, RF = 1 (documented). |
+
+**Delivery semantics:** at-least-once delivery with idempotent sinks, chosen over Kafka's
+exactly-once transactions. Kafka EOS covers only Kafka-to-Kafka flows. Redis and Cassandra
+would still need idempotent writes, so idempotency is the simpler and complete guarantee.
+Spark uses checkpointing, and in `foreachBatch` it uses the `batch_id` to make Redis writes
+idempotent.
+
+### Replay safety
+
+See [ADR-0006](adr/0006-replay-safety.md). Every event has a stable `txn_id` (the simulator
+generates deterministic ids, so a restarted producer re-sends identical events). Features use
+**event time**, never wall-clock time. The T1 Lua script de-duplicates on `txn_id` *and
+stores the feature vector it computed*, so a replayed event gets back the same features and
+the same score instead of double-counting. Spark writes are made idempotent with
+`batch_id`, and every sink upserts by `txn_id`. Replays longer than the 24 h de-dup window are
+treated as a documented state rebuild.
+
+Chaos tests (Phase 8) exercise each row of this table: kill the container, check the
+invariants (no transaction lost, no double-counted velocity state).
+
+---
+
+## 11. Engineering targets
+
+These are *targets to be validated*, not results. Measured numbers go into
+`docs/BENCHMARKS.md` together with the hardware, the configuration, and the commit.
+
+| Metric | Target | Measured by |
+|---|---|---|
+| PR-AUC, out-of-time test set | ≥ 0.85, reported alongside each baseline | Evaluation harness |
+| Fraud recall at 1% FPR | ≥ 0.85 | Evaluation harness |
+| FPR at the decline threshold | ≤ 0.5% | Evaluation harness |
+| `rp_native` features + inference, one transaction | p99 ≤ 50 µs | `benchmarks/native` |
+| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/scoring` |
+| `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test |
+| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/stream` |
+
+---
+
+## 12. Local resource budget (measured)
+
+Measured on 2026-12-10 ([ADR-0003](adr/0003-local-infrastructure.md)). The development
+machine (M3, 8 GB) was **already about 6 GB into swap** before anything started. Docker
+Desktop has 3.8 GiB, and about 1.3 GB of that is used by another project's containers. The
+first budget (about 5.5 GB) didn't fit, so the stack was re-budgeted:
+
+| Service | Limit | Measured idle | Measured under load | Profile |
+|---|---|---|---|---|
+| Kafka 4.4 (KRaft, 384 MB heap) | 768 MB | 370 MB | 600 MB (300k-event burst) | `core` |
+| Redis 8.2 (`maxmemory 192mb`) | 256 MB | 18 MB | 62 MB | `core` |
+| Cassandra 5.0 (512 MB heap) | 1.5 GB | 1.07 GB | 1.14 GB | `core` |
+| Prometheus, Grafana, 2 exporters | 576 MB | 145 MB | — | `observability` |
+| Spark (local[2]) | 1.5 GB | — | — | `stream` (Phase 3, started on demand) |
+
+`core` uses about **1.45 GB** when idle. The full integration suite runs on GitHub's hosted
+runners (16 GB), so verification doesn't depend on laptop headroom. Benchmarks on this
+machine are affected by swapping, and every published number says so.
+
+## 13. Technology choices and versions
+
+| Concern | Choice | Notes |
+|---|---|---|
+| Language | Python 3.12 (`uv`, lockfile) | Full-stack import smoke test passed in Phase 0 ([ADR-0002](adr/0002-python-version-and-dependencies.md)) and is re-run weekly in CI |
+| Streaming | Apache Kafka 4.4 (KRaft, no ZooKeeper) | Topic auto-creation is disabled; topics are declared in code |
+| Kafka client | `confluent-kafka` (librdkafka) | Much higher throughput than `kafka-python` |
+| Stream processing | Apache Spark 4.3 (PySpark) Structured Streaming plus batch | Runs in Docker, which supplies the JDK |
+| Online store | Redis 8.2 | Lua, hash tags, `noeviction` |
+| History | Apache Cassandra 5.0 (5.0.9 measured) | Time-window compaction; driver execution profiles |
+| ML | scikit-learn 1.10, TensorFlow 2.22 / Keras 3, NumPy 2.5, pandas 3.1 | Optional `ml` extra |
+| Native | C++20, pybind11, scikit-build-core, CMake | |
+| API | FastAPI + Uvicorn (uvloop) | |
+| Cloud | AWS SageMaker, ECR, S3; Terraform | |
+| Quality | pytest, Hypothesis, Testcontainers, ruff, mypy, pre-commit, GitHub Actions | |
+
+---
+
+## 14. Observability
+
+See [ADR-0008](adr/0008-observability.md). Prometheus metrics follow one naming scheme
+(`riskpulse_<component>_<what>_<unit>`) and share one latency bucket layout, from 50 µs to
+5 s. Every process exports `riskpulse_build_info`. Logs are structured (`structlog`), in JSON
+when deployed. The Grafana dashboards are provisioned from the repository
+(`infra/grafana/dashboards/`). OpenTelemetry tracing is added in Phase 5, with the trace
+context propagated in Kafka headers. Model health (feature PSI, score drift, label-matured
+recall) uses the same metrics and alerting path as system health. Initial SLOs: in-process
+scoring p99 ≤ 5 ms, end-to-end freshness p99 ≤ 1 s, and ≥ 99.9% of transactions scored
+without degradation.
+
+## 15. Model versioning and rollback
+
+See [ADR-0007](adr/0007-model-versioning-and-rollback.md). Model versions are immutable
+bundles whose names include their content hash. Each carries a model card with full lineage:
+dataset fingerprint, feature-spec version, git SHA, hyperparameters and metrics.
+Promotion moves a version through `candidate → shadow → champion` behind gates (offline
+metrics on the same matured-label window, parity tests, latency, and shadow PSI). The
+serving pointer changes atomically and every change is audited. **Rollback is a pointer
+flip** to the previous champion, hot-reloaded within seconds. During the post-promotion
+bake period it happens automatically when a guardrail is breached. Scorers refuse to load a
+model whose feature-spec version doesn't match their own.
+
+## 16. Repository layout
+
+```
+RiskPulse/
+├── pyproject.toml / uv.lock
+├── src/riskpulse/
+│   ├── config/        # typed settings (pydantic-settings), one per environment
+│   ├── schemas/       # event contracts (Pydantic), versioned
+│   ├── simulator/     # agent-based generator, fraud scenarios, drift schedule
+│   ├── features/      # feature spec, Python reference implementation, Lua scripts
+│   ├── streaming/     # Spark jobs (T2 streaming, backfill, training extracts)
+│   ├── storage/       # Redis and Cassandra clients, CQL migrations
+│   ├── models/        # sklearn, TF, stacker, export to native, registry
+│   ├── scoring/       # scoring core, decision policy, Kafka worker
+│   ├── api/           # FastAPI app
+│   ├── monitoring/    # PSI/KS, label-based metrics, Prometheus exporters
+│   ├── retraining/    # controller, gates, promotion
+│   └── sagemaker/     # BYOC entry points, deploy scripts
+├── native/            # C++ sources, CMakeLists, generated feature header
+├── infra/             # docker-compose, Dockerfiles, Terraform, Grafana dashboards
+├── benchmarks/
+├── tests/{unit,integration,e2e,chaos}
+└── docs/{ARCHITECTURE.md, PLAN.md, BENCHMARKS.md, adr/}
+```

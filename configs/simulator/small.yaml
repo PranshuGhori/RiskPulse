@@ -1,0 +1,8 @@
+# Fast dataset for tests, CI and local iteration (~10 seconds to generate).
+name: small
+seed: 7
+start_date: 2026-01-05
+days: 14
+population:
+  n_customers: 3000
+  n_merchants: 1500
