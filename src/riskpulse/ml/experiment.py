@@ -1,4 +1,4 @@
-"""Phase 2 experiment: train, select, calibrate and evaluate the baseline zoo.
+"""Baseline experiment: train, select, calibrate, decide, then evaluate the zoo.
 
 Protocol (ADR-0010, ADR-0011, ADR-0012). Each step uses only data available at that point:
 
@@ -7,9 +7,11 @@ Protocol (ADR-0010, ADR-0011, ADR-0012). Each step uses only data available at t
 2. Select hyperparameters within each family by **validation** PR-AUC (as-of labels).
 3. Fit a calibrator on validation. The method is chosen by temporal cross-fit.
 4. Fix alert thresholds on calibrated validation scores for each target FPR.
-5. Score **test** once. Report ranking metrics with card-cluster bootstrap CIs, the
-   *realised* operating points of the fixed thresholds, calibration, recall per fraud type
-   and amount-weighted recall.
+5. **Decide** the champion and the degraded-mode model under the pre-registered promotion
+   policy (ADR-0015), on validation only, and write the decision record to disk.
+6. Only then score **test**, once, and log the opening in the evaluation ledger. Report
+   ranking metrics with card-cluster bootstrap CIs, the *realised* operating points of the
+   fixed thresholds, calibration, recall per fraud type and amount-weighted recall.
 
 Two ablations quantify what the protocol guards against:
 
@@ -49,6 +51,17 @@ from riskpulse.ml.metrics import (
     ranking_metrics,
     threshold_for_fpr,
 )
+from riskpulse.ml.promotion import (
+    POLICY,
+    POLICY_VERSION,
+    Decision,
+    challenge,
+    crossfit_calibrated,
+    first_selection,
+    paired_bootstrap,
+    record_evaluation,
+    serving_check,
+)
 from riskpulse.ml.registry import Registry, Stage
 from riskpulse.ml.scorer import Scorer
 from riskpulse.observability.logging import get_logger
@@ -56,6 +69,61 @@ from riskpulse.observability.logging import get_logger
 log = get_logger(__name__)
 
 OPERATING_FPRS: tuple[float, ...] = (0.001, 0.01)
+LEDGER = Path("reports/evaluation_ledger.jsonl")
+
+
+def _log_loss(y: NDArray[Any], p: NDArray[Any]) -> float:
+    pf = np.clip(np.asarray(p, dtype=np.float64), 1e-7, 1 - 1e-7)
+    yf = np.asarray(y, dtype=np.float64)
+    return float(-np.mean(yf * np.log(pf) + (1 - yf) * np.log(1 - pf)))
+
+
+def _decide(
+    scorers: dict[str, Scorer], va: SplitData, reg: Registry | None
+) -> tuple[Decision, Decision, dict[str, Any]]:
+    """ADR-0015 on validation only. Returns (champion decision, degraded decision, record)."""
+    names = [n for n in (*POLICY.eligible, *POLICY.degraded_eligible) if n in scorers]
+    for n in names:
+        scorers[n].single_threaded()  # the serving configuration is what gets judged
+    oof = {
+        n: crossfit_calibrated(
+            scorers[n].model.score(va.X), va.y_asof, va.ts_ms, scorers[n].calibrator.method
+        )
+        for n in names
+    }
+    serving = {n: serving_check(scorers[n], va.X) for n in names}
+    incumbent: str | None = None
+    cid = reg.champion() if reg is not None else None
+    if (
+        reg is not None
+        and cid is not None
+        and (reg.get(cid).card.get("feature_spec_version") == FEATURE_SPEC_VERSION)
+    ):
+        inc = reg.load(cid).single_threaded()
+        oof["incumbent"] = crossfit_calibrated(
+            inc.model.score(va.X), va.y_asof, va.ts_ms, inc.calibrator.method
+        )
+        incumbent = cid
+    boot = paired_bootstrap(va.y_asof, oof, va.card)
+    first = first_selection(boot, serving, POLICY.eligible)
+    if incumbent is None or first.selected is None:
+        decision = first
+    else:
+        log_loss = {n: _log_loss(va.y_asof, v) for n, v in oof.items()}
+        decision = challenge(boot, first.selected, "incumbent", log_loss, serving[first.selected])
+        decision.details["challenger_selection"] = first.to_dict()
+        decision.details["incumbent_bundle"] = incumbent
+        if decision.selected == "incumbent":
+            decision.selected = None  # keep the registered champion
+    degraded = first_selection(boot, serving, POLICY.degraded_eligible)
+    record = {
+        "policy_version": POLICY_VERSION,
+        "validation_rows": va.n,
+        "validation_positives_asof": int(va.y_asof.sum()),
+        "champion": decision.to_dict(),
+        "degraded": degraded.to_dict(),
+    }
+    return decision, degraded, record
 
 
 @dataclass(frozen=True)
@@ -66,6 +134,7 @@ class ExperimentConfig:
     n_boot: int = 200
     n_jobs: int = 4
     run_ablations: bool = True
+    ledger: str = str(LEDGER)
 
 
 Factory = Callable[[], zoo.ScoreModel]
@@ -276,21 +345,31 @@ def run_experiment(
         scorers[name] = scorer
         results[name] = {"selection": sel, "calibration": cal}
 
+    # ADR-0015: decide on validation and write the decision to disk before test is opened.
+    reg = Registry(registry_root) if registry_root is not None else None
+    decision, degraded, promotion = _decide(scorers, splits["valid"], reg)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    (report_dir / "DECISION.json").write_text(
+        json.dumps(promotion, indent=2, sort_keys=True, default=float) + "\n", "utf-8"
+    )
+    log.info("decision", champion=decision.selected, degraded=degraded.selected)
+
     te = splits["test"]
+    ledger_entry = record_evaluation(
+        Path(cfg.ledger),
+        dataset_fingerprint=fman["dataset_fingerprint"],
+        window=f"test_days={list(cfg.split.test_days)}",
+        bundles={},
+        decision=decision,
+        note=f"riskpulse train baselines ({len(scorers)} models)",
+    )
     for name, scorer in scorers.items():
         results[name]["test"] = _evaluate(scorer, te, cfg)
         log.info(
             "evaluated", model=name,
             test_pr_auc=results[name]["test"]["ranking_eventual"]["pr_auc"]["value"],
         )  # fmt: skip
-
-    # Champion selection uses validation only, never test, and *raw* scores: calibrated
-    # validation scores are in-sample for the calibrator (isotonic in particular would
-    # reward its own overfitting).
-    champion = max(
-        (n for n in scorers if n != "prior"),
-        key=lambda n: results[n]["selection"]["valid_pr_auc"],
-    )
+    champion = decision.selected  # None: the registered incumbent stays champion
 
     ablations: dict[str, Any] = {}
     if cfg.run_ablations:
@@ -321,33 +400,46 @@ def run_experiment(
         "operating_fprs": list(OPERATING_FPRS),
         "models": results,
         "champion": champion,
+        "degraded_model": degraded.selected,
+        "promotion": promotion,
+        "ledger": ledger_entry,
         "ablations": ablations,
         "host": {"platform": platform.platform(), "machine": platform.machine()},
         "wall_seconds": round(time.perf_counter() - wall0, 1),
     }
 
-    if registry_root is not None:
-        reg = Registry(registry_root)
-        card = {
-            "model": champion,
-            "feature_spec_version": FEATURE_SPEC_VERSION,
-            "features": list(scorers[champion].features),
-            "dataset": fman["dataset"],
-            "dataset_fingerprint": fman["dataset_fingerprint"],
-            "split": asdict(cfg.split),
-            "selection": results[champion]["selection"],
-            "calibration": results[champion]["calibration"]["method"],
-            "thresholds": scorers[champion].thresholds,
-            "test_metrics": results[champion]["test"]["ranking_eventual"],
-            "riskpulse_version": __version__,
-            "sklearn_version": sklearn.__version__,
-        }
-        bundle = reg.register(scorers[champion], card)
-        if reg.champion() is None:
-            reg.promote(bundle.bundle_id, Stage.CHAMPION, reason="first trained model")
-        report["registered_bundle"] = bundle.bundle_id
+    if reg is not None:
+        registered = {}
+        roles: list[tuple[str, str | None]] = [
+            ("champion", champion),
+            ("degraded", degraded.selected),
+        ]
+        for role, model_name in roles:
+            if model_name is None:
+                continue
+            card = {
+                "model": model_name,
+                "role": role,
+                "feature_spec_version": FEATURE_SPEC_VERSION,
+                "features": list(scorers[model_name].features),
+                "dataset": fman["dataset"],
+                "dataset_fingerprint": fman["dataset_fingerprint"],
+                "split": asdict(cfg.split),
+                "selection": results[model_name]["selection"],
+                "calibration": results[model_name]["calibration"]["method"],
+                "thresholds": scorers[model_name].thresholds,
+                "promotion_policy": POLICY_VERSION,
+                "decision": promotion[role],
+                "test_metrics": results[model_name]["test"]["ranking_eventual"],
+                "riskpulse_version": __version__,
+                "sklearn_version": sklearn.__version__,
+            }
+            bundle = reg.register(scorers[model_name], card)
+            stage = Stage.CHAMPION if role == "champion" else Stage.DEGRADED
+            reg.promote(bundle.bundle_id, stage, reason=f"ADR-0015 {promotion[role]['kind']}")
+            registered[role] = bundle.bundle_id
+        report["registered_bundles"] = registered
 
-    report_dir.mkdir(parents=True, exist_ok=True)
     (report_dir / "metrics.json").write_text(
         json.dumps(report, indent=2, default=float) + "\n", "utf-8"
     )
@@ -360,9 +452,44 @@ def _ci(d: dict[str, float]) -> str:
     return f"{d['value']:.3f} [{d['ci_low']:.3f}, {d['ci_high']:.3f}]"
 
 
+def _promotion_lines(p: dict[str, Any]) -> list[str]:
+    out = [
+        "## Promotion decision (ADR-0015, validation only, made before test was opened)",
+        "",
+        f"Policy `{p['policy_version']}`; {p['validation_rows']:,} validation rows, "
+        f"{p['validation_positives_asof']:,} positives as of the cutoff. Primary metric: recall "
+        "at FPR 0.1% of cross-fitted calibrated scores; Δ vs the leader from a paired "
+        "card-cluster bootstrap (5th / 95th percentile).",
+        "",
+        "| role | candidate | recall @ 0.1% | Δ vs leader [p05, p95] | not sig. worse "
+        "| 256-row batch p95 (1 thread) | serving gate |",
+        "|---|---|---:|---|:-:|---:|:-:|",
+    ]
+    for role in ("champion", "degraded"):
+        d = p[role]
+        details = d["details"].get("challenger_selection", {}).get("details", d["details"])
+        for name, row in details.get("candidates", {}).items():
+            v = row["vs_leader"]
+            sv = row["serving"]
+            out.append(
+                f"| {role} | {name} | {row['primary']:.3f} | {v['delta']:+.3f} "
+                f"[{v['p05']:+.3f}, {v['p95']:+.3f}] "
+                f"| {'yes' if row['not_significantly_worse'] else 'no'} "
+                f"| {sv.get('p95_ms', float('nan')):.1f} ms "
+                f"| {'pass' if sv.get('passed') else 'fail'} |"
+            )
+        out += ["", f"* **{role}**: {d['selected']}: {d['reason']}"]
+        if d["kind"] == "challenge":
+            for gate, g in d["details"].items():
+                if gate.startswith("G"):
+                    out.append(f"  * {gate}: {'pass' if g['passed'] else 'FAIL'} {g}")
+        out.append("")
+    return out
+
+
 def render_markdown(r: dict[str, Any]) -> str:
     lines = [
-        f"# Phase 2 baseline report: `{r['dataset']}`",
+        f"# Baseline report: `{r['dataset']}`",
         "",
         "Generated by `riskpulse train baselines`; do not edit by hand. Methodology: "
         "ADR-0010 (temporal validation), ADR-0011 (metrics), ADR-0012 (calibration).",
@@ -371,7 +498,12 @@ def render_markdown(r: dict[str, Any]) -> str:
         f"feature spec `{r['feature_spec_version']}`",
         f"* split (days) train {r['split']['train_days']}, valid {r['split']['valid_days']}, "
         f"test {r['split']['test_days']}, label cutoff day {r['split']['label_cutoff_day']}",
-        f"* champion (by validation PR-AUC): **{r['champion']}**",
+        f"* champion (ADR-0015 policy `{r['promotion']['policy_version']}`): "
+        f"**{r['champion'] or 'incumbent kept'}**; degraded-mode model: "
+        f"**{r['degraded_model']}**",
+        f"* decision recorded at {r['promotion']['champion']['decided_at']}, before the test "
+        f"set was opened ({r['ledger']['at']}); test set previously opened: "
+        f"{'yes (burned, reporting only)' if r['ledger']['already_burned'] else 'no'}",
         "",
         "## Splits and label maturity",
         "",
@@ -386,6 +518,8 @@ def render_markdown(r: dict[str, Any]) -> str:
     lines += [
         "",
         "Train rows are after negative downsampling (weights restore the distribution).",
+        "",
+        *_promotion_lines(r["promotion"]),
         "",
         "## Test ranking quality (eventual labels, 95% card-cluster bootstrap CI)",
         "",
@@ -421,7 +555,9 @@ def render_markdown(r: dict[str, Any]) -> str:
             )
     shown = [n for n in order if n not in {"prior", "amount_lr"}]
     types = list(
-        r["models"][r["champion"]]["test"]["operating_points"]["0.01"]["recall_by_fraud_type"]
+        r["models"][r["champion"] or "hgb"]["test"]["operating_points"]["0.01"][
+            "recall_by_fraud_type"
+        ]
     )
     lines += ["", "## Recall by fraud type (thresholds for FPR 1%, ground-truth type)", ""]
     lines += ["| model | " + " | ".join(types) + " |", "|---|" + "---:|" * len(types)]
@@ -429,7 +565,7 @@ def render_markdown(r: dict[str, Any]) -> str:
         per = r["models"][n]["test"]["operating_points"]["0.01"]["recall_by_fraud_type"]
         lines.append(f"| {n} | " + " | ".join(f"{per[t]['recall']:.3f}" for t in types) + " |")
     lines.append("")
-    counts = r["models"][r["champion"]]["test"]["operating_points"]["0.01"]
+    counts = r["models"][r["champion"] or "hgb"]["test"]["operating_points"]["0.01"]
     lines.append(
         "n per type: " + ", ".join(f"{t} {counts['recall_by_fraud_type'][t]['n']}" for t in types)
     )

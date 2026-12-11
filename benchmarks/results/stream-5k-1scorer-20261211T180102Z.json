@@ -1,0 +1,73 @@
+{
+  "host": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "cpu": "Apple M3",
+    "cpus": 8,
+    "python": "3.12.13",
+    "git_sha": "7af0379"
+  },
+  "kind": "end-to-end",
+  "path": "producer \u2192 txn.raw \u2192 scorer(s) [Redis T1+T2, model] \u2192 txn.scored \u2192 consumer",
+  "config": {
+    "events": 300000,
+    "rate": 5000.0,
+    "speedup": null,
+    "scorers": 1,
+    "batch_max": 500,
+    "config": "configs/simulator/default.yaml",
+    "warmup_s": 5.0,
+    "timeout_s": 900,
+    "retention_s": 21600,
+    "name": "stream-5k-1scorer",
+    "namespace": "2-35179eb398/bench-20261211T175858",
+    "feature_spec_version": "2-35179eb398"
+  },
+  "produced_transactions": 299935,
+  "scored_unique": 299935,
+  "lost": 0,
+  "throughput_txn_per_s": 4982.5,
+  "producer_wall_s": 62.3,
+  "e2e_latency_ms_steady": {
+    "n": 272843,
+    "p50": 50.83,
+    "p95": 693.01,
+    "p99": 1037.27,
+    "p999": 1115.71,
+    "max": 1146.63
+  },
+  "to_scored_produce_ms_steady": {
+    "p50": 45.43,
+    "p95": 678.11,
+    "p99": 1029.78,
+    "max": 1134.89
+  },
+  "worker_batch_latency_ms": {
+    "p50": 19.66,
+    "p99": 180.47
+  },
+  "t2": {
+    "exact_share": 0.0753,
+    "late_events": 0,
+    "stale_event_ms_p50": 250000.0,
+    "stale_event_ms_p99": 3240000.0,
+    "time_compression": 5409.8,
+    "stale_wall_ms_equiv_p50": 46.21,
+    "stale_wall_ms_equiv_p99": 598.92
+  },
+  "degraded": 0,
+  "replayed": 0,
+  "peak_rss_mb": {
+    "t2": 319.6,
+    "scorer0": 199.1,
+    "producer": 261.1
+  },
+  "redis_used_memory_mb": 157.1,
+  "redis_keys_deleted": 495385,
+  "host_extra": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "cpu": "Apple M3",
+    "cpus": 8,
+    "python": "3.12.13",
+    "git_sha": "7af0379"
+  }
+}

@@ -146,6 +146,8 @@ def _label_records(table: pa.Table) -> list[tuple[int, bytes, bytes]]:
     return out
 
 
+SENT_AT_HEADER = "sent_at_us"
+
 Record = tuple[int, bytes, bytes]  # (timestamp ms, key, value)
 # (labels generated today, a slice of today's transactions). Labels ride on the first slice.
 DayRecords = tuple[list[Record], list[Record]]
@@ -261,7 +263,10 @@ class KafkaStreamer:
 
     def _produce(self, topic: str, key: bytes, value: bytes, ts_ms: int) -> None:
         headers: list[tuple[str, str | bytes | None]] = [
-            ("schema_version", str(SCHEMA_VERSION).encode())
+            ("schema_version", str(SCHEMA_VERSION).encode()),
+            # Wall-clock send time: the start of the end-to-end latency measurement.
+            # (The record timestamp is event time, which is simulated.)
+            (SENT_AT_HEADER, str(time.time_ns() // 1000).encode()),
         ]
         while True:
             try:

@@ -7,6 +7,20 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 3, streaming path:** online T1 as one atomic Redis Lua script per transaction
+  (de-dup, snapshot, update; bit-exact with the reference engine); T2 snapshot aggregator with
+  event-time watermark, per-entity versions, retention, late-event accounting and checkpointed
+  recovery; scoring worker (micro-batched, one pipelined Redis round trip per batch,
+  flush-then-commit at-least-once, DLQ, circuit breaker with a T0-only degraded model,
+  graceful shutdown); Cassandra persistence writer with retries and backpressure; CLI
+  `stream score | t2 | persist`; Grafana dashboard and Prometheus targets for the new
+  services; online/offline parity, duplicate-delivery property, crash-recovery, DLQ,
+  degraded-mode and persistence integration tests; pipeline (`bench_scoring`) and end-to-end
+  (`bench_stream`) benchmarks. ADRs 0016 and 0017.
+- **Model promotion policy** (ADR-0015, `POLICY_VERSION 1-d3635ad681`), fixed before any v2
+  test evaluation: paired card-cluster bootstrap, cost-ordered first selection, challenge
+  gates, single-thread serving gate, decision written before the test set is opened, and an
+  evaluation ledger that marks burned test sets. The registry gains a `DEGRADED` stage.
 - **Phase 2, features and baselines:** feature spec (34 features over T0/T1/T2, content-hashed
   `FEATURE_SPEC_VERSION`); reference feature engine as the executable specification with
   point-in-time semantics, T2 staleness and replay-safe dedupe; replay backfill; temporal
@@ -34,6 +48,13 @@ All notable changes to this project are documented here. The format follows
   `ScoredTransaction`).
 
 ### Changed
+- **Feature spec v2** (`2-35179eb398`): T2 features read the 5 s snapshot grid
+  (`floor((t − 5 s) / 5 s) · 5 s`, staleness 5–10 s) instead of a per-transaction `t − 10 s`
+  anchor, so an asynchronous aggregator can serve them exactly (ADR-0016). The Phase 2 report
+  stays as the v1 record; v2 results are in `reports/phase3/simulator`.
+- **Spark Structured Streaming is deferred** for T2 (ADR-0016); Spark keeps the batch role.
+- `ScoredTransaction` gains `t2_stale_ms` and `replayed` (additive). The simulator's Kafka
+  records carry a `sent_at_us` header for end-to-end latency measurement.
 - `LabelEvent` gains an optional `merchant_id` (additive, backward compatible); Cassandra
   migration 0002 adds the column. The simulator writes it, so dataset fingerprints changed;
   transaction and label contents are otherwise identical.

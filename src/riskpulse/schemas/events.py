@@ -116,6 +116,9 @@ class ScoredTransaction(_Event):
     features: list[float]
     degraded: bool = False
     latency_us: Annotated[int, Field(ge=0)]
+    # Additive (Phase 3): T2 freshness and replay provenance of this decision (ADR-0016).
+    t2_stale_ms: Annotated[int, Field(ge=0)] | None = None  # 0 = the exact snapshot was read
+    replayed: bool = False  # T1 returned the snapshot stored at first delivery
 
 
 def utc_iso(ts: datetime) -> str:

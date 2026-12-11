@@ -9,8 +9,8 @@ targets they track are in [ARCHITECTURE §11](ARCHITECTURE.md#11-engineering-tar
 | Kind | Meaning | Measured so far |
 |---|---|---|
 | **Component** | one function in process, no I/O | simulator generation, feature engine, model inference |
-| **Pipeline** | wall time of an offline batch job | dataset generation, feature backfill, experiment |
-| **End-to-end** | an event through deployed services | Kafka production (producer → broker ack) only. **The scoring path has not been measured end to end yet (Phase 3).** |
+| **Pipeline** | a multi-stage path in one process, or an offline batch job | dataset generation, feature backfill, experiment; in-process scoring including the Redis round trip (Phase 3) |
+| **End-to-end** | an event through deployed services | Kafka production (producer → broker ack); the scoring path, producer → `txn.raw` → T2 + scorer → `txn.scored` → consumer (Phase 3) |
 
 A component number is never a claim about system latency.
 
@@ -147,3 +147,99 @@ reduces state without changing any feature value. Source: the features manifest.
 card bootstrap per model and both ablations (198 s on the first run; peak RSS 1.15 GB). Per-model fit and batch scoring
 costs are in the report's *Cost* table ([REPORT.md](../reports/phase2/simulator/REPORT.md)).
 External ULB run: 80 s, 590 MB peak RSS.
+
+## Phase 3: streaming path
+
+All runs use the v2 champion (**logistic regression**, chosen under ADR-0015) and the code of the
+Phase 3 working tree on top of commit `7af0379`. They ran on the same machine and under the same
+memory pressure as above (7.0–7.4 of 8 GB swap in use). Kafka, Redis, the producer, the T2
+aggregator, the scorer(s) and the measuring consumer all share the 8 cores. Every run
+namespaces its Redis keys and deletes them afterwards.
+
+### In-process scoring including the Redis round trip (pipeline)
+
+`make bench-scoring` (`benchmarks/bench_scoring.py`). The path is: decoded transactions → one
+pipelined Redis round trip (T1 Lua script for each transaction, plus the T2 snapshot reads) →
+feature assembly → champion model on one thread. Card state is warmed by replaying 2 days
+(151,703 transactions); the timed calls use the following day. Raw result:
+[`scoring-20261211T181012Z.json`](../benchmarks/results/scoring-20261211T181012Z.json).
+
+| Batch | Calls | Per call p50 / p99 | Of which Redis + features (p50) | Model (p50) | Mean per transaction | Throughput, one thread |
+|---|---|---|---|---|---|---|
+| 1 | 2,000 | **0.95 ms / 3.47 ms** | 0.42 ms | 0.46 ms | 1,141 µs | 877/s |
+| 32 | 2,000 | 5.24 ms / 7.32 ms | 4.68 ms | 0.56 ms | 171 µs | 5,844/s |
+| 256 | 54 | 27.3 ms / 34.0 ms | 26.4 ms | 0.89 ms | 108 µs | 9,236/s |
+
+- **ARCHITECTURE §11 target** (p50 ≤ 1 ms, p99 ≤ 5 ms for one transaction): **met**, with
+  little p50 margin.
+- At batch sizes above 1 the cost is the T1 script: about 100 µs per transaction for the Lua
+  call, the msgpack decode and re-encode of the card state, and parsing the reply in Python.
+  The model's per-call overhead is amortised. This per-transaction cost sets the capacity of
+  one scorer process (about 6–9k transactions/s before decode, produce and commit).
+
+### End to end: producer → Kafka → T2 aggregator + scorer → Kafka → consumer
+
+`make bench-stream` (`benchmarks/bench_stream.py`). How it runs:
+- It starts the T2 aggregator and N scorer processes on fresh consumer groups and a fresh Redis
+  namespace, then the simulator producer at a fixed rate or speed-up (default population).
+- A separate consumer reads `txn.scored`.
+- **Latency** runs from the producer's wall clock (`sent_at_us` header, stamped at `produce()`)
+  to the consumer's arrival time. The first 5–10 s are excluded as warm-up.
+- **"To scorer produce"** ends at the scorer's own `produce()` (record CreateTime), which
+  excludes the output hop.
+
+| Run | Offered | Scored / s | Lost | E2E p50 / p95 / p99 / max | To scorer produce p50 / p99 | Worker batch p50 / p99 | Peak RSS (scorer, T2) |
+|---|---|---|---|---|---|---|---|
+| 1 scorer, 2,000/s, 150k events | 2,000/s | 2,008 | **0** | **19.0 / 37.3 / 62.8** / 203 ms | 15.4 / 56.2 ms | 3.8 / 30.4 ms | 182, 328 MB |
+| 1 scorer, 5,000/s, 300k events | 5,000/s | 4,983 | **0** | 50.8 / 693 / 1,037 / 1,147 ms | 45.4 / 1,030 ms | 19.7 / 180 ms | 199, 320 MB |
+| 2 scorers, 5,000/s, 300k events | 5,000/s | 5,029 | **0** | 35.1 / 472 / 842 / 1,020 ms | 29.8 / 827 ms | 10.9 / 284 ms | 196 + 199, 394 MB |
+| 1 scorer, speed-up 300 (20k events) | 163/s | 163 | **0** | 19.3 / 28.1 / 38.7 / 80 ms | 15.8 / 33.0 ms | 3.5 / 7.3 ms | 190, 102 MB |
+
+Raw results: `benchmarks/results/stream-*-20261211T17*.json` and `…T18*.json`.
+
+What the numbers say:
+- **Throughput target** (≥ 5,000 transactions/s sustained with bounded lag) is **met**: all
+  300k transactions were scored, none lost, and the backlog never exceeded about 1.2 s.
+- **The 5,000/s tails are queueing, not computation.** One scorer runs at roughly 60–85 % of
+  its measured capacity at that rate, on a machine where every other process competes for the
+  same cores and memory is swapping. A second scorer halves the median but leaves tails of
+  hundreds of milliseconds. At 2,000/s the p99 is 63 ms.
+- **Latency floor.** About 15 ms of the 19 ms median at low load happens before the scorer's
+  `produce()`:
+  - the simulator's 5 ms producer linger;
+  - the broker append;
+  - the scorer's 5 ms fetch wait and poll;
+  - the batch itself (median 3.5–4 ms);
+  - the `acks=all` flush before the offset commit (ADR-0017).
+
+  Each of these is a configuration trade-off, not a cost of the feature path.
+- **Nothing was lost, degraded or replayed** in any run.
+
+### T2 freshness under time compression
+
+T2 features read the 5 s snapshot grid (ADR-0016). A read is *exact* when its snapshot was
+fully published at read time. The aggregator's wall-clock lag is the 50 ms idle grace plus the
+2 s event-time lateness allowance, plus processing. A replay at compression *c* turns 50 ms of
+wall time into 50 ms × *c* of event time:
+
+| Run | Compression (event time ÷ wall time) | Exact reads | Staleness p50 (event time → wall time) | Late events |
+|---|---|---|---|---|
+| speed-up 60, 4,000 events | 60 | **39.7 %** | 5 s → 83 ms (one snapshot) | **0** |
+| speed-up 300 | 301 | 0.3 % | 15 s → 50 ms | **0** |
+| 2,000/s | 2,238 | 0.5 % | 80 s → 36 ms | **0** |
+| 5,000/s, 1 scorer | 5,410 | 7.5 % | 250 s → 46 ms | **0** |
+| 5,000/s, 2 scorers | 5,460 | 1.1 % | 455 s → 83 ms | **3** |
+
+- Measured in wall time, the aggregator stays **36–83 ms** behind (median) at every load,
+  including 5,000/s. In real time (c = 1) that is 0.05 s + 2 s against a 5 s budget, so every
+  read would be exact. A run that shows this directly needs about 1 transaction/s, so it was
+  not run. At c = 60 the model predicts 3 s + 2 s = 5 s, right at the boundary, and the measured
+  40 % exact (rest one snapshot behind) matches.
+- **Late events.** These are events older than an already-published watermark. They break
+  exact parity for later snapshots and are counted, not hidden.
+  - Before the wall-clock grace existed, the 2,000/s run had **7,146**.
+  - With it, every run had 0 except the most contended one (2 scorers at 5,000/s), which had
+    3. There, delivery skew between partitions exceeded 50 ms. The grace is a parameter
+    (`idle_grace_s`).
+- The first watermark design, idleness from a broker query every 200 ms, had 0 late events but
+  only 1–6 % exact reads at the same rates. ADR-0016 records the sequence of designs.

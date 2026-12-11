@@ -1,0 +1,73 @@
+"""Prometheus metrics for the online services (ADR-0008 naming)."""
+
+from __future__ import annotations
+
+from prometheus_client import Counter, Gauge, Histogram
+
+from riskpulse.observability.metrics import LATENCY_BUCKETS_S
+
+_EVENT_TIME_BUCKETS_S = (0.0, 1, 5, 10, 30, 60, 300, 900, 3600, 6 * 3600, 86_400)
+
+# ---------------------------------------------------------------- scorer (RED)
+SCORER_EVENTS = Counter(
+    "riskpulse_scorer_events_total",
+    "Transactions handled by the scorer, by outcome",
+    ["outcome"],  # scored | degraded | invalid
+)
+SCORER_DECISIONS = Counter("riskpulse_scorer_decisions_total", "Decisions produced", ["decision"])
+SCORER_ERRORS = Counter(
+    "riskpulse_scorer_errors_total", "Scorer errors by component", ["component"]
+)
+SCORER_BATCH = Histogram(
+    "riskpulse_scorer_batch_seconds",
+    "Wall time to process one micro-batch, poll return to offset commit",
+    buckets=LATENCY_BUCKETS_S,
+)
+SCORER_STAGE = Histogram(
+    "riskpulse_scorer_stage_seconds",
+    "Wall time per micro-batch stage",
+    ["stage"],  # decode | features | model | produce | commit
+    buckets=LATENCY_BUCKETS_S,
+)
+SCORER_BATCH_SIZE = Histogram(
+    "riskpulse_scorer_batch_size", "Transactions per micro-batch",
+    buckets=(1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024),
+)  # fmt: skip
+SCORER_REPLAYS = Counter(
+    "riskpulse_scorer_replays_total", "Deliveries answered from the T1 de-dup store"
+)
+BREAKER_OPEN = Gauge(
+    "riskpulse_scorer_redis_breaker_open", "1 while the Redis circuit breaker is open"
+)
+T2_READS = Counter(
+    "riskpulse_t2_reads_total", "T2 snapshot reads by freshness", ["status"]
+)  # exact | stale | overrun
+T2_READ_STALENESS = Histogram(
+    "riskpulse_t2_read_staleness_event_seconds",
+    "Event-time distance between the snapshot a transaction needed and the newest published",
+    buckets=_EVENT_TIME_BUCKETS_S,
+)
+
+# ---------------------------------------------------------------- T2 aggregator
+T2_EVENTS = Counter("riskpulse_t2_events_total", "Events applied by the aggregator", ["kind"])
+T2_LATE = Counter("riskpulse_t2_late_events_total", "Events older than the published watermark")
+T2_WRITES = Counter("riskpulse_t2_entity_writes_total", "Entity versions written to Redis")
+T2_WATERMARK = Gauge(
+    "riskpulse_t2_watermark_event_seconds", "Newest published snapshot boundary (event time)"
+)
+T2_PUBLISH = Histogram(
+    "riskpulse_t2_publish_seconds", "Wall time of one advance + Redis publish",
+    buckets=LATENCY_BUCKETS_S,
+)  # fmt: skip
+T2_CHECKPOINT = Histogram(
+    "riskpulse_t2_checkpoint_seconds", "Wall time to write one checkpoint",
+    buckets=LATENCY_BUCKETS_S,
+)  # fmt: skip
+
+# ---------------------------------------------------------------- persistence writer
+PERSIST_ROWS = Counter("riskpulse_persist_rows_total", "Rows upserted", ["table"])
+PERSIST_BATCH = Histogram(
+    "riskpulse_persist_batch_seconds", "Wall time per persisted batch", buckets=LATENCY_BUCKETS_S
+)
+PERSIST_RETRIES = Counter("riskpulse_persist_retries_total", "Batches retried after an error")
+PERSIST_INVALID = Counter("riskpulse_persist_invalid_total", "Messages skipped as invalid")

@@ -17,5 +17,7 @@
 | [0013](0013-public-dataset-validation.md) | Independent validation on public datasets (licensing, adapters) | accepted |
 | [0014](0014-benchmark-taxonomy.md) | Benchmark taxonomy: component vs pipeline vs end-to-end | accepted |
 | [0015](0015-model-promotion-policy.md) | Model promotion policy, fixed before any test set is opened | accepted |
+| [0016](0016-online-feature-path.md) | Online feature path: Redis Lua T1, snapshot T2 aggregator, spec v2 (Spark deferred) | accepted |
+| [0017](0017-scoring-worker-delivery-and-degradation.md) | Scoring worker: delivery semantics, micro-batching, degraded mode | accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md).

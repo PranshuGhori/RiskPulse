@@ -75,7 +75,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "PLR2004", "ARG", "N803", "N806"]
+"tests/**" = ["S101", "PLR2004", "ARG", "N803", "N806", "PLC0415"]
 "benchmarks/**" = ["T20", "S101", "S603", "N803", "N806", "INP001"]
 "scripts/**" = ["T20"]
 # typer commands mirror CLI flags; ML imports are deliberately lazy (optional extra)
@@ -83,6 +83,7 @@ ignore = [
 # ML convention: X is a matrix
 "src/riskpulse/ml/**" = ["N803", "N806"]
 "src/riskpulse/external/**" = ["N803", "N806"]
+"src/riskpulse/online/scoring.py" = ["N806"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

@@ -1,0 +1,286 @@
+"""Online components that need neither Kafka nor Redis (those are integration-tested)."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import numpy as np
+import orjson
+import pytest
+import redis
+from redis.exceptions import NoScriptError
+
+from riskpulse.features.engine import T1Snapshot, T2Values, TxnIn
+from riskpulse.features.spec import FEATURE_SPEC_VERSION, N_FEATURES
+from riskpulse.infra.topics import TXN_LABELS, TXN_RAW, TXN_SCORED
+from riskpulse.ml.calibration import Calibrator
+from riskpulse.ml.scorer import Scorer
+from riskpulse.online import keys, t1
+from riskpulse.online.aggregator import PartitionClock
+from riskpulse.online.events import decode_label, decode_txn, epoch_ms
+from riskpulse.online.persist import rows_for
+from riskpulse.online.scoring import CircuitBreaker, Models, ScoringCore, decide
+from riskpulse.online.store import OnlineFeatures
+from riskpulse.online.t2 import T2Read
+from riskpulse.schemas.events import Decision, ScoredTransaction
+from tests.helpers import SimRun, tiny_config
+
+
+@pytest.fixture(scope="module")
+def raw_events() -> list[tuple[bytes, bytes]]:
+    from riskpulse.simulator.sinks.kafka import _label_records, _txn_records
+
+    run = SimRun(tiny_config(days=2))
+    txns = [(k, v) for _, k, v in _txn_records(run.transactions.slice(0, 50))]
+    labs = [(k, v) for _, k, v in _label_records(run.labels)]
+    return txns + labs
+
+
+# ---------------------------------------------------------------- events
+def test_decode_round_trip_and_exact_milliseconds(raw_events: list[tuple[bytes, bytes]]) -> None:
+    txns = [v for _, v in raw_events if b'"transaction"' in v]
+    x, ev = decode_txn(txns[0])
+    assert x.ts == epoch_ms(ev.event_ts)
+    assert x.ts % 1000 == int(orjson.loads(txns[0])["event_ts"][20:23])
+    labels = [v for _, v in raw_events if b'"label"' in v]
+    if labels:
+        lab = decode_label(labels[0])
+        assert lab.merchant is not None
+
+
+# ---------------------------------------------------------------- T1 client helpers
+def test_script_is_rendered_from_the_spec() -> None:
+    src = t1.render_script()
+    assert "{{" not in src.replace("{{NEWEST}", "")
+    assert "60000" in src
+    assert "cmsgpack" in src
+
+
+def test_script_args_send_exact_floats() -> None:
+    t = TxnIn("x" * 36, 1_767_571_200_123, "C1", "M1", 5411, 1234, True, 40.1, -74.2, "US", "GB",
+              None, "1.2.3.4")  # fmt: skip
+    a = t1.script_args(t)
+    assert float(a[2]) == math.log1p(12.34)
+    assert a[9] == ""
+    assert a[10] == "1"
+    assert t1.script_keys(t)[0] == keys.card_state("C1")
+
+
+def test_parse_reply_round_trip_and_rejects_garbage() -> None:
+    snap = T1Snapshot(3, 1, 2, 1.5, -2.5, 3.0, -4.0, 0.1, 0.2, 0.3, 0.4,
+                      1, 0, 2, 300, 3, 400, 2, 1, True, False, True)  # fmt: skip
+    reply = [b"dup", *[(repr(v) if isinstance(v, float) else str(int(v))).encode() for v in snap]]
+    got, dup = t1.parse_reply(reply)
+    assert dup
+    assert got == snap
+    with pytest.raises(ValueError, match="unexpected T1 reply"):
+        t1.parse_reply([b"new", b"1"])
+
+
+def test_keys_share_a_card_hash_tag() -> None:
+    assert "{c:C9}" in keys.card_state("C9")
+    assert "{c:C9}" in keys.seen("C9", "t")
+    assert keys.t2_entity(keys.CARD7, "C9").endswith("{c:C9}")
+    assert keys.t2_watermark().startswith(f"rp:{FEATURE_SPEC_VERSION}:")
+
+
+# ---------------------------------------------------------------- aggregator clock
+def test_partition_clock_watermark() -> None:
+    now = [0.0]
+    c = PartitionClock(allowed_lateness_ms=1_000, idle_grace_s=0.05, clock=lambda: now[0])
+    parts = [("a", 0), ("a", 1)]
+    assert c.watermark(parts) is None
+    c.observe(("a", 0), 10_000)
+    assert c.watermark(parts) is None  # partition 1 has no timestamp and is not known idle
+    c.observe(("a", 1), 7_000)
+    assert c.watermark(parts) == 7_000  # the slowest active partition bounds it
+    c.caught_up[("a", 1)] = True
+    assert c.watermark(parts) == 7_000  # idle, but 10_000 was seen less than the grace ago
+    now[0] = 0.06
+    assert c.watermark(parts) == 9_000  # settled: newest - lateness
+    c.observe(("a", 0), 20_000)  # newer data arrives; idle bound stays on the settled value
+    assert c.watermark(parts) == 9_000
+    now[0] = 0.2
+    assert c.watermark(parts) == 19_000
+
+
+# ---------------------------------------------------------------- scoring core
+class _Const:
+    def __init__(self, features: tuple[str, ...]) -> None:
+        self.features = features
+
+    def score(self, X: np.ndarray) -> np.ndarray:
+        return np.clip(X[:, 0] / 10.0, 0.01, 0.99)
+
+
+def _models() -> Models:
+    cal = Calibrator("none")
+    thr = {"0.001": 0.5, "0.01": 0.3}
+    return Models(Scorer(_Const(("log_amount",)), cal, thr), "champ",
+                  Scorer(_Const(("log_amount",)), cal, thr), "deg")  # fmt: skip
+
+
+class _Store:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+        self.calls = 0
+
+    def compute(self, txns: list[TxnIn]) -> list[OnlineFeatures]:
+        self.calls += 1
+        if self.fail:
+            raise redis.ConnectionError("down")
+        read = T2Read(T2Values(0, 0, None, None, None, 0, 0), True, 0, False)
+        return [OnlineFeatures((float(i),) * N_FEATURES, i == 1, read) for i in range(len(txns))]
+
+
+def _batch(raw_events: list[tuple[bytes, bytes]]) -> tuple[list[TxnIn], list[Any]]:
+    decoded = [decode_txn(v) for _, v in raw_events if b'"transaction"' in v][:3]
+    return [d[0] for d in decoded], [d[1] for d in decoded]
+
+
+def test_decide_thresholds() -> None:
+    thr = {"0.001": 0.5, "0.01": 0.3}
+    assert [decide(p, thr) for p in (0.6, 0.4, 0.1)] == [
+        Decision.DECLINE, Decision.REVIEW, Decision.APPROVE,
+    ]  # fmt: skip
+
+
+def test_scoring_core_payloads_satisfy_the_contract(raw_events: list[tuple[bytes, bytes]]) -> None:
+    txns, evs = _batch(raw_events)
+    core = ScoringCore(_Store(), _models(), CircuitBreaker())  # type: ignore[arg-type]
+    out = core.score(txns, evs, started=0.0)
+    assert not out.degraded
+    parsed = [ScoredTransaction.model_validate_json(b) for _, b in out.payloads]
+    assert [p.txn_id for p in parsed] == [t.txn_id for t in txns]
+    assert parsed[1].replayed
+    assert not parsed[0].replayed
+    assert parsed[0].t2_stale_ms == 0
+    assert len(parsed[0].features) == N_FEATURES
+
+
+def test_redis_failure_opens_breaker_and_scores_degraded(
+    raw_events: list[tuple[bytes, bytes]],
+) -> None:
+    txns, evs = _batch(raw_events)
+    now = [0.0]
+    breaker = CircuitBreaker(cooldown_s=5, clock=lambda: now[0])
+    store = _Store(fail=True)
+    core = ScoringCore(store, _models(), breaker)  # type: ignore[arg-type]
+    first = core.score(txns, evs, started=0.0)
+    assert first.degraded
+    assert store.calls == 1
+    core.score(txns, evs, started=0.0)
+    assert store.calls == 1  # breaker open: Redis not even tried
+    now[0] = 6.0
+    store.fail = False
+    third = core.score(txns, evs, started=0.0)
+    assert store.calls == 2  # half-open trial succeeded
+    assert not third.degraded
+    body = ScoredTransaction.model_validate_json(first.payloads[0][1])
+    assert body.degraded
+    assert body.model_version == "deg"
+    assert body.t2_stale_ms is None
+
+
+# ---------------------------------------------------------------- persistence mapping
+def test_rows_for_each_topic(raw_events: list[tuple[bytes, bytes]]) -> None:
+    txn = next(v for _, v in raw_events if b'"transaction"' in v)
+    rows = rows_for(TXN_RAW.name, txn)
+    assert [t for t, _ in rows] == ["transactions_by_card", "transactions_by_day"]
+    assert 0 <= rows[1][1][1] < 16
+    txns, evs = _batch(raw_events)
+    scored = ScoringCore(_Store(), _models(), CircuitBreaker()).score(txns, evs, 0.0)  # type: ignore[arg-type]
+    assert rows_for(TXN_SCORED.name, scored.payloads[0][1])[0][0] == "scores_by_txn"
+    labels = [v for _, v in raw_events if b'"label"' in v]
+    if labels:
+        assert rows_for(TXN_LABELS.name, labels[0])[0][0] == "labels_by_txn"
+    with pytest.raises(ValueError, match="unexpected topic"):
+        rows_for("other", txn)
+
+
+# ---------------------------------------------------------------- store (fake Redis)
+class _FakePipe:
+    def __init__(self, r: _FakeRedis) -> None:
+        self.r, self.ops = r, []
+
+    def get(self, k: str) -> None:
+        self.ops.append(("get", k))
+
+    def set(self, k: str, v: Any, px: int | None = None) -> None:
+        self.ops.append(("set", k, v))
+
+    def evalsha(self, sha: str, n: int, *a: Any) -> None:
+        self.ops.append(("evalsha", sha))
+
+    def execute(self, raise_on_error: bool = True) -> list[Any]:
+        if self.r.lose_scripts and any(o[0] == "evalsha" for o in self.ops):
+            self.r.lose_scripts = False
+            raise NoScriptError("NOSCRIPT")
+        out: list[Any] = []
+        for op in self.ops:
+            if op[0] == "get":
+                out.append(self.r.kv.get(op[1]))
+            elif op[0] == "set":
+                self.r.kv[op[1]] = op[2]
+                out.append(True)
+            else:
+                out.append(self.r.reply)
+        return out
+
+
+class _FakeRedis:
+    def __init__(self, reply: list[bytes]) -> None:
+        self.kv: dict[str, Any] = {}
+        self.loads = 0
+        self.lose_scripts = False
+        self.reply = reply
+
+    def script_load(self, src: str) -> str:
+        self.loads += 1
+        return f"sha{self.loads}"
+
+    def pipeline(self, transaction: bool = False) -> _FakePipe:
+        return _FakePipe(self)
+
+    def set(self, k: str, v: Any) -> None:
+        self.kv[k] = str(v).encode()
+
+    def delete(self, k: str) -> None:
+        self.kv.pop(k, None)
+
+
+def test_store_assembles_one_round_trip_and_reloads_a_lost_script() -> None:
+    from riskpulse.features.engine import t0_features, t1_features, t2_features
+    from riskpulse.online.store import OnlineFeatureStore, publish_t2, reset_watermark
+    from riskpulse.online.t2 import T2Aggregator
+    from tests.helpers import canonical_events
+
+    txns, _ = canonical_events(SimRun(tiny_config(days=1)))
+    txns = txns[:40]
+    snap = T1Snapshot(2, 1, 1, 1.5, -2.5, 3.0, -4.0, 0.1, 0.2, 0.3, 0.4,
+                      1, 0, 2, 300, 3, 400, 2, 1, True, False, True)  # fmt: skip
+    reply = [b"new", *[(repr(v) if isinstance(v, float) else str(int(v))).encode() for v in snap]]
+    fake = _FakeRedis(reply)
+    spec = "test-spec"
+
+    agg = T2Aggregator(retention_ms=None, spec=spec)
+    for t in txns:
+        agg.add(t)
+    writes, wm = agg.advance(txns[-1].ts + 3_600_000)
+    publish_t2(fake, writes, wm, spec, chunk=7)  # type: ignore[arg-type]
+    assert fake.kv[keys.t2_watermark(spec)] == str(wm).encode()
+
+    store = OnlineFeatureStore(fake, spec=spec)  # type: ignore[arg-type]
+    fake.lose_scripts = True
+    out = store.compute(txns)
+    assert fake.loads == 2  # NoScript → reloaded once, then the batch succeeded
+    assert store.compute([]) == []
+    for t, o in zip(txns, out, strict=True):
+        assert not o.duplicate
+        assert o.features == (*t0_features(t), *t1_features(t, snap), *t2_features(o.t2.values))
+
+    reset_watermark(fake, None, spec)  # type: ignore[arg-type]
+    assert keys.t2_watermark(spec) not in fake.kv
+    reset_watermark(fake, 42, spec)  # type: ignore[arg-type]
+    assert fake.kv[keys.t2_watermark(spec)] == b"42"

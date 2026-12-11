@@ -41,7 +41,7 @@ def test_refuses_to_overwrite_without_flag(tmp_path: Path) -> None:
 def test_legit_traffic_independent_of_fraud_config() -> None:
     """Independent RNG streams: changing fraud settings must not perturb legitimate traffic,
     so that drift experiments compare like with like."""
-    from riskpulse.simulator.engine import Simulator  # noqa: PLC0415
+    from riskpulse.simulator.engine import Simulator
 
     base = Simulator(tiny_config(days=3))
     noisy = Simulator(tiny_config(days=3, scenarios={"card_testing": {"rate_per_10k": 40.0}}))

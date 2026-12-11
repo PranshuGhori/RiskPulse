@@ -5,12 +5,14 @@ production system would be: streaming ingestion, online feature computation, sup
 anomaly models, low-latency scoring, historical storage, drift monitoring, and automated
 retraining with rollback.
 
-> **Status:** Phases 0–2 are complete: foundations, transaction simulator, point-in-time
-> features, and calibrated baseline models. Phase 2b, independent validation on public
-> data, is done for ULB; adapters for TabFormer and IEEE-CIS are ready. See the
-> [plan](docs/PLAN.md) for what comes next, and for the
-> [verification still pending](docs/PLAN.md#pending-verification-carried-forward-not-yet-run)
-> (Phase 2 integration tests on a live stack; TabFormer and IEEE-CIS runs).
+> **Status:** Phases 0–3 are complete: foundations, transaction simulator, point-in-time
+> features, calibrated baselines under a pre-registered promotion policy, and the streaming
+> path (Kafka → Redis online features → scoring → Kafka → Cassandra) with bit-exact
+> online/offline parity. Phase 2b is done for ULB; adapters for TabFormer and IEEE-CIS are
+> ready, and their runs are the
+> [verification still pending](docs/PLAN.md#pending-verification-carried-forward-not-yet-run).
+> Spark Structured Streaming was deferred in favour of an exact snapshot aggregator
+> ([ADR-0016](docs/adr/0016-online-feature-path.md)).
 
 | | |
 |---|---|
@@ -25,7 +27,7 @@ flowchart LR
     SIM[Simulator] -->|txn.raw / txn.labels| K[(Kafka)]
     K --> SC[Scoring workers<br/>Python + C++]
     SC <--> R[(Redis<br/>online features)]
-    K --> SP[Spark Structured Streaming] --> R
+    K --> SP[T2 snapshot aggregator] --> R
     SC -->|txn.scored| K
     K --> PW[Persistence] --> C[(Cassandra)]
     K --> MON[Drift monitor] --> RT[Retraining] --> REG[(Model registry)] --> SC
@@ -58,6 +60,13 @@ uv run riskpulse sim stream -c configs/simulator/small.yaml --speedup 3600
 make test-integration
 
 make up PROFILE="core observability"   # + Prometheus :9090, Grafana :3000
+
+# streaming path (Phase 3), each in its own terminal, after make up / bootstrap / baselines
+make t2                            # T2 snapshot aggregator (metrics :9111)
+make score                         # scoring worker (metrics :9110)
+make persist                       # Kafka → Cassandra writer (metrics :9112)
+make sim-stream                    # feed it
+make bench-stream                  # or: the measured end-to-end benchmark
 ```
 
 If a port clashes with another local service, see [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
@@ -70,6 +79,9 @@ From [docs/BENCHMARKS.md](docs/BENCHMARKS.md), measured on an 8 GB M3 under memo
 |---|---|
 | Dataset generation | 4.47M transactions (8 weeks, 50k customers) in **21 s**, 224 MB peak RSS, reproducible down to the byte |
 | Kafka production (`acks=all`, idempotent) | **59k events/s** maximum. At a sustained 10k/s: ack p50 6.4 ms, p99 39 ms |
+| Online/offline feature parity | All 34 features **bit for bit** equal between the Redis online path and the offline reference (about 19.5k transactions; duplicate-delivery property and crash-before-commit tests included) |
+| Scoring, one transaction, in process incl. Redis | p50 **0.95 ms**, p99 **3.47 ms** (target 1 ms / 5 ms) |
+| End to end (producer → Kafka → T2 + scorer → Kafka → consumer) | **5,029 transactions/s** with 2 scorers, 0 lost; p50 35 ms. At 2,000/s: p50 19 ms, p99 63 ms. Tails at 5k/s are queueing on a contended laptop ([details](docs/BENCHMARKS.md#phase-3-streaming-path)) |
 
 Detection quality, with a temporal split and label cutoff, thresholds fixed on validation,
 and 95 % card-level bootstrap CIs
@@ -86,7 +98,7 @@ and 95 % card-level bootstrap CIs
 
 PR-AUC is measured against labels as an operator sees them (delayed chargebacks, including
 friendly fraud). Against simulator ground truth, HGB reaches 0.905. Scoring latency is
-measured end to end from Phase 3 onwards. Component numbers (feature engine, model
+measured end to end in Phase 3 (table above). Component numbers (feature engine, model
 inference) are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and are labelled as such
 ([ADR-0014](docs/adr/0014-benchmark-taxonomy.md)).
 

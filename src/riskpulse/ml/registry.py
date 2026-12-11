@@ -46,6 +46,7 @@ class Stage(StrEnum):
     CANDIDATE = "candidate"
     SHADOW = "shadow"
     CHAMPION = "champion"
+    DEGRADED = "degraded"  # T0-only fallback served while Redis is unavailable (ADR-0017)
 
 
 class RegistryError(RuntimeError):
@@ -155,6 +156,9 @@ class Registry:
     def champion(self) -> str | None:
         return self._state().get("champion")
 
+    def degraded(self) -> str | None:
+        return self._state().get("degraded")
+
     def promote(self, bundle_id: str, stage: Stage, *, reason: str = "") -> None:
         self.get(bundle_id)  # must exist
         state = self._state()
@@ -173,6 +177,14 @@ class Registry:
                 state.setdefault("champion_history", []).append(previous)
             state["champion"] = bundle_id
             event["previous"] = previous
+        if stage is Stage.DEGRADED:
+            prev_degraded: str | None = state.get("degraded")
+            if prev_degraded == bundle_id:
+                return
+            if prev_degraded:
+                state["stages"][prev_degraded] = Stage.CANDIDATE.value
+            state["degraded"] = bundle_id
+            event["previous"] = prev_degraded
         state["stages"][bundle_id] = stage.value
         state["history"].append(event)
         self._commit(state)

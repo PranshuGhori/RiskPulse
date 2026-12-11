@@ -18,6 +18,10 @@ name: riskpulse
 
 x-defaults: &defaults
   restart: unless-stopped
+  # Good neighbour on a shared Docker VM: if the VM runs out of memory, the kernel's OOM
+  # killer picks RiskPulse containers before other projects' (oom_score_adj > 0). CPU caps
+  # (`cpus:` below) keep benchmarks from starving other local stacks.
+  oom_score_adj: 500
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
@@ -49,6 +53,7 @@ services:
       KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
     volumes: [kafka-data:/var/lib/kafka/data]
+    cpus: 2
     mem_limit: 768m
     healthcheck:
       test: ["CMD-SHELL", "KAFKA_HEAP_OPTS=-Xmx64m /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:19092 >/dev/null 2>&1"]
@@ -66,6 +71,7 @@ services:
     volumes:
       - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
       - redis-data:/data
+    cpus: 1
     mem_limit: 256m
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -88,6 +94,7 @@ services:
       # Single node: don't wait for gossip to settle.
       JVM_EXTRA_OPTS: -Dcassandra.skip_wait_for_gossip_to_settle=0
     volumes: [cassandra-data:/var/lib/cassandra]
+    cpus: 2
     mem_limit: 1536m
     healthcheck:
       test: ["CMD-SHELL", "cqlsh -e 'SELECT release_version FROM system.local' >/dev/null 2>&1"]

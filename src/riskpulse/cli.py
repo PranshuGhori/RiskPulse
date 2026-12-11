@@ -234,6 +234,9 @@ def train_baselines(
     n_boot: Annotated[int, typer.Option(help="Bootstrap replicates for CIs")] = 200,
     seed: Annotated[int, typer.Option(help="Random seed")] = 0,
     ablations: Annotated[bool, typer.Option(help="Run oracle and naive-split ablations")] = True,
+    ledger: Annotated[
+        Path, typer.Option(help="Evaluation ledger (ADR-0015): every opened test set is logged")
+    ] = Path("reports/evaluation_ledger.jsonl"),
 ) -> None:
     """Train, calibrate and evaluate the baseline zoo under the temporal protocol."""
     from riskpulse.ml.data import TemporalSplit
@@ -245,13 +248,15 @@ def train_baselines(
         seed=seed,
         n_boot=n_boot,
         run_ablations=ablations,
+        ledger=str(ledger),
     )
     r = run_experiment(features, report_dir, registry, cfg)
     typer.echo(
         json.dumps(
             {
                 "champion": r["champion"],
-                "bundle": r.get("registered_bundle"),
+                "degraded": r.get("degraded_model"),
+                "bundles": r.get("registered_bundles"),
                 "report": str(report_dir / "REPORT.md"),
                 "wall_seconds": r["wall_seconds"],
             },
@@ -390,3 +395,96 @@ def external_run(
     cfg = ExperimentConfig(split=TemporalSplit(tr, va, te, cutoff), n_boot=n_boot)
     r = run_experiment(features, report_root / name, None, cfg)
     typer.echo(json.dumps({"champion": r["champion"], "wall_seconds": r["wall_seconds"]}))
+
+
+# --------------------------------------------------------------------------- Phase 3 stream
+stream_app = typer.Typer(no_args_is_help=True, help="Online services: scorer, T2, persistence")
+app.add_typer(stream_app, name="stream")
+
+NamespaceOpt = Annotated[
+    str | None,
+    typer.Option(help="Redis key namespace (default: the feature spec version)"),
+]
+IdleExitOpt = Annotated[
+    float | None, typer.Option(help="Exit after this many idle seconds (bounded runs)")
+]
+
+
+def _service_metrics(service: str) -> None:
+    from riskpulse.observability.metrics import build_info, serve_metrics
+
+    port = get_settings().observability.metrics_port
+    if port:
+        build_info(service)
+        serve_metrics(port)
+
+
+@stream_app.command("score")
+def stream_score(
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+    group: Annotated[str, typer.Option(help="Consumer group")] = "riskpulse-scorer",
+    namespace: NamespaceOpt = None,
+    batch_max: Annotated[int, typer.Option(help="Max transactions per micro-batch")] = 500,
+    offset_reset: Annotated[str, typer.Option(help="earliest | latest")] = "earliest",
+    max_events: Annotated[int | None, typer.Option(help="Stop after N events")] = None,
+    idle_exit: IdleExitOpt = None,
+) -> None:
+    """Score txn.raw into txn.scored (at-least-once, idempotent; ADR-0017)."""
+    from riskpulse.features.spec import FEATURE_SPEC_VERSION
+    from riskpulse.online.scoring import ScoringWorker
+
+    s = get_settings()
+    _service_metrics("scorer")
+    worker = ScoringWorker(
+        bootstrap=s.kafka.bootstrap_servers, redis_url=s.redis.url, registry=registry,
+        group=group, namespace=namespace or FEATURE_SPEC_VERSION, batch_max=batch_max,
+        offset_reset=offset_reset, redis_timeout_s=s.redis.socket_timeout_s,
+        max_events=max_events, idle_exit_s=idle_exit,
+    )  # fmt: skip
+    worker.install_signal_handlers()
+    typer.echo(json.dumps({"handled": worker.run()}))
+
+
+@stream_app.command("t2")
+def stream_t2(
+    checkpoint: Annotated[Path, typer.Option(help="Checkpoint file")] = Path(
+        "data/checkpoints/t2.pkl"
+    ),
+    namespace: NamespaceOpt = None,
+    group: Annotated[str, typer.Option(help="Group for offset/lag reporting")] = "riskpulse-t2",
+    retention_s: Annotated[
+        float | None, typer.Option(help="Event-time version retention; omit for 15 min")
+    ] = None,
+    start: Annotated[
+        str, typer.Option(help="earliest | latest (without a checkpoint)")
+    ] = "earliest",
+    idle_exit: IdleExitOpt = None,
+) -> None:
+    """Aggregate T2 snapshots from txn.raw + txn.labels into Redis (ADR-0016)."""
+    from riskpulse.features.spec import FEATURE_SPEC_VERSION
+    from riskpulse.online.aggregator import AggregatorService
+
+    s = get_settings()
+    _service_metrics("t2-aggregator")
+    svc = AggregatorService(
+        bootstrap=s.kafka.bootstrap_servers, redis_url=s.redis.url, checkpoint=checkpoint,
+        namespace=namespace or FEATURE_SPEC_VERSION, group=group,
+        retention_ms=int(retention_s * 1000) if retention_s else 15 * 60_000,
+        start=start, idle_exit_s=idle_exit,
+    )  # fmt: skip
+    svc.install_signal_handlers()
+    svc.run()
+
+
+@stream_app.command("persist")
+def stream_persist(
+    group: Annotated[str, typer.Option(help="Consumer group")] = "riskpulse-persist",
+    idle_exit: IdleExitOpt = None,
+) -> None:
+    """Upsert txn.raw, txn.scored and txn.labels into Cassandra."""
+    from riskpulse.online.persist import PersistenceWriter
+
+    _service_metrics("persistence-writer")
+    w = PersistenceWriter(get_settings(), group=group, idle_exit_s=idle_exit)
+    w.install_signal_handlers()
+    typer.echo(json.dumps({"written": w.run()}))

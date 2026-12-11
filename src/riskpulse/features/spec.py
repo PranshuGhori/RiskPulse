@@ -14,11 +14,16 @@ For a transaction ``e`` at event time ``t``:
 * **T1** (card scope) uses the card's events that come strictly *before* ``e`` in canonical
   stream order ``(event_ts, txn_id)``. That is exactly the state the online scorer holds
   when ``e`` arrives, because Kafka orders each card's events within one partition.
-* **T2** (cross-entity: device, IP, merchant, card long windows, labels) uses events with
-  ``event_ts <= t - STALENESS`` and labels with ``label_ts <= t - STALENESS``. Windows are
-  anchored at ``r = t - STALENESS``. This mirrors the online path, where T2 comes from a
-  Spark micro-batch job that lags the stream. Training with the same lag means the model
-  never learns to rely on fresher T2 values than serving can deliver.
+* **T2** (cross-entity: device, IP, merchant, card long windows, labels) is read from the
+  latest **snapshot** that is at least ``T2_LAG`` old. Snapshots are cut on a fixed
+  event-time grid of ``T2_PERIOD``: snapshot ``B`` (a multiple of the period) contains every
+  event and label with timestamp ``< B``. A transaction at ``t`` reads snapshot
+  ``B(t) = floor((t - T2_LAG) / T2_PERIOD) * T2_PERIOD``, and its windows are anchored at
+  ``r = B(t) - 1``, so T2 uses events with ``ts <= r``. Staleness therefore lies in
+  ``(T2_LAG, T2_LAG + T2_PERIOD]``. This is exactly what the online path serves: the
+  stream aggregator publishes each snapshot once its event-time watermark passes ``B``, and
+  the scorer reads the version for ``B(t)`` (ADR-0016). Training with the same lag means
+  the model never relies on fresher T2 values than serving can deliver.
 
 Windowed counts use **time buckets**. A window of ``k`` buckets of width ``B`` covers the
 events whose bucket ``floor(ts / B)`` lies in ``(floor(r / B) - k, floor(r / B)]``. Online
@@ -39,7 +44,7 @@ from typing import Literal
 class Tier(StrEnum):
     T0 = "T0"  # request-only
     T1 = "T1"  # card state, synchronous, exact as of the previous event
-    T2 = "T2"  # cross-entity aggregates, lagged by STALENESS
+    T2 = "T2"  # cross-entity aggregates, read from a lagged snapshot
 
 
 Kind = Literal["numeric", "binary", "categorical"]
@@ -58,7 +63,10 @@ class Feature:
 class FeatureParams:
     """Every semantic constant. All of them are part of the spec version."""
 
-    staleness_ms: int = 10_000  # T2 lag = the T2 freshness SLO bound (ADR-0008)
+    # T2 snapshot grid (ADR-0016): staleness in (lag, lag + period] = (5 s, 10 s], inside
+    # the 10 s T2 freshness SLO (ADR-0008).
+    t2_lag_ms: int = 5_000
+    t2_period_ms: int = 5_000
     small_amount_cents: int = 500  # "probe" charges used by card testers
     min_history_for_stats: int = 3  # z-score / hour deviation need this many prior txns
     recent_merchants_cap: int = 32  # bounded LRU sets keep online state O(1) per card
@@ -81,6 +89,17 @@ class FeatureParams:
 
 
 PARAMS = FeatureParams()
+
+
+def t2_snapshot(ts_ms: int, p: FeatureParams = PARAMS) -> int:
+    """The snapshot boundary ``B(t)`` a transaction at ``ts_ms`` reads (see module doc)."""
+    return ((ts_ms - p.t2_lag_ms) // p.t2_period_ms) * p.t2_period_ms
+
+
+def t2_ref(ts_ms: int, p: FeatureParams = PARAMS) -> int:
+    """Anchor ``r = B(t) - 1``: T2 sees events and labels with timestamp ``<= r``."""
+    return t2_snapshot(ts_ms, p) - 1
+
 
 T0, T1, T2 = Tier.T0, Tier.T1, Tier.T2
 
@@ -121,7 +140,7 @@ FEATURES: tuple[Feature, ...] = (
     Feature("card_log_devices", T1, "numeric", 0.0, "log1p(distinct recent devices)"),
     Feature("is_new_merchant", T1, "binary", 1.0, "merchant not in card's recent set"),
     Feature("is_new_country", T1, "binary", 1.0, "merchant country not in card's recent set"),
-    # ---- T2: cross-entity, as of t - staleness
+    # ---- T2: cross-entity, as of the snapshot B(t) (ADR-0016)
     Feature("device_cards_24h", T2, "numeric", 0.0, "distinct cards on this device, 24 h"),
     Feature("ip_cards_24h", T2, "numeric", 0.0, "distinct cards on this IP, 24 h"),
     Feature("merchant_log_count_1h", T2, "numeric", 0.0, "log1p(merchant txns, 1 h)"),
@@ -149,4 +168,4 @@ def _spec_hash() -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:10]
 
 
-FEATURE_SPEC_VERSION = f"1-{_spec_hash()}"
+FEATURE_SPEC_VERSION = f"2-{_spec_hash()}"

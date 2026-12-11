@@ -88,8 +88,8 @@ features: ## Backfill point-in-time features for the default dataset
 	uv run riskpulse features backfill data/sim/default -o data/features/default
 
 .PHONY: baselines
-baselines: ## Train/evaluate the Phase 2 baseline zoo (writes reports/phase2/simulator)
-	uv run riskpulse train baselines data/features/default --report-dir reports/phase2/simulator
+baselines: ## Train, decide (ADR-0015), then evaluate the baseline zoo (writes reports/phase3/simulator)
+	uv run riskpulse train baselines data/features/default --report-dir reports/phase3/simulator
 
 .PHONY: external-ulb
 external-ulb: ## Phase 2b: fetch ULB from OpenML (pinned hash) and run the protocol
@@ -100,6 +100,27 @@ external-ulb: ## Phase 2b: fetch ULB from OpenML (pinned hash) and run the proto
 bench-ml: ## Component benchmarks: feature engine and model inference
 	uv run python benchmarks/bench_features.py --dataset data/sim/default --days 14
 	uv run python benchmarks/bench_models.py --features data/features/default
+
+# ---------------------------------------------------------------- phase 3: streaming
+.PHONY: t2
+t2: ## Run the T2 snapshot aggregator (ADR-0016); metrics on :9111
+	RISKPULSE_OBSERVABILITY__METRICS_PORT=9111 uv run riskpulse stream t2
+
+.PHONY: score
+score: ## Run a scoring worker (ADR-0017); metrics on :9110 (one per process: SCORER_PORT=...)
+	RISKPULSE_OBSERVABILITY__METRICS_PORT=$${SCORER_PORT:-9110} uv run riskpulse stream score
+
+.PHONY: persist
+persist: ## Run the Cassandra persistence writer; metrics on :9112 (needs the cassandra service)
+	RISKPULSE_OBSERVABILITY__METRICS_PORT=9112 uv run riskpulse stream persist
+
+.PHONY: bench-scoring
+bench-scoring: ## Pipeline benchmark: in-process scoring incl. the Redis round trip (needs redis)
+	uv run python benchmarks/bench_scoring.py --dataset data/sim/default
+
+.PHONY: bench-stream
+bench-stream: ## End-to-end benchmark: simulator → Kafka → T2 + scorer → Kafka (needs make up)
+	uv run python benchmarks/bench_stream.py --events 300000 --rate 5000
 
 # ---------------------------------------------------------------- image
 .PHONY: image

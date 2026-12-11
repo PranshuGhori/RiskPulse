@@ -9,8 +9,12 @@ The same class serves three roles:
 
 1. **Offline backfill** (:mod:`riskpulse.features.backfill`), which replays history to build
    training data.
-2. **Specification** for the online Redis/Lua implementation (Phase 3) and the C++ engine
-   (Phase 5). Both are parity-tested against this one.
+2. **Specification** for the online path (Phase 3: Redis/Lua T1 state, stream-aggregated
+   T2 snapshots) and the C++ engine (Phase 5). Both are parity-tested against this one.
+   The online path shares this module's feature *transforms*: :func:`t1_features` turns a
+   card's pre-transaction quantities (:class:`T1Snapshot`) into features, and
+   :func:`t2_features` does the same for T2 (:class:`T2Values`). Only state storage and
+   state transitions are implemented twice (here and in ``online/t1.lua``).
 3. **Replay-safety reference** (ADR-0006). A duplicate ``txn_id`` returns the *stored*
    features of its first delivery and does not touch state.
 
@@ -24,8 +28,9 @@ import contextlib
 import math
 from collections import deque
 from dataclasses import dataclass
+from typing import NamedTuple
 
-from riskpulse.features.spec import N_FEATURES, PARAMS, FeatureParams
+from riskpulse.features.spec import N_FEATURES, PARAMS, FeatureParams, t2_ref
 
 _TWO_PI = 2.0 * math.pi
 _DAY_MS = 86_400_000
@@ -64,6 +69,134 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     dl = math.radians(lon2 - lon1)
     a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
     return 2 * _EARTH_KM * math.asin(math.sqrt(min(1.0, max(0.0, a))))
+
+
+class T1Snapshot(NamedTuple):
+    """A card's state just before a transaction: every T1 feature is a function of this.
+
+    The online Lua script returns exactly these quantities (window queries and set
+    membership already evaluated), so offline and online share :func:`t1_features`.
+    """
+
+    n: int
+    first_ts: int
+    last_ts: int
+    last_lat: float
+    last_lon: float
+    sum_lat: float
+    sum_lon: float
+    mean: float  # Welford over log-amount
+    m2: float
+    sum_sin: float
+    sum_cos: float
+    c10: int
+    small10: int
+    c1h: int
+    a1h: int
+    c24: int
+    a24: int
+    distinct_1h: int
+    n_devices: int
+    device_known: bool
+    merchant_known: bool
+    country_known: bool
+
+
+class T2Values(NamedTuple):
+    """Raw T2 quantities as of the snapshot anchor; ``m_*`` are None for an unseen merchant."""
+
+    device_cards: int
+    ip_cards: int
+    m_count_1h: int | None
+    m_txn_30d: int | None
+    m_cb_30d: int | None
+    c7: int
+    a7: int
+
+
+def hour_angle(ts: int) -> float:
+    return _TWO_PI * (ts % _DAY_MS) / _DAY_MS
+
+
+def t0_features(t: TxnIn) -> tuple[float, ...]:
+    angle = hour_angle(t.ts)
+    dow = (t.ts // _DAY_MS + 3) % 7  # 1970-01-01 was a Thursday; Monday = 0
+    dow_angle = _TWO_PI * dow / 7.0
+    return (
+        math.log1p(t.amount_cents / 100.0),
+        math.sin(angle),
+        math.cos(angle),
+        math.sin(dow_angle),
+        math.cos(dow_angle),
+        1.0 if t.ecom else 0.0,
+        1.0 if t.issuer_country != t.merchant_country else 0.0,
+        float(t.mcc),
+    )
+
+
+def t1_features(t: TxnIn, s: T1Snapshot, p: FeatureParams = PARAMS) -> tuple[float, ...]:
+    n = s.n
+    if n:
+        age_days = (t.ts - s.first_ts) / _DAY_MS
+        gap_s = max(0.0, (t.ts - s.last_ts) / 1000.0)
+        km_last = haversine_km(s.last_lat, s.last_lon, t.lat, t.lon)
+        speed = km_last / max(gap_s / 3600.0, p.speed_min_hours)
+        km_centroid = haversine_km(s.sum_lat / n, s.sum_lon / n, t.lat, t.lon)
+    else:
+        age_days = 0.0
+        gap_s = p.first_txn_gap_s
+        km_last = speed = km_centroid = 0.0
+
+    z = hour_dev = 0.0
+    if n >= p.min_history_for_stats:
+        std = math.sqrt(s.m2 / (n - 1)) if n > 1 else 0.0
+        z = (math.log1p(t.amount_cents / 100.0) - s.mean) / max(std, 0.05)
+        z = max(-10.0, min(10.0, z))
+        mean_angle = math.atan2(s.sum_sin, s.sum_cos)
+        diff = abs((hour_angle(t.ts) - mean_angle + math.pi) % _TWO_PI - math.pi)
+        hour_dev = diff * 24.0 / _TWO_PI
+
+    new_device = 1.0 if t.ecom and (t.device is None or not s.device_known) else 0.0
+    return (
+        math.log1p(n),
+        age_days,
+        0.0 if n else 1.0,
+        math.log1p(gap_s),
+        float(s.c10),
+        float(s.c1h),
+        float(s.c24),
+        math.log1p(s.a1h / 100.0),
+        math.log1p(s.a24 / 100.0),
+        float(s.small10),
+        float(s.distinct_1h),
+        z,
+        hour_dev,
+        math.log1p(km_last),
+        math.log1p(speed),
+        math.log1p(km_centroid),
+        new_device,
+        math.log1p(s.n_devices),
+        0.0 if s.merchant_known else 1.0,
+        0.0 if s.country_known else 1.0,
+    )
+
+
+def t2_features(v: T2Values, p: FeatureParams = PARAMS) -> tuple[float, ...]:
+    if v.m_count_1h is None or v.m_txn_30d is None or v.m_cb_30d is None:
+        m_count = 0
+        cb_rate = p.chargeback_prior_rate
+    else:
+        m_count = v.m_count_1h
+        strength = p.chargeback_prior_strength
+        cb_rate = (v.m_cb_30d + strength * p.chargeback_prior_rate) / (v.m_txn_30d + strength)
+    return (
+        float(v.device_cards),
+        float(v.ip_cards),
+        math.log1p(m_count),
+        cb_rate,
+        math.log1p(v.c7),
+        math.log1p(v.a7 / 100.0),
+    )
 
 
 class BucketWindow:
@@ -165,6 +298,86 @@ class _Merchant:
         self.cb30 = BucketWindow(*p.w_merchant_30d)
 
 
+class T2State:
+    """Cross-entity T2 state. Shared by the reference engine and the stream aggregator.
+
+    The value of every query depends only on the *set* of events applied with timestamp
+    ``<= ref`` (sums, and per-card ``max`` timestamps), not on their order. That is what lets
+    a stream processor that applies events in arrival order reproduce the reference exactly.
+    """
+
+    def __init__(self, p: FeatureParams = PARAMS) -> None:
+        self.p = p
+        self.card7: dict[str, BucketWindow] = {}
+        self.devices: dict[str, dict[str, int]] = {}  # device -> card -> last ts
+        self.ips: dict[str, dict[str, int]] = {}
+        self.merchants: dict[str, _Merchant] = {}
+
+    def apply_txn(self, t: TxnIn) -> None:
+        p = self.p
+        if t.device is not None:
+            d = self.devices.setdefault(t.device, {})
+            d[t.card] = max(d.get(t.card, t.ts), t.ts)
+        if t.ip is not None:
+            d = self.ips.setdefault(t.ip, {})
+            d[t.card] = max(d.get(t.card, t.ts), t.ts)
+        m = self.merchants.get(t.merchant)
+        if m is None:
+            m = self.merchants[t.merchant] = _Merchant(p)
+        m.w1h.add(t.ts, t.amount_cents, 0)
+        m.txn30.add(t.ts, t.amount_cents, 0)
+        w = self.card7.get(t.card)
+        if w is None:
+            w = self.card7[t.card] = BucketWindow(*p.w_card_7d)
+        w.add(t.ts, t.amount_cents, 0)
+
+    def apply_label(self, lab: LabelIn) -> None:
+        if lab.merchant is None:
+            return
+        m = self.merchants.get(lab.merchant)
+        if m is None:
+            m = self.merchants[lab.merchant] = _Merchant(self.p)
+        m.cb30.add(lab.ts, 0, 0)
+
+    def distinct_cards(self, table: dict[str, dict[str, int]], key: str | None, ref: int) -> int:
+        if key is None:
+            return 0
+        cards = table.get(key)
+        if not cards:
+            return 0
+        horizon = ref - self.p.entity_distinct_window_ms
+        stale = [c for c, ts in cards.items() if ts <= horizon]
+        for c in stale:
+            del cards[c]
+        return len(cards)
+
+    def merchant_counts(self, merchant: str, ref: int) -> tuple[int, int, int] | None:
+        m = self.merchants.get(merchant)
+        if m is None:
+            return None
+        return m.w1h.query(ref)[0], m.txn30.query(ref)[0], m.cb30.query(ref)[0]
+
+    def card_7d(self, card: str, ref: int) -> tuple[int, int]:
+        w = self.card7.get(card)
+        if w is None:
+            return 0, 0
+        c7, a7, _ = w.query(ref)
+        return c7, a7
+
+    def values(self, t: TxnIn, ref: int) -> T2Values:
+        mc = self.merchant_counts(t.merchant, ref)
+        c7, a7 = self.card_7d(t.card, ref)
+        return T2Values(
+            self.distinct_cards(self.devices, t.device, ref),
+            self.distinct_cards(self.ips, t.ip, ref),
+            mc[0] if mc else None,
+            mc[1] if mc else None,
+            mc[2] if mc else None,
+            c7,
+            a7,
+        )
+
+
 class FeatureEngine:
     def __init__(
         self, params: FeatureParams = PARAMS, dedupe_ttl_ms: int | None = 86_400_000
@@ -172,10 +385,7 @@ class FeatureEngine:
         self.p = params
         self.dedupe_ttl_ms = dedupe_ttl_ms
         self._cards: dict[str, _Card] = {}
-        self._card7: dict[str, BucketWindow] = {}
-        self._devices: dict[str, dict[str, int]] = {}  # device -> card -> last ts
-        self._ips: dict[str, dict[str, int]] = {}
-        self._merchants: dict[str, _Merchant] = {}
+        self.t2 = T2State(params)
         self._pending_txns: deque[TxnIn] = deque()
         self._pending_labels: deque[LabelIn] = deque()
         self._seen: dict[str, tuple[float, ...]] = {}
@@ -184,11 +394,11 @@ class FeatureEngine:
 
     # ------------------------------------------------------------------ public API
     def on_label(self, label: LabelIn) -> None:
-        """Labels arrive in label-time order; they become visible after the staleness lag."""
+        """Labels arrive in label-time order; they become visible in a later T2 snapshot."""
         self._pending_labels.append(label)
 
     def on_transaction(self, t: TxnIn) -> tuple[float, ...]:
-        ref = t.ts - self.p.staleness_ms
+        ref = t2_ref(t.ts, self.p)
         self._advance_t2(ref)
 
         if self.dedupe_ttl_ms is not None:
@@ -201,7 +411,12 @@ class FeatureEngine:
         card = self._cards.get(t.card)
         if card is None:
             card = self._cards[t.card] = _Card(self.p)
-        feats = (*self._t0(t), *self._t1(t, card), *self._t2(t, ref))
+        snap = self.t1_snapshot(t, card)
+        feats = (
+            *t0_features(t),
+            *t1_features(t, snap, self.p),
+            *t2_features(self.t2.values(t, ref), self.p),
+        )
         self._apply_t1(t, card)
         self._pending_txns.append(t)
 
@@ -214,77 +429,21 @@ class FeatureEngine:
     def n_cards(self) -> int:
         return len(self._cards)
 
-    # ------------------------------------------------------------------ T0
-    @staticmethod
-    def _t0(t: TxnIn) -> tuple[float, ...]:
-        hour_angle = _TWO_PI * (t.ts % _DAY_MS) / _DAY_MS
-        dow = (t.ts // _DAY_MS + 3) % 7  # 1970-01-01 was a Thursday; Monday = 0
-        dow_angle = _TWO_PI * dow / 7.0
-        return (
-            math.log1p(t.amount_cents / 100.0),
-            math.sin(hour_angle),
-            math.cos(hour_angle),
-            math.sin(dow_angle),
-            math.cos(dow_angle),
-            1.0 if t.ecom else 0.0,
-            1.0 if t.issuer_country != t.merchant_country else 0.0,
-            float(t.mcc),
-        )
-
     # ------------------------------------------------------------------ T1
-    def _t1(self, t: TxnIn, c: _Card) -> tuple[float, ...]:
-        p = self.p
-        n = c.n
-        if n:
-            age_days = (t.ts - c.first_ts) / _DAY_MS
-            gap_s = max(0.0, (t.ts - c.last_ts) / 1000.0)
-            km_last = haversine_km(c.last_lat, c.last_lon, t.lat, t.lon)
-            speed = km_last / max(gap_s / 3600.0, p.speed_min_hours)
-            km_centroid = haversine_km(c.sum_lat / n, c.sum_lon / n, t.lat, t.lon)
-        else:
-            age_days = 0.0
-            gap_s = p.first_txn_gap_s
-            km_last = speed = km_centroid = 0.0
-
+    def t1_snapshot(self, t: TxnIn, c: _Card) -> T1Snapshot:
         c10, _, small10 = c.w10m.query(t.ts)
         c1h, a1h, _ = c.w1h.query(t.ts)
         c24, a24, _ = c.w24h.query(t.ts)
-        horizon = t.ts - p.distinct_merchants_window_ms
-        distinct_1h = len({m for ts, m in c.recent if ts > horizon})
-
-        z = hour_dev = 0.0
-        if n >= p.min_history_for_stats:
-            std = math.sqrt(c.m2 / (n - 1)) if n > 1 else 0.0
-            z = (math.log1p(t.amount_cents / 100.0) - c.mean) / max(std, 0.05)
-            z = max(-10.0, min(10.0, z))
-            mean_angle = math.atan2(c.sum_sin, c.sum_cos)
-            angle = _TWO_PI * (t.ts % _DAY_MS) / _DAY_MS
-            diff = abs((angle - mean_angle + math.pi) % _TWO_PI - math.pi)
-            hour_dev = diff * 24.0 / _TWO_PI
-
-        new_device = 1.0 if t.ecom and (t.device is None or t.device not in c.devices) else 0.0
-        return (
-            math.log1p(n),
-            age_days,
-            0.0 if n else 1.0,
-            math.log1p(gap_s),
-            float(c10),
-            float(c1h),
-            float(c24),
-            math.log1p(a1h / 100.0),
-            math.log1p(a24 / 100.0),
-            float(small10),
-            float(distinct_1h),
-            z,
-            hour_dev,
-            math.log1p(km_last),
-            math.log1p(speed),
-            math.log1p(km_centroid),
-            new_device,
-            math.log1p(len(c.devices)),
-            0.0 if t.merchant in c.merchants else 1.0,
-            0.0 if t.merchant_country in c.countries else 1.0,
-        )
+        horizon = t.ts - self.p.distinct_merchants_window_ms
+        return T1Snapshot(
+            c.n, c.first_ts, c.last_ts, c.last_lat, c.last_lon, c.sum_lat, c.sum_lon,
+            c.mean, c.m2, c.sum_sin, c.sum_cos, c10, small10, c1h, a1h, c24, a24,
+            len({m for ts, m in c.recent if ts > horizon}),
+            len(c.devices),
+            t.device is not None and t.device in c.devices,
+            t.merchant in c.merchants,
+            t.merchant_country in c.countries,
+        )  # fmt: skip
 
     def _apply_t1(self, t: TxnIn, c: _Card) -> None:
         p = self.p
@@ -299,7 +458,7 @@ class FeatureEngine:
         c.last_lat, c.last_lon = t.lat, t.lon
         c.sum_lat += t.lat
         c.sum_lon += t.lon
-        angle = _TWO_PI * (t.ts % _DAY_MS) / _DAY_MS
+        angle = hour_angle(t.ts)
         c.sum_sin += math.sin(angle)
         c.sum_cos += math.cos(angle)
         small = 1 if t.amount_cents < p.small_amount_cents else 0
@@ -321,69 +480,12 @@ class FeatureEngine:
     # ------------------------------------------------------------------ T2
     def _advance_t2(self, ref: int) -> None:
         """Apply every queued transaction and label with timestamp <= ref."""
-        p = self.p
         q = self._pending_txns
         while q and q[0].ts <= ref:
-            t = q.popleft()
-            if t.device is not None:
-                d = self._devices.setdefault(t.device, {})
-                d[t.card] = max(d.get(t.card, t.ts), t.ts)
-            if t.ip is not None:
-                d = self._ips.setdefault(t.ip, {})
-                d[t.card] = max(d.get(t.card, t.ts), t.ts)
-            m = self._merchants.get(t.merchant)
-            if m is None:
-                m = self._merchants[t.merchant] = _Merchant(p)
-            m.w1h.add(t.ts, t.amount_cents, 0)
-            m.txn30.add(t.ts, t.amount_cents, 0)
-            w = self._card7.get(t.card)
-            if w is None:
-                w = self._card7[t.card] = BucketWindow(*p.w_card_7d)
-            w.add(t.ts, t.amount_cents, 0)
+            self.t2.apply_txn(q.popleft())
         lq = self._pending_labels
         while lq and lq[0].ts <= ref:
-            lab = lq.popleft()
-            if lab.merchant is None:
-                continue
-            m = self._merchants.get(lab.merchant)
-            if m is None:
-                m = self._merchants[lab.merchant] = _Merchant(p)
-            m.cb30.add(lab.ts, 0, 0)
-
-    def _distinct_cards(self, table: dict[str, dict[str, int]], key: str | None, ref: int) -> int:
-        if key is None:
-            return 0
-        cards = table.get(key)
-        if not cards:
-            return 0
-        horizon = ref - self.p.entity_distinct_window_ms
-        stale = [c for c, ts in cards.items() if ts <= horizon]
-        for c in stale:
-            del cards[c]
-        return len(cards)
-
-    def _t2(self, t: TxnIn, ref: int) -> tuple[float, ...]:
-        p = self.p
-        m = self._merchants.get(t.merchant)
-        if m is None:
-            m_count = 0
-            cb_rate = p.chargeback_prior_rate
-        else:
-            m_count = m.w1h.query(ref)[0]
-            n30 = m.txn30.query(ref)[0]
-            cb30 = m.cb30.query(ref)[0]
-            strength = p.chargeback_prior_strength
-            cb_rate = (cb30 + strength * p.chargeback_prior_rate) / (n30 + strength)
-        w = self._card7.get(t.card)
-        c7, a7, _ = w.query(ref) if w is not None else (0, 0, 0)
-        return (
-            float(self._distinct_cards(self._devices, t.device, ref)),
-            float(self._distinct_cards(self._ips, t.ip, ref)),
-            math.log1p(m_count),
-            cb_rate,
-            math.log1p(c7),
-            math.log1p(a7 / 100.0),
-        )
+            self.t2.apply_label(lq.popleft())
 
     # ------------------------------------------------------------------ dedupe
     def _expire_seen(self, now: int) -> None:

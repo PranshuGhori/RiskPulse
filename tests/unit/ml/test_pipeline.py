@@ -13,6 +13,7 @@ from riskpulse.features.backfill import FEATURES_FILE, backfill, load_features_m
 from riskpulse.features.spec import FEATURE_NAMES, FEATURE_SPEC_VERSION
 from riskpulse.ml.data import TemporalSplit, load_split, load_splits, start_ms_of
 from riskpulse.ml.experiment import ExperimentConfig, run_experiment
+from riskpulse.ml.promotion import POLICY, POLICY_VERSION
 from riskpulse.ml.registry import Registry
 from riskpulse.simulator.sinks.parquet import generate_dataset
 from tests.helpers import tiny_config
@@ -92,7 +93,8 @@ def test_splits_do_not_overlap(features_dir: Path) -> None:
 
 
 def test_experiment_end_to_end(features_dir: Path, tmp_path: Path) -> None:
-    cfg = ExperimentConfig(split=SPLIT, n_boot=20, n_jobs=1)
+    ledger = tmp_path / "ledger.jsonl"
+    cfg = ExperimentConfig(split=SPLIT, n_boot=20, n_jobs=1, ledger=str(ledger))
     r = run_experiment(features_dir, tmp_path / "report", tmp_path / "registry", cfg)
     assert r["feature_spec_version"] == FEATURE_SPEC_VERSION
     assert {"prior", "rules", "logreg", "hgb", "hgb_t0", "isolation_forest"} <= set(r["models"])
@@ -101,14 +103,25 @@ def test_experiment_end_to_end(features_dir: Path, tmp_path: Path) -> None:
     for model in r["models"].values():
         for op in model["test"]["operating_points"].values():
             assert 0 <= op["eventual_labels"]["fpr"] <= 1
-    assert r["champion"] != "prior"
+    # ADR-0015: eligible champion, degraded model from the T0-only pool, decision first.
+    assert r["champion"] in POLICY.eligible
+    assert r["degraded_model"] == "hgb_t0"
+    decision = json.loads((tmp_path / "report" / "DECISION.json").read_text())
+    assert decision["policy_version"] == POLICY_VERSION
+    assert decision["champion"]["decided_at"] <= r["ledger"]["at"]
+    assert r["ledger"]["already_burned"] is False
     assert set(r["ablations"]) == {"oracle_labels", "naive_random_split", "temporal_reference"}
-    assert (tmp_path / "report" / "REPORT.md").read_text().startswith("# Phase 2")
+    assert (tmp_path / "report" / "REPORT.md").read_text().startswith("# Baseline report")
     json.loads((tmp_path / "report" / "metrics.json").read_text())
     reg = Registry(tmp_path / "registry")
-    assert reg.champion() == r["registered_bundle"]
-    scorer = reg.load(r["registered_bundle"])
+    assert reg.champion() == r["registered_bundles"]["champion"]
+    assert reg.degraded() == r["registered_bundles"]["degraded"]
+    scorer = reg.load(r["registered_bundles"]["champion"])
     test = load_splits(features_dir, SPLIT)["test"]
     p = scorer.predict_proba(test.X)
     assert p.shape == (test.n,)
     assert np.all((p >= 0) & (p <= 1))
+    # Re-opening the same test set is recorded as burned.
+    r2 = run_experiment(features_dir, tmp_path / "report2", tmp_path / "registry", cfg)
+    assert r2["ledger"]["already_burned"] is True
+    assert len(ledger.read_text().splitlines()) == 2

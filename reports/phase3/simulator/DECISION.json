@@ -1,0 +1,99 @@
+{
+  "champion": {
+    "decided_at": "2026-12-11T17:19:30.819109+00:00",
+    "details": {
+      "candidates": {
+        "hgb": {
+          "not_significantly_worse": true,
+          "primary": 0.84688,
+          "serving": {
+            "batch_rows": 256,
+            "max_ms": 4.607,
+            "p50_ms": 4.02,
+            "p95_ms": 4.507,
+            "passed": true,
+            "spec_ok": true
+          },
+          "vs_leader": {
+            "delta": 0.0,
+            "p05": 0.0,
+            "p95": 0.0
+          }
+        },
+        "logreg": {
+          "not_significantly_worse": true,
+          "primary": 0.79773,
+          "serving": {
+            "batch_rows": 256,
+            "max_ms": 0.748,
+            "p50_ms": 0.427,
+            "p95_ms": 0.48,
+            "passed": true,
+            "spec_ok": true
+          },
+          "vs_leader": {
+            "delta": -0.04915,
+            "p05": -0.05844,
+            "p95": 0.00432
+          }
+        },
+        "random_forest": {
+          "not_significantly_worse": true,
+          "primary": 0.84026,
+          "serving": {
+            "batch_rows": 256,
+            "max_ms": 7.838,
+            "p50_ms": 6.833,
+            "p95_ms": 7.537,
+            "passed": true,
+            "spec_ok": true
+          },
+          "vs_leader": {
+            "delta": -0.00662,
+            "p05": -0.02444,
+            "p95": 0.04322
+          }
+        }
+      },
+      "leader": "hgb"
+    },
+    "feature_spec_version": "2-35179eb398",
+    "kind": "first_selection",
+    "policy_version": "1-d3635ad681",
+    "reason": "leader by recall_at_fpr_0.001 is hgb; 3 candidate(s) not significantly worse; cheapest in the fixed cost order is logreg",
+    "selected": "logreg"
+  },
+  "degraded": {
+    "decided_at": "2026-12-11T17:19:30.819186+00:00",
+    "details": {
+      "candidates": {
+        "hgb_t0": {
+          "not_significantly_worse": true,
+          "primary": 0.20983,
+          "serving": {
+            "batch_rows": 256,
+            "max_ms": 2.766,
+            "p50_ms": 2.234,
+            "p95_ms": 2.499,
+            "passed": true,
+            "spec_ok": true
+          },
+          "vs_leader": {
+            "delta": 0.0,
+            "p05": 0.0,
+            "p95": 0.0
+          }
+        }
+      },
+      "leader": "hgb_t0"
+    },
+    "feature_spec_version": "2-35179eb398",
+    "kind": "first_selection",
+    "policy_version": "1-d3635ad681",
+    "reason": "leader by recall_at_fpr_0.001 is hgb_t0; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb_t0",
+    "selected": "hgb_t0"
+  },
+  "policy_version": "1-d3635ad681",
+  "validation_positives_asof": 1058,
+  "validation_rows": 557877
+}

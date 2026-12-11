@@ -38,7 +38,7 @@ def scratch_keyspace(settings: Settings) -> Iterator[Settings]:
         update={"cassandra": settings.cassandra.model_copy(update={"keyspace": name})}
     )
     yield scoped
-    from riskpulse.infra.bootstrap import cassandra_cluster  # noqa: PLC0415
+    from riskpulse.infra.bootstrap import cassandra_cluster
 
     cluster = cassandra_cluster(settings)
     try:

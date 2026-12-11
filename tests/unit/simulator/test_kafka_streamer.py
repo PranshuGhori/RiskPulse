@@ -123,7 +123,7 @@ def test_producer_config_is_idempotent() -> None:
 
 
 def test_rate_pacer_holds_rate() -> None:
-    import time  # noqa: PLC0415
+    import time
 
     pacer = RatePacer(2000)
     t0 = time.perf_counter()
@@ -134,7 +134,7 @@ def test_rate_pacer_holds_rate() -> None:
 
 
 def test_speedup_pacer_follows_event_time() -> None:
-    import time  # noqa: PLC0415
+    import time
 
     pacer = SpeedupPacer(speedup=10_000)  # 1,000 s of event time takes about 0.1 s
     t0 = time.perf_counter()

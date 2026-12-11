@@ -4,10 +4,11 @@ These are the properties that make the backfill a faithful training set (ADR-000
 
 1. **No future dependence.** A transaction's features depend only on events strictly before
    it in canonical order. Perturbing or deleting anything later changes nothing.
-2. **T2 staleness.** Cross-entity features ignore events newer than ``t - staleness``,
-   exactly as the lagging online aggregation would.
-3. **Label leakage.** A label affects only features of transactions at least ``staleness``
-   after its ``label_ts``. Nothing about the labelled transaction itself changes.
+2. **T2 snapshots.** Cross-entity features see only events before the snapshot boundary
+   ``B(t)`` (at least ``t2_lag`` old, on a ``t2_period`` grid), exactly as the online
+   aggregator publishes them (ADR-0016).
+3. **Label leakage.** A label affects only features of transactions whose snapshot boundary
+   lies after its ``label_ts``. Nothing about the labelled transaction itself changes.
 4. **Replay safety.** A redelivered ``txn_id`` returns the original features and does not
    alter state.
 """
@@ -31,10 +32,12 @@ from riskpulse.features.spec import (
     PARAMS,
     Tier,
     names_for,
+    t2_snapshot,
 )
 
 T0_MS = 1_767_571_200_000  # 2026-01-05 00:00 UTC
-STALE = PARAMS.staleness_ms
+LAG = PARAMS.t2_lag_ms
+PERIOD = PARAMS.t2_period_ms
 
 
 def _txn(i: int, ts: int, card: str, merchant: str = "M1", **kw: object) -> TxnIn:
@@ -139,38 +142,63 @@ def test_t1_sees_previous_same_millisecond_event_in_stream_order() -> None:
     assert fb[i] == 1  # strictly prior in canonical (event_ts, txn_id) order
 
 
-# --------------------------------------------------------------------------- 2. staleness
-def test_t2_features_lag_by_staleness() -> None:
+# --------------------------------------------------------------------------- 2. snapshots
+def test_t2_snapshot_grid() -> None:
+    assert T0_MS % PERIOD == 0
+    assert t2_snapshot(T0_MS + LAG + PERIOD - 1) == T0_MS
+    assert t2_snapshot(T0_MS + LAG + PERIOD) == T0_MS + PERIOD
+    for t in range(T0_MS, T0_MS + 4 * PERIOD, 777):  # staleness always in (lag, lag+period]
+        assert LAG < t - (t2_snapshot(t) - 1) <= LAG + PERIOD
+
+
+def test_t2_features_read_lagged_snapshots() -> None:
     i_dev = FEATURE_INDEX["device_cards_24h"]
     i_7d = FEATURE_INDEX["card_log_count_7d"]
-    first = _txn(1, T0_MS, "C1", device="DX")
-    just_before = _txn(2, T0_MS + STALE - 1, "C2", device="DX")
-    at_lag = _txn(3, T0_MS + STALE, "C3", device="DX")
-    f = _run([first, just_before, at_lag])
-    assert f[1][i_dev] == 0  # C1 was seen < staleness ago: not yet visible
-    assert f[2][i_dev] == 1  # exactly staleness old: visible
-    # T1 is synchronous, T2 card window is lagged
-    g = _run([_txn(1, T0_MS, "C1"), _txn(2, T0_MS + 1000, "C1")])
-    assert g[1][FEATURE_INDEX["card_count_10m"]] == 1
-    assert g[1][i_7d] == 0
+    # An event at T0 is in snapshot T0 + PERIOD, read from t >= T0 + PERIOD + LAG.
+    visible_from = T0_MS + PERIOD + LAG
+    f = _run(
+        [
+            _txn(1, T0_MS, "C1", device="DX"),
+            _txn(2, visible_from - 1, "C2", device="DX"),
+            _txn(3, visible_from, "C3", device="DX"),
+        ]
+    )
+    assert f[1][i_dev] == 0  # snapshot T0 does not contain the event at T0
+    assert f[2][i_dev] == 1
+    # An event exactly on a boundary belongs to the *next* snapshot.
+    g = _run(
+        [
+            _txn(1, T0_MS + PERIOD, "C1", device="DY"),
+            _txn(2, visible_from, "C2", device="DY"),
+            _txn(3, visible_from + PERIOD, "C3", device="DY"),
+        ]
+    )
+    assert g[1][i_dev] == 0
+    assert g[2][i_dev] == 1
+    # T1 is synchronous, the T2 card window is lagged
+    h = _run([_txn(1, T0_MS, "C1"), _txn(2, T0_MS + 1000, "C1")])
+    assert h[1][FEATURE_INDEX["card_count_10m"]] == 1
+    assert h[1][i_7d] == 0
 
 
 def test_device_distinct_cards_expire_after_window() -> None:
     i = FEATURE_INDEX["device_cards_24h"]
     day = 86_400_000
+    # C1 at T0 leaves the 24 h window once the anchor r = B(t) - 1 reaches T0 + 24 h.
+    gone_from = T0_MS + day + PERIOD + LAG
     f = _run(
         [
             _txn(1, T0_MS, "C1", device="DX"),
-            _txn(2, T0_MS + day + STALE, "C2", device="DX"),
-            _txn(3, T0_MS + day + STALE + 1, "C3", device="DX"),
+            _txn(2, gone_from - 1, "C2", device="DX"),
+            _txn(3, gone_from, "C3", device="DX"),
         ]
     )
-    assert f[1][i] == 0  # C1's last use is exactly 24 h before r: out of window
-    assert f[2][i] == 0  # C2 is still within staleness
+    assert f[1][i] == 1
+    assert f[2][i] == 0  # C1 expired; C2 is not yet in a readable snapshot
 
 
 # --------------------------------------------------------------------------- 3. labels
-def test_labels_affect_only_transactions_after_label_ts_plus_staleness() -> None:
+def test_labels_affect_only_transactions_whose_snapshot_follows_label_ts() -> None:
     rng = random.Random(3)
     stream = _random_stream(rng, 300)
     labelled = stream[40]
@@ -182,7 +210,8 @@ def test_labels_affect_only_transactions_after_label_ts_plus_staleness() -> None
     changed = [k for k in range(len(stream)) if without[k] != with_label[k]]
     assert changed, "label should become visible eventually"
     for k in changed:
-        assert stream[k].ts >= label_ts + STALE
+        assert t2_snapshot(stream[k].ts) > label_ts
+        assert stream[k].ts >= label_ts + LAG
         diff = [n for n in range(N_FEATURES) if without[k][n] != with_label[k][n]]
         assert diff == [i]  # labels feed exactly one feature
 

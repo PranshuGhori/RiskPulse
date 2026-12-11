@@ -43,9 +43,11 @@ def test_features_train_and_registry_commands(tmp_path: Path) -> None:
             "train", "baselines", str(tmp_path / "feat"), "--report-dir", str(tmp_path / "rep"),
             "--registry", str(reg), "--train", "2:5", "--valid", "5:7", "--test", "8:10",
             "--cutoff", "8", "--n-boot", "5", "--no-ablations",
+            "--ledger", str(tmp_path / "ledger.jsonl"),
         ]
     )  # fmt: skip
-    first = json.loads(out.strip().splitlines()[-1])["bundle"]
+    first = json.loads(out.strip().splitlines()[-1])["bundles"]["champion"]
+    assert (tmp_path / "ledger.jsonl").exists()
     assert (tmp_path / "rep" / "REPORT.md").exists()
 
     # a second bundle to exercise promotion and rollback through the CLI

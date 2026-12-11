@@ -15,4 +15,11 @@ scrape_configs:
       - targets: ["simulator:9101"]
         labels: { deployment: container }
       - targets: ["host.docker.internal:9101"]
-        labels: { deployment: host }
+        labels: { deployment: host, service: simulator }
+      # Phase 3 services run on the host in development (make score / t2 / persist).
+      - targets: ["host.docker.internal:9110"]
+        labels: { deployment: host, service: scorer }
+      - targets: ["host.docker.internal:9111"]
+        labels: { deployment: host, service: t2-aggregator }
+      - targets: ["host.docker.internal:9112"]
+        labels: { deployment: host, service: persistence-writer }

@@ -164,7 +164,7 @@ Features fall into four tiers by **where they are computed** and **how fresh the
 |---|---|---|---|
 | **T0 request** | Scorer, from the event alone | Exact | log amount, cyclical hour and day-of-week, MCC, channel, card-present, cross-border |
 | **T1 synchronous state** (card-scoped) | Scorer through an atomic Redis Lua script | Exact as of the card's previous transaction (features are read, then the current transaction is applied) | Count and spend per card over 10 min, 1 h and 24 h; sub-$5 probe count; distinct merchants in 1 h; seconds since the last transaction; distance and implied speed from the last location and from the card's centroid; new device / merchant / country for the card; amount z-score against the card's running mean and variance (Welford); hour-of-day deviation |
-| **T2 streaming aggregates** | Spark Structured Streaming → Redis | Seconds behind; modelled offline as a fixed 10 s lag | Distinct cards per device and per IP (24 h); merchant volume (1 h); card count and spend over 7 days; merchant chargeback rate over 30 days (smoothed, from labels as they arrive) |
+| **T2 streaming aggregates** | Snapshot aggregator → Redis ([ADR-0016](adr/0016-online-feature-path.md)); Spark deferred | Read from the 5 s snapshot grid, 5–10 s behind (spec v2: snapshot `floor((t−5 s)/5 s)·5 s`), identical offline and online | Distinct cards per device and per IP (24 h); merchant volume (1 h); card count and spend over 7 days; merchant chargeback rate over 30 days (smoothed, from labels as they arrive) |
 | **T3 profile** | Spark batch, nightly | Hours | Customer tenure, spending mix by category, typical active hours |
 
 **Why split T1 from T2, and why Spark doesn't compute velocity features:** card-testing and
@@ -173,9 +173,17 @@ micro-batch misses the burst it is meant to catch. Spark Structured Streaming's 
 micro-batch engine adds latency on the order of seconds. Spark 4.1 introduced a
 millisecond-latency *Real-Time Mode*, but the open-source guide limits it to stateless,
 map-like queries. These windowed aggregations are stateful, so T2 stays on micro-batch. The
-per-event, card-scoped state is therefore computed **in the scorer itself** (T1), and Spark
-handles the cross-entity, longer-window aggregates (T2), where a few seconds of lag doesn't
-matter.
+per-event, card-scoped state is therefore computed **in the scorer itself** (T1), and a
+separate aggregator handles the cross-entity, longer-window aggregates (T2), where a few
+seconds of lag doesn't matter.
+
+**Phase 3 change ([ADR-0016](adr/0016-online-feature-path.md)):** T2 is produced by a Python
+*snapshot aggregator* that reuses the reference engine's `T2State`, not by Spark. T2 values
+are defined on a fixed 5 s event-time grid, so an asynchronous aggregator can publish them
+exactly, and online equals offline bit for bit. Spark keeps the batch role (retraining
+extracts, Phase 6). A Structured Streaming implementation of the same snapshot contract is
+optional future work, and the parity tests are its acceptance criteria. This departs from the
+original stack because of correctness (exact parity) and the shared 3.9 GB Docker VM.
 
 *Alternative considered:* Apache Flink computes stateful per-event features with low latency
 and would merge T1 and T2 into one engine. It isn't in the required stack. Keeping T1 in the
@@ -200,14 +208,14 @@ ML. Four mechanisms prevent it:
 2. **Point-in-time backfill by replay** ([ADR-0009](adr/0009-feature-semantics-and-point-in-time-correctness.md)):
    the reference engine (`features/engine.py`) *is* the specification. Backfill replays
    history through it in canonical order, so every transaction's features come from the state
-   before it. T2 uses only events and labels at least 10 s old, as served. There are no
-   hand-written as-of joins. Spark arrives in Phase 3 for streaming T2 and is parity-tested
-   against this engine.
+   before it. T2 reads the same 5 s snapshot grid as the online aggregator (spec v2). There
+   are no hand-written as-of joins.
 3. **Feature logging:** every scored transaction stores the feature vector it was scored
    with. Retraining on an unchanged feature set uses these logged vectors, which removes skew
    by construction. Backfill is needed only for new features.
 4. **Parity tests in CI:** a fixed event sequence is replayed through the online path (Redis
-   and the scorer, Spark T2) and the reference engine, and every feature must match within 1e-6.
+   Lua T1 and the T2 aggregator) and the reference engine. Every one of the 34 features must
+   match **bit for bit**, with no tolerance (measured: about 19.5k transactions, 0 mismatches).
    C++ is property-tested (Hypothesis) against the Python reference implementation.
 
 ---
@@ -285,16 +293,22 @@ matters.
 
 | Key | Type | Contents | TTL |
 |---|---|---|---|
-| `t1:{c:<card>}` | hash | Running counters in time buckets, last timestamp and location, Welford mean and variance | 30 days idle |
-| `t1:{c:<card>}:dev` | set | Devices seen for this card | 90 days |
-| `seen:{c:<card>}:<txn_id>` | string | De-duplication marker, written inside the same Lua script | 24 h |
-| `t2:dev:<id>`, `t2:ip:<id>`, `t2:m:<id>`, `t2:card:<id>` | hash | Streaming aggregates plus `updated_at`, so staleness is visible | 7 days |
+All keys are prefixed `rp:<feature-spec-version>:`, so two spec versions never share state
+(as implemented in Phase 3, [ADR-0016](adr/0016-online-feature-path.md)).
+
+| Key | Type | Contents | TTL |
+|---|---|---|---|
+| `t1:{c:<card>}` | string (msgpack) | The card's complete T1 state: windowed events, last transaction and location, Welford moments, hour histogram, seen devices / merchants / countries. Exact doubles. About 1 KB per card | 30 days idle |
+| `seen:{c:<card>}:<txn_id>` | string | De-duplication marker **holding the snapshot returned to the first delivery**, written in the same Lua call | 24 h |
+| `t2:d:<id>`, `t2:i:<id>`, `t2:m:<id>`, `t2:c7:{c:<card>}` | string (JSON) | Versions `[(snapshot, values)]` of the entity's T2 values, a new one only when the value changes | 35 days |
+| `t2:_wm` | string | The aggregator's published watermark (event-time ms); read first, so a read knows whether its snapshot was complete | — |
 | `model:champion` | string | Pointer to the active model version; pub/sub on `model.events` for hot reload | — |
 
-Windowed counts use **time-bucketed counters** (for example, 1-minute buckets for the 1-hour
-window) rather than sorted sets. Memory per card is fixed instead of growing with the number
-of transactions, at the cost of bucket-edge approximation. The offline backfill uses the same
-bucketing, so the approximation is identical in both paths. Persistence: AOF `everysec` (at
+*As built:* T1 keeps the per-event window lists of the reference engine (exact windows, not
+buckets). That bounds memory by the card's 24 h activity (a few dozen entries for real cards)
+and avoids an approximation that would have needed its own parity story. Memory is
+noeviction-capped: a full Redis fails writes, which opens the scorer's breaker, instead of
+silently dropping state. Persistence: AOF `everysec` (at
 most about 1 s of state lost on a crash). That state can be rebuilt by replaying Kafka.
 
 ### Cassandra (history)
@@ -399,7 +413,7 @@ orchestrator can call them.
 |---|---|
 | A scoring worker crashes | The consumer group rebalances, and uncommitted offsets are reprocessed. The Lua de-duplication makes T1 updates idempotent, and `txn.scored` consumers upsert by `txn_id`. |
 | Redis is unavailable | A circuit breaker opens. Scoring continues on T0 features with defaults and a **degraded-mode model** trained on T0 features only. Output is flagged `degraded=true`. |
-| Spark is down or lagging | T2 features go stale. The model receives the staleness as a feature, an alert fires, and Spark resumes from its checkpoint. Scoring is unaffected. |
+| The T2 aggregator is down or lagging | T2 reads fall back to the newest published snapshot. Each decision records `t2_stale_ms`, and reads are counted exact / stale / overrun. The aggregator resumes from its checkpoint (state + Kafka positions) and re-publishes identical versions. Scoring is unaffected. |
 | Cassandra is unavailable | The persistence writer stops consuming (backpressure), and Kafka keeps the data for 7 days, so it replays on recovery. **Cassandra is not on the scoring path.** |
 | Malformed message | Sent to `txn.dlq` with the error, and counted in metrics. |
 | A new model fails to load or fails validation | Workers keep the current model and report the failure. |
@@ -408,8 +422,9 @@ orchestrator can call them.
 **Delivery semantics:** at-least-once delivery with idempotent sinks, chosen over Kafka's
 exactly-once transactions. Kafka EOS covers only Kafka-to-Kafka flows. Redis and Cassandra
 would still need idempotent writes, so idempotency is the simpler and complete guarantee.
-Spark uses checkpointing, and in `foreachBatch` it uses the `batch_id` to make Redis writes
-idempotent.
+The T2 aggregator checkpoints its state with its Kafka positions; replayed snapshots are
+byte-identical, so its Redis writes are idempotent. Scorer details are in
+[ADR-0017](adr/0017-scoring-worker-delivery-and-degradation.md).
 
 ### Replay safety
 
@@ -417,8 +432,8 @@ See [ADR-0006](adr/0006-replay-safety.md). Every event has a stable `txn_id` (th
 generates deterministic ids, so a restarted producer re-sends identical events). Features use
 **event time**, never wall-clock time. The T1 Lua script de-duplicates on `txn_id` *and
 stores the feature vector it computed*, so a replayed event gets back the same features and
-the same score instead of double-counting. Spark writes are made idempotent with
-`batch_id`, and every sink upserts by `txn_id`. Replays longer than the 24 h de-dup window are
+the same score instead of double-counting. T2 writes are idempotent (versioned by
+snapshot), and every sink upserts by `txn_id`. Replays longer than the 24 h de-dup window are
 treated as a documented state rebuild.
 
 Chaos tests (Phase 8) exercise each row of this table: kill the container, check the
@@ -437,9 +452,9 @@ These are *targets to be validated*, not results. Measured numbers go into
 | Fraud recall at 1% FPR | ≥ 0.85 | Evaluation harness | ✅ 0.913 at a realised FPR of 0.97 % (threshold fixed on validation) |
 | FPR at the decline threshold | ≤ 0.5% | Evaluation harness | ✅ 0.079 % realised at the 0.1 % decline threshold (recall 0.816) |
 | `rp_native` features + inference, one transaction | p99 ≤ 50 µs | `benchmarks/native` | Phase 5 |
-| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/scoring` | Phase 3 |
+| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/bench_scoring.py` | ✅ Phase 3: p50 0.95 ms, p99 3.47 ms for one transaction (logreg champion); 108 µs per transaction at batch 256 |
 | `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test | Phase 5 |
-| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/stream` | Phase 3 |
+| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/bench_stream.py` | ✅ Phase 3: 5,029/s with 2 scorers, 0 lost, end-to-end p50 35 ms / p99 842 ms (contended, swapping host); at 2,000/s p99 63 ms |
 
 ---
 
@@ -456,7 +471,7 @@ first budget (about 5.5 GB) didn't fit, so the stack was re-budgeted:
 | Redis 8.2 (`maxmemory 192mb`) | 256 MB | 18 MB | 62 MB | `core` |
 | Cassandra 5.0 (512 MB heap) | 1.5 GB | 1.07 GB | 1.14 GB | `core` |
 | Prometheus, Grafana, 2 exporters | 576 MB | 145 MB | — | `observability` |
-| Spark (local[2]) | 1.5 GB | — | — | `stream` (Phase 3, started on demand) |
+| Spark (local[2]) | 1.5 GB | — | — | `stream` (deferred, [ADR-0016](adr/0016-online-feature-path.md)) |
 
 `core` uses about **1.45 GB** when idle. The full integration suite runs on GitHub's hosted
 runners (16 GB), so verification doesn't depend on laptop headroom. Benchmarks on this

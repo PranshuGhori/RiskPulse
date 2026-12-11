@@ -52,6 +52,12 @@ This is a documented runbook procedure (Phase 8), and the chaos tests cover it.
 ## Verification
 - Phase 1: resume-equivalence test, deterministic-dataset test, and per-card ordering test
   against a live broker.
-- Phase 3: a property test feeds an event sequence with arbitrary duplicates and must
-  produce the same final state and per-event features as the de-duplicated sequence. A
-  crash test kills a scorer mid-batch and asserts that no counter is double-counted.
+- Phase 3 ✅ (`tests/integration/test_online_parity.py`, `test_stream_recovery.py`):
+  - a Hypothesis property test feeds the Lua path an event sequence with arbitrary
+    duplicates; every delivery returns its first delivery's features, and every
+    transaction's features equal the reference's (0 mismatches over 8 patterns, 2,500
+    transactions);
+  - a crash test fails a scorer after its Redis writes and before its offset commit, then
+    restarts it. Nothing is lost, re-delivered transactions keep identical features
+    (`replayed=true`), and every T0+T1 feature equals the reference (nothing double counted);
+  - the T2 aggregator restarted from a checkpoint re-publishes byte-identical versions.
