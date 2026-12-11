@@ -97,7 +97,7 @@ packages = ["riskpulse"]
 warn_unreachable = true
 
 [[tool.mypy.overrides]]
-module = ["cassandra.*", "pyarrow.*", "sklearn.*", "joblib.*"]  # no type stubs published
+module = ["cassandra.*", "pyarrow.*", "sklearn.*", "joblib.*", "threadpoolctl.*"]  # no type stubs published
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest

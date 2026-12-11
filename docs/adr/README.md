@@ -16,5 +16,6 @@
 | [0012](0012-probability-calibration.md) | Calibration chosen by temporal cross-fit | accepted |
 | [0013](0013-public-dataset-validation.md) | Independent validation on public datasets (licensing, adapters) | accepted |
 | [0014](0014-benchmark-taxonomy.md) | Benchmark taxonomy: component vs pipeline vs end-to-end | accepted |
+| [0015](0015-model-promotion-policy.md) | Model promotion policy, fixed before any test set is opened | accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md).
