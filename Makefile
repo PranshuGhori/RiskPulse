@@ -88,12 +88,12 @@ features: ## Backfill point-in-time features for the default dataset
 	uv run riskpulse features backfill data/sim/default -o data/features/default
 
 .PHONY: models
-models: ## Phase 4: zoo + TensorFlow models + stacked ensemble, decide, evaluate (reports/phase4/simulator)
-	uv run riskpulse train baselines data/features/default --deep --report-dir reports/phase4/simulator
+models: ## Phase 4 run (policy v2, default dataset): zoo + TF models + ensemble (reports/phase4/simulator)
+	uv run riskpulse train baselines data/features/default --policy 2 --deep --report-dir reports/phase4/simulator
 
 .PHONY: baselines
 baselines: ## Train, decide (ADR-0015), then evaluate the baseline zoo (writes reports/phase3/simulator)
-	uv run riskpulse train baselines data/features/default --report-dir reports/phase3/simulator
+	uv run riskpulse train baselines data/features/default --policy 2 --report-dir reports/phase3/simulator
 
 .PHONY: external-ulb
 external-ulb: ## Phase 2b: fetch ULB from OpenML (pinned hash) and run the protocol
@@ -119,12 +119,51 @@ persist: ## Run the Cassandra persistence writer; metrics on :9112 (needs the ca
 	RISKPULSE_OBSERVABILITY__METRICS_PORT=9112 uv run riskpulse stream persist
 
 .PHONY: bench-scoring
-bench-scoring: ## Pipeline benchmark: in-process scoring incl. the Redis round trip (needs redis)
-	uv run python benchmarks/bench_scoring.py --dataset data/sim/default
+bench-scoring: ## Pipeline benchmark: in-process scoring incl. the Redis round trip (needs redis); ENGINE=auto|native|python
+	uv run python benchmarks/bench_scoring.py --dataset data/sim/default --engine $(or $(ENGINE),auto)
 
 .PHONY: bench-stream
 bench-stream: ## End-to-end benchmark: simulator → Kafka → T2 + scorer → Kafka (needs make up)
 	uv run python benchmarks/bench_stream.py --events 300000 --rate 5000
+
+# ---------------------------------------------------------------- phase 5: native engine
+CMAKE := uvx --from cmake cmake
+
+.PHONY: native
+native: ## Build and install the rp_native Python module (ADR-0019); needs a C++20 compiler
+	uv sync --inexact --extra ml --extra native --reinstall-package riskpulse-native
+
+.PHONY: native-tools
+native-tools: ## Build the standalone C++ benchmark and tests (Release) into build/native-release
+	$(CMAKE) -S native -B build/native-release -DRP_BUILD_PYTHON=OFF -DRP_BUILD_TOOLS=ON -DCMAKE_BUILD_TYPE=Release
+	$(CMAKE) --build build/native-release
+
+.PHONY: native-test
+native-test: ## C++ tests (incl. 20k fuzzed blobs) under AddressSanitizer + UBSan
+	$(CMAKE) -S native -B build/native-asan -DRP_BUILD_PYTHON=OFF -DRP_BUILD_TOOLS=ON -DRP_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
+	$(CMAKE) --build build/native-asan
+	build/native-asan/rp_engine_tests
+
+.PHONY: parity
+parity: ## Native vs Python on every validation row of BUNDLE (reports/phase5/parity)
+	uv run riskpulse models parity $(BUNDLE) data/features/default -o reports/phase5/parity/$(BUNDLE).json
+
+.PHONY: bench-inference
+bench-inference: native-tools ## Component benchmark: Python vs native vs standalone C++ (ADR-0019 §6)
+	uv run python benchmarks/bench_inference.py --features data/features/default
+
+# ---------------------------------------------------------------- demo
+.PHONY: demo
+demo: ## Everything, one command: demo models, image, stack, live scoring, summary (needs Docker + uv)
+	scripts/demo.sh
+
+.PHONY: demo-status
+demo-status: ## Summary of the running demo (scored, decisions, engine, latency) from Prometheus
+	scripts/demo.sh status
+
+.PHONY: demo-down
+demo-down: ## Remove the demo's containers and volumes (project riskpulse-demo; dev stack untouched)
+	scripts/demo.sh down
 
 # ---------------------------------------------------------------- image
 .PHONY: image

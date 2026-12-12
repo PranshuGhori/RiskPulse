@@ -39,6 +39,7 @@ from riskpulse.features.engine import TxnIn, t0_features
 from riskpulse.features.spec import DEFAULTS, FEATURE_SPEC_VERSION, N_FEATURES
 from riskpulse.infra.topics import TXN_DLQ, TXN_RAW, TXN_SCORED
 from riskpulse.ml.decision import APPROVE, DECLINE, REVIEW
+from riskpulse.ml.native import EngineMode, NativeScorer, select_engine
 from riskpulse.ml.registry import Registry
 from riskpulse.ml.scorer import Scorer
 from riskpulse.observability.logging import get_logger
@@ -77,22 +78,40 @@ class CircuitBreaker:
         m.BREAKER_OPEN.set(1)
 
 
+ServingScorer = Scorer | NativeScorer
+
+
 @dataclass
 class Models:
-    champion: Scorer
+    champion: ServingScorer
     champion_id: str
-    degraded: Scorer
+    degraded: ServingScorer
     degraded_id: str
+    engines: dict[str, dict[str, Any]] = field(default_factory=dict)  # role -> selection report
 
     @classmethod
-    def from_registry(cls, root: Path) -> Models:
+    def from_registry(cls, root: Path, engine: EngineMode = "auto") -> Models:
+        """Load champion and degraded bundles, each on the engine ADR-0019 §5 selects."""
         reg = Registry(root)
         cid, did = reg.champion(), reg.degraded()
         if cid is None or did is None:
             raise RuntimeError(
                 f"registry {root} needs a champion and a degraded model (run `make baselines`)"
             )
-        return cls(reg.load(cid).single_threaded(), cid, reg.load(did).single_threaded(), did)
+        loaded: dict[str, Any] = {}
+        reports: dict[str, dict[str, Any]] = {}
+        for role, bid in (("champion", cid), ("degraded", did)):
+            scorer, report = select_engine(reg.load(bid).single_threaded(), engine)
+            loaded[role], reports[role] = scorer, report
+            m.SCORER_ENGINE.labels(role, report["engine"], bid).set(1)
+            check = report.get("self_check")
+            if check is not None:
+                m.SCORER_NATIVE_PARITY.labels(role).set(check["prob_max_abs_diff"])
+            log.info(
+                "model_loaded", role=role, model_id=bid, engine=report["engine"],
+                reason=report.get("reason"),
+            )  # fmt: skip
+        return cls(loaded["champion"], cid, loaded["degraded"], did, reports)
 
 
 DECISIONS: dict[int, Decision] = {
@@ -232,10 +251,11 @@ class ScoringWorker:
         breaker_cooldown_s: float = 5.0,
         max_events: int | None = None,
         idle_exit_s: float | None = None,
+        engine: EngineMode = "auto",
     ) -> None:
         if not namespace.startswith(FEATURE_SPEC_VERSION):
             raise ValueError(f"namespace {namespace!r} must start with {FEATURE_SPEC_VERSION}")
-        self.models = Models.from_registry(registry)
+        self.models = Models.from_registry(registry, engine)
         client = redis.Redis.from_url(
             redis_url, socket_timeout=redis_timeout_s, socket_connect_timeout=redis_timeout_s
         )

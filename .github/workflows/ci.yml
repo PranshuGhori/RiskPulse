@@ -44,8 +44,9 @@ jobs:
         with:
           enable-cache: true
       # TensorFlow trains the Phase 4 networks (ADR-0018); its tests and their coverage run
-      # here. Serving never needs it: bundles hold NumPy weights.
-      - run: uv sync --extra ml --extra deep
+      # here. Serving never needs it: bundles hold NumPy weights. The native extra builds
+      # rp_native (ADR-0019) so the parity tests run against the C++ engine.
+      - run: uv sync --extra ml --extra deep --extra native
       - name: pytest (coverage gate 85%)
         run: >-
           uv run pytest tests/unit
@@ -59,6 +60,17 @@ jobs:
             junit-unit.xml
             coverage.xml
 
+  native:
+    name: rp_native C++ tests (ASan + UBSan)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      # Hand-computed outputs per component, truncated blobs, and 20,000 mutated blobs with a
+      # valid checksum: each must be rejected or scored, never read out of bounds.
+      - run: make native-test
+
   integration:
     name: Integration tests (Kafka, Redis, Cassandra)
     runs-on: ubuntu-24.04
@@ -70,7 +82,8 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - run: uv sync --extra ml
+      # native: the scoring-worker tests run on the engine production uses (ADR-0019 §5)
+      - run: uv sync --extra ml --extra native
       - name: Validate compose file (all profiles)
         run: docker compose -f infra/docker-compose.yml --profile core --profile observability --profile app config -q
       - name: Start core stack
@@ -106,7 +119,9 @@ jobs:
           tags: riskpulse:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Smoke-test image (runs as non-root, CLI works)
+      - name: Smoke-test image (runs as non-root, CLI works, native engine loads)
         run: |
           docker run --rm riskpulse:ci version
           test "$(docker run --rm --entrypoint id riskpulse:ci -u)" = "10001"
+          docker run --rm --entrypoint python riskpulse:ci -c \
+            "import riskpulse.ml.native as n; assert n.available(), 'rp_native missing'"

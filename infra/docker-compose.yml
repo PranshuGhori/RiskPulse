@@ -169,7 +169,14 @@ services:
     <<: *defaults
     image: ghcr.io/riskpulse/riskpulse:local
     profiles: [app]
-    command: ["sim", "stream", "--config", "/app/configs/simulator/default.yaml", "--rate", "1000"]
+    # `make demo` streams a population other than the one its models were trained on.
+    command:
+      - sim
+      - stream
+      - --config=/app/configs/simulator/default.yaml
+      - --rate=${RISKPULSE_SIM_RATE:-1000}
+      - --seed=${RISKPULSE_SIM_SEED:-42}
+      - --customers=${RISKPULSE_SIM_CUSTOMERS:-50000}
     environment:
       <<: *app-env
       RISKPULSE_OBSERVABILITY__METRICS_PORT: "9101"
@@ -177,7 +184,53 @@ services:
       bootstrap: { condition: service_completed_successfully }
     mem_limit: 384m
 
+  # Phase 3 services as containers (Phase 5, `make demo`). On the host they run with
+  # `make t2 / score / persist` instead; Prometheus scrapes both.
+  t2:
+    <<: *defaults
+    image: ghcr.io/riskpulse/riskpulse:local
+    profiles: [app]
+    command: ["stream", "t2", "--checkpoint", "/app/state/t2.pkl"]
+    environment:
+      <<: *app-env
+      RISKPULSE_OBSERVABILITY__METRICS_PORT: "9111"
+    volumes: ["t2-state:/app/state"]
+    depends_on:
+      bootstrap: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    mem_limit: 512m  # Phase 3 measured peak RSS 320-394 MB (BENCHMARKS, streaming path)
+
+  scorer:
+    <<: *defaults
+    image: ghcr.io/riskpulse/riskpulse:local
+    profiles: [app]
+    command: ["stream", "score", "--registry", "/app/registry"]
+    environment:
+      <<: *app-env
+      RISKPULSE_OBSERVABILITY__METRICS_PORT: "9110"
+      RISKPULSE_SCORING__ENGINE: ${RISKPULSE_SCORING_ENGINE:-auto}  # ADR-0019 §5
+    # Read-only: serving never writes to the registry. `make demo` points this at its own.
+    volumes: ["${RISKPULSE_REGISTRY:-../models/registry}:/app/registry:ro"]
+    depends_on:
+      bootstrap: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    mem_limit: 384m
+
+  persist:
+    <<: *defaults
+    image: ghcr.io/riskpulse/riskpulse:local
+    profiles: [app]
+    command: ["stream", "persist"]
+    environment:
+      <<: *app-env
+      RISKPULSE_OBSERVABILITY__METRICS_PORT: "9112"
+    depends_on:
+      bootstrap: { condition: service_completed_successfully }
+      cassandra: { condition: service_healthy }
+    mem_limit: 384m  # 149 MB measured in the demo; 256m was hit replaying a 5M-event backlog (OI-9)
+
 volumes:
+  t2-state:
   kafka-data:
   redis-data:
   cassandra-data:

@@ -5,18 +5,22 @@ production system would be: streaming ingestion, online feature computation, sup
 anomaly models, low-latency scoring, historical storage, drift monitoring, and automated
 retraining with rollback.
 
-> **Status:** Phases 0–4 are complete:
+> **Status:** Phases 0–5 are complete:
 > - foundations and the transaction simulator;
 > - point-in-time features and calibrated baselines under a pre-registered promotion policy;
 > - the streaming path (Kafka → Redis online features → scoring → Kafka → Cassandra), with
 >   bit-exact online/offline parity;
 > - TensorFlow models and a stacked ensemble, now the champion
->   ([ADR-0018](docs/adr/0018-deep-models-ensemble-and-decision-rules.md)).
+>   ([ADR-0018](docs/adr/0018-deep-models-ensemble-and-decision-rules.md));
+> - `rp_native`, a C++ inference engine held to a numerical parity contract with the Python
+>   reference, 104× faster per transaction
+>   ([ADR-0019](docs/adr/0019-native-inference-engine.md)), and `make demo`.
 >
 > Known gaps are tracked as
 > [open issues before final completion](docs/PLAN.md#open-issues-before-final-completion):
-> - the ensemble misses the 1 ms p50 in-process latency target;
-> - it overshoots its review FPR budget on test because of a drifting feature;
+> - the ensemble overshoots its review FPR budget on test because of a drifting feature
+>   (promotion policy v3 adds a threshold-stability gate, [ADR-0020](docs/adr/0020-promotion-policy-v3-latency-and-threshold-stability.md));
+> - the HTTP serving API is Phase 5b;
 > - TabFormer and IEEE-CIS are not yet evaluated;
 > - CI has not run yet.
 >
@@ -51,6 +55,11 @@ records: [docs/adr/](docs/adr/README.md).
 Prerequisites: [uv](https://docs.astral.sh/uv/) and Docker with Compose v2.
 
 ```bash
+make demo                          # everything in one command: demo models, image, stack,
+                                   # live scoring on the C++ engine, summary (Docker + uv; ~3 GB RAM)
+make demo-status                   # what it is doing now; Grafana/Prometheus URLs
+make demo-down                     # remove the demo (its own compose project and volumes)
+
 make install                       # Python 3.12 env, dev tools, git hooks
 make check                         # lint + strict types + unit tests
 
@@ -77,6 +86,11 @@ make score                         # scoring worker (metrics :9110)
 make persist                       # Kafka → Cassandra writer (metrics :9112)
 make sim-stream                    # feed it
 make bench-stream                  # or: the measured end-to-end benchmark
+
+# native inference engine (Phase 5), needs a C++20 compiler
+make native                        # build and install rp_native
+make native-test                   # C++ tests under ASan/UBSan, incl. 20k fuzzed blobs
+make bench-inference               # Python vs native vs standalone C++
 ```
 
 If a port clashes with another local service, see [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
@@ -90,7 +104,8 @@ From [docs/BENCHMARKS.md](docs/BENCHMARKS.md), measured on an 8 GB M3 under memo
 | Dataset generation | 4.47M transactions (8 weeks, 50k customers) in **21 s**, 224 MB peak RSS, reproducible down to the byte |
 | Kafka production (`acks=all`, idempotent) | **59k events/s** maximum. At a sustained 10k/s: ack p50 6.4 ms, p99 39 ms |
 | Online/offline feature parity | All 34 features **bit for bit** equal between the Redis online path and the offline reference (about 19.5k transactions; duplicate-delivery property and crash-before-commit tests included) |
-| Scoring, one transaction, in process incl. Redis | Ensemble champion: p50 **2.25 ms**, p99 **3.66 ms**. The target is 1 ms / 5 ms, so the **p50 is missed** (open issue OI-7). Logistic regression, the Phase 3 champion: 0.95 ms / 3.47 ms |
+| Scoring, one transaction, in process incl. Redis | Ensemble champion on the native engine: p50 **0.386 ms**, p99 **1.29 ms** (3 runs; target 1 ms / 5 ms). On the Python path it was 2.25 ms, which missed the target |
+| Model inference, one transaction (component) | Ensemble: **11.0 µs** p50, **13.6 µs** p99 in C++ (target p99 ≤ 50 µs); 14.6 µs through Python including the decision policy, against 1,527 µs for the Python reference. Native batch throughput 110k rows/s. Native/Python parity on all 557,877 validation rows: trees bit-exact, probabilities within the [pre-registered contract](docs/adr/0019-native-inference-engine.md#3-numerics-and-the-parity-contract-fixed-before-measurement) |
 | End to end (producer → Kafka → T2 + scorer → Kafka → consumer), logreg champion | **5,029 transactions/s** with 2 scorers, 0 lost; p50 35 ms. At 2,000/s: p50 19 ms, p99 63 ms. Tails at 5k/s are queueing on a contended laptop ([details](docs/BENCHMARKS.md#phase-3-streaming-path)) |
 
 Detection quality, with a temporal split and label cutoff, thresholds fixed on validation,
@@ -111,8 +126,8 @@ been opened before, so they report results but do not select models (ADR-0015):
 
 PR-AUC is measured against labels as an operator sees them (delayed chargebacks, including
 friendly fraud). Against simulator ground truth, the ensemble reaches 0.945 and HGB 0.901. Scoring latency is
-measured end to end in Phase 3 (table above). Component numbers (feature engine, model
-inference) are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and are labelled as such
+measured end to end in Phase 3 with logreg (table above). Component numbers (feature engine,
+model inference) are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and are labelled as such
 ([ADR-0014](docs/adr/0014-benchmark-taxonomy.md)).
 
 ## Documentation

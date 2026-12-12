@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import platform
 import time
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass, field
@@ -24,6 +25,8 @@ from threadpoolctl import threadpool_limits
 
 from riskpulse.features.spec import FEATURE_SPEC_VERSION
 from riskpulse.ml.calibration import Calibrator
+from riskpulse.ml.decision import DECLINE as DECLINE_CODE
+from riskpulse.ml.decision import REVIEW as REVIEW_CODE
 from riskpulse.ml.metrics import SortedScores, _from_curves
 from riskpulse.observability.logging import get_logger
 
@@ -48,19 +51,53 @@ class PromotionPolicy:
     serving_batch_rows: int = 256
     serving_p95_ms: float = 20.0
     serving_reps: int = 100
+    # Major version: 1 = ADR-0015; 2 = ADR-0018 (Phase 4 families appended; gates unchanged);
+    # 3 = ADR-0020 (G6 single-transaction latency, G7 threshold stability). Not hashed.
+    major: int = 2
+    # ADR-0020. None means the gate is absent (v2); None fields are not hashed, so v2 keeps
+    # the version string its records carry.
+    single_row_warmup: int | None = None
+    single_row_calls: int | None = None
+    single_row_p50_ms: float | None = None  # G6
+    single_row_p99_ms: float | None = None  # G6
+    stability_gap_days: int | None = None  # G7: S starts this long after validation ends
+    stability_days: int | None = None  # G7: length of S
+    stability_maturity_days: int | None = None  # G7: S ends at least this long before cutoff
+    stability_fpr_ratio_max: float | None = None  # G7: realised FPR / budget
+    stability_min_legit_rows: int | None = None  # G7: fewer rows = not evaluable = fail
 
-
-POLICY = PromotionPolicy()
+    @property
+    def has_v3_gates(self) -> bool:
+        return self.single_row_p99_ms is not None and self.stability_fpr_ratio_max is not None
 
 
 def _policy_hash(p: PromotionPolicy) -> str:
-    payload = json.dumps(asdict(p), sort_keys=True, default=str)
+    fields = {k: v for k, v in asdict(p).items() if k != "major" and v is not None}
+    payload = json.dumps(fields, sort_keys=True, default=str)
     return hashlib.sha256(payload.encode()).hexdigest()[:10]
 
 
-# Major version: 1 = ADR-0015; 2 = ADR-0018 (Phase 4 families appended; gates unchanged).
-POLICY_MAJOR = 2
-POLICY_VERSION = f"{POLICY_MAJOR}-{_policy_hash(POLICY)}"
+def policy_version(p: PromotionPolicy) -> str:
+    return f"{p.major}-{_policy_hash(p)}"
+
+
+POLICY_V2 = PromotionPolicy()
+POLICY_V3 = PromotionPolicy(
+    major=3,
+    single_row_warmup=200,
+    single_row_calls=3000,
+    single_row_p50_ms=0.5,
+    single_row_p99_ms=2.0,
+    stability_gap_days=7,
+    stability_days=7,
+    stability_maturity_days=7,
+    stability_fpr_ratio_max=1.25,
+    stability_min_legit_rows=100_000,
+)
+POLICIES: dict[int, PromotionPolicy] = {2: POLICY_V2, 3: POLICY_V3}
+POLICY = POLICY_V3  # new runs; v2 reproduces the Phase 4 records (`--policy 2`)
+POLICY_MAJOR = POLICY.major
+POLICY_VERSION = policy_version(POLICY)
 
 PRIMARY = "recall_at_fpr_0.001"
 REVIEW = "recall_at_fpr_0.01"
@@ -177,6 +214,80 @@ def serving_check(scorer: Any, X: NDArray[Any], policy: PromotionPolicy = POLICY
     }
 
 
+def single_row_check(
+    scorer: Any, X: NDArray[Any], policy: PromotionPolicy = POLICY
+) -> dict[str, Any]:
+    """G6 (ADR-0020 §1): one-transaction ``decide(predict_proba(x), x)`` on the serving engine."""
+    from riskpulse.ml.native import select_engine  # noqa: PLC0415 -- avoids an import cycle
+
+    if policy.single_row_calls is None or policy.single_row_warmup is None:
+        raise ValueError("policy has no single-row gate")
+    served, engine = select_engine(scorer, "auto")
+    rows = np.ascontiguousarray(X[: min(len(X), 4096)])
+    n = len(rows)
+    times = np.empty(policy.single_row_calls)
+    with threadpool_limits(1):
+        for i in range(policy.single_row_warmup):
+            x = rows[i % n : i % n + 1]
+            served.decide(served.predict_proba(x), x)
+        for i in range(policy.single_row_calls):
+            x = rows[i % n : i % n + 1]
+            t0 = time.perf_counter_ns()
+            served.decide(served.predict_proba(x), x)
+            times[i] = (time.perf_counter_ns() - t0) / 1e6
+    p50, p99 = float(np.percentile(times, 50)), float(np.percentile(times, 99))
+    return {
+        "engine": engine["engine"],
+        "engine_reason": engine.get("reason"),
+        "calls": int(policy.single_row_calls),
+        "p50_ms": round(p50, 4),
+        "p99_ms": round(p99, 4),
+        "max_ms": round(float(times.max()), 4),
+        "host": platform.platform(),
+        "passed": p50 <= float(policy.single_row_p50_ms or 0.0)
+        and p99 <= float(policy.single_row_p99_ms or 0.0),
+    }
+
+
+def stability_check(scorer: Any, S: Any, policy: PromotionPolicy = POLICY) -> dict[str, Any]:
+    """G7 (ADR-0020 §2): the bundle's decision policy on the stability window ``S``.
+
+    Realised FPR on as-of legitimate rows at the review (decision >= REVIEW) and decline
+    (decision == DECLINE) operating points, against ``ratio_max`` times each budget.
+    """
+    if policy.stability_fpr_ratio_max is None or policy.stability_min_legit_rows is None:
+        raise ValueError("policy has no stability gate")
+    if S is None:
+        return {"evaluable": False, "reason": "no stability window", "passed": False}
+    legit = np.asarray(S.y_asof) == 0
+    n_legit = int(legit.sum())
+    if n_legit < policy.stability_min_legit_rows:
+        return {
+            "evaluable": False,
+            "reason": f"{n_legit} legitimate rows < {policy.stability_min_legit_rows}",
+            "passed": False,
+        }
+    codes = scorer.decide(scorer.predict_proba(S.X), S.X)
+    review_fpr = float((codes[legit] >= REVIEW_CODE).mean())
+    decline_fpr = float((codes[legit] == DECLINE_CODE).mean())
+    ratio = policy.stability_fpr_ratio_max
+    review_ratio = review_fpr / policy.review_fpr
+    decline_ratio = decline_fpr / policy.primary_fpr
+    truth_legit = np.asarray(S.y_true) == 0
+    return {
+        "evaluable": True,
+        "rows": len(codes),
+        "legit_rows_asof": n_legit,
+        "review_fpr": round(review_fpr, 6),
+        "review_ratio": round(review_ratio, 4),
+        "decline_fpr": round(decline_fpr, 6),
+        "decline_ratio": round(decline_ratio, 4),
+        "ratio_max": ratio,
+        "review_fpr_ground_truth": round(float((codes[truth_legit] >= REVIEW_CODE).mean()), 6),
+        "passed": review_ratio <= ratio and decline_ratio <= ratio,
+    }
+
+
 # ---------------------------------------------------------------------------- decisions
 @dataclass
 class Decision:
@@ -200,11 +311,17 @@ def first_selection(
     boot: PairedBootstrap,
     serving: Mapping[str, Mapping[str, Any]],
     order: tuple[str, ...],
+    *,
+    policy: PromotionPolicy = POLICY,
 ) -> Decision:
-    """ADR-0015 §4: cheapest candidate not significantly worse than the leader."""
+    """ADR-0015 §4: cheapest candidate not significantly worse than the leader.
+
+    ``serving[n]["passed"]`` is the feasibility condition: G5, and under v3 G6 and G7 too.
+    """
+    version = policy_version(policy)
     cands = [n for n in order if n in boot.point]
     if not cands:
-        return Decision("first_selection", None, "no eligible candidates")
+        return Decision("first_selection", None, "no eligible candidates", policy_version=version)
     leader = max(cands, key=lambda n: boot.point[n][PRIMARY])
     rows = {}
     tied = []
@@ -220,13 +337,19 @@ def first_selection(
         if ok and serving.get(n, {}).get("passed", False):
             tied.append(n)
     if not tied:
-        return Decision("first_selection", None, "no candidate passed the serving gate", rows)
+        return Decision(
+            "first_selection", None, "no candidate passed the serving gates", rows,
+            policy_version=version,
+        )  # fmt: skip
     pick = tied[0]  # ``cands`` follows the cost order
     reason = (
         f"leader by {PRIMARY} is {leader}; {len(tied)} candidate(s) not significantly worse; "
         f"cheapest in the fixed cost order is {pick}"
     )
-    return Decision("first_selection", pick, reason, {"leader": leader, "candidates": rows})
+    return Decision(
+        "first_selection", pick, reason, {"leader": leader, "candidates": rows},
+        policy_version=version,
+    )  # fmt: skip
 
 
 def challenge(
@@ -237,8 +360,12 @@ def challenge(
     serving: Mapping[str, Any],
     *,
     policy: PromotionPolicy = POLICY,
+    extra_gates: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> Decision:
-    """ADR-0015 §5: every gate must pass for the challenger to replace the incumbent."""
+    """ADR-0015 §5: every gate must pass for the challenger to replace the incumbent.
+
+    ``extra_gates`` carries G6 and G7 under policy v3 (ADR-0020), each with ``passed``.
+    """
     g1 = boot.delta(challenger, incumbent, PRIMARY)
     g2 = boot.delta(challenger, incumbent, REVIEW)
     g3 = boot.delta(challenger, incumbent, "pr_auc")
@@ -259,12 +386,16 @@ def challenge(
         },
         "G5_serving": {**serving, "passed": bool(serving.get("passed", False))},
     }  # fmt: skip
+    for name, gate in (extra_gates or {}).items():
+        gates[name] = {**gate, "passed": bool(gate.get("passed", False))}
+    version = policy_version(policy)
     failed = [g for g, v in gates.items() if not v["passed"]]
     if failed:
         return Decision(
-            "challenge", incumbent, f"incumbent kept; failed {', '.join(failed)}", gates
-        )
-    return Decision("challenge", challenger, "all gates passed", gates)
+            "challenge", incumbent, f"incumbent kept; failed {', '.join(failed)}", gates,
+            policy_version=version,
+        )  # fmt: skip
+    return Decision("challenge", challenger, "all gates passed", gates, policy_version=version)
 
 
 # ---------------------------------------------------------------------------- ledger
@@ -276,6 +407,7 @@ def record_evaluation(
     bundles: Mapping[str, str],
     decision: Decision | None,
     note: str = "",
+    policy: PromotionPolicy = POLICY,
 ) -> dict[str, Any]:
     """Append one test-set opening to the ledger and say whether the set was already burned."""
     key = f"{dataset_fingerprint}:{window}"
@@ -290,7 +422,7 @@ def record_evaluation(
         "set": key,
         "already_burned": burned_before,
         "bundles": dict(bundles),
-        "policy_version": POLICY_VERSION,
+        "policy_version": decision.policy_version if decision else policy_version(policy),
         "feature_spec_version": FEATURE_SPEC_VERSION,
         "decision": decision.selected if decision else None,
         "decided_at": decision.decided_at if decision else None,

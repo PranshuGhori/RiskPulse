@@ -1,0 +1,30 @@
+{
+  "bundle": "defd6a4073235e16",
+  "calibration": "platt",
+  "chunks": 9,
+  "decision_flips": 0,
+  "decision_flips_at_threshold": 0,
+  "model": "SklearnModel",
+  "nan_mismatch_rows": 0,
+  "passed": true,
+  "prob_max_abs_diff": 0.0,
+  "prob_rows_over_tol": 0,
+  "prob_rows_over_tol_explained": 0,
+  "prob_share_within_tol": 1.0,
+  "rows": 557877,
+  "score_max_abs_diff": 0.0,
+  "tolerances": {
+    "autoencoder_rel": 1e-05,
+    "calibrator_agreement": 1e-12,
+    "probability_abs": 1e-05,
+    "probability_min_share_within": 0.9999,
+    "score_abs": 1e-06
+  },
+  "window": {
+    "days": [
+      28,
+      35
+    ],
+    "name": "valid"
+  }
+}

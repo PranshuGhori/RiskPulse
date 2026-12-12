@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -53,6 +54,12 @@ class ObservabilitySettings(BaseModel):
     metrics_port: int | None = None
 
 
+class ScoringSettings(BaseModel):
+    # ADR-0019 §5: auto = native when it compiles and passes the load-time self-check,
+    # otherwise Python; native = fail startup instead of falling back; python = reference.
+    engine: Literal["auto", "native", "python"] = "auto"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="RISKPULSE_",
@@ -66,6 +73,7 @@ class Settings(BaseSettings):
     redis: RedisSettings = Field(default_factory=RedisSettings)
     cassandra: CassandraSettings = Field(default_factory=CassandraSettings)
     observability: ObservabilitySettings = Field(default_factory=ObservabilitySettings)
+    scoring: ScoringSettings = Field(default_factory=ScoringSettings)
 
 
 @lru_cache(maxsize=1)

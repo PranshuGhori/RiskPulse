@@ -60,15 +60,19 @@ from riskpulse.ml.metrics import (
 )
 from riskpulse.ml.novelty import run_novelty_ablation
 from riskpulse.ml.promotion import (
+    POLICIES,
     POLICY,
-    POLICY_VERSION,
     Decision,
+    PromotionPolicy,
     challenge,
     crossfit_calibrated,
     first_selection,
     paired_bootstrap,
+    policy_version,
     record_evaluation,
     serving_check,
+    single_row_check,
+    stability_check,
 )
 from riskpulse.ml.registry import Registry, Stage
 from riskpulse.ml.scorer import Scorer
@@ -117,15 +121,45 @@ def _ensemble_vs_best_single(boot: Any, eligible: list[str]) -> dict[str, Any]:
     return out
 
 
+def _feasibility(
+    scorers: dict[str, Scorer],
+    names: list[str],
+    va: SplitData,
+    stability: SplitData | None,
+    policy: PromotionPolicy,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    """G5, and under v3 G6 and G7 (ADR-0020): (feasibility per model, G5 alone per model)."""
+    serving = {n: serving_check(scorers[n], va.X, policy) for n in names}
+    if not policy.has_v3_gates:
+        return serving, serving
+    feas: dict[str, dict[str, Any]] = {}
+    for n in names:
+        gates = {
+            "G5_serving": serving[n],
+            "G6_single_row": single_row_check(scorers[n], va.X, policy),
+            "G7_threshold_stability": stability_check(scorers[n], stability, policy),
+        }
+        feas[n] = {**gates, "passed": all(g["passed"] for g in gates.values())}
+    return feas, serving
+
+
 def _decide(
-    scorers: dict[str, Scorer], va: SplitData, reg: Registry | None
+    scorers: dict[str, Scorer],
+    va: SplitData,
+    reg: Registry | None,
+    *,
+    policy: PromotionPolicy,
+    stability: SplitData | None = None,
 ) -> tuple[Decision, Decision, dict[str, Any]]:
-    """ADR-0015 on validation only. Returns (champion decision, degraded decision, record)."""
-    names = [n for n in (*POLICY.eligible, *POLICY.degraded_eligible) if n in scorers]
+    """ADR-0015 on validation only (plus the stability window under v3, ADR-0020).
+
+    Returns (champion decision, degraded decision, record).
+    """
+    names = [n for n in (*policy.eligible, *policy.degraded_eligible) if n in scorers]
     for n in names:
         scorers[n].single_threaded()  # the serving configuration is what gets judged
     oof = {n: _oof(scorers[n], va) for n in names}
-    serving = {n: serving_check(scorers[n], va.X) for n in names}
+    feasibility, serving = _feasibility(scorers, names, va, stability, policy)
     incumbent: str | None = None
     cid = reg.champion() if reg is not None else None
     if (
@@ -137,25 +171,34 @@ def _decide(
         oof["incumbent"] = _oof(inc, va)
         incumbent = cid
     boot = paired_bootstrap(va.y_asof, oof, va.card)
-    first = first_selection(boot, serving, POLICY.eligible)
+    first = first_selection(boot, feasibility, policy.eligible, policy=policy)
     if incumbent is None or first.selected is None:
         decision = first
     else:
         log_loss = {n: _log_loss(va.y_asof, v) for n, v in oof.items()}
-        decision = challenge(boot, first.selected, "incumbent", log_loss, serving[first.selected])
+        sel = feasibility[first.selected]
+        extra = (
+            {g: sel[g] for g in ("G6_single_row", "G7_threshold_stability")}
+            if policy.has_v3_gates
+            else None
+        )
+        decision = challenge(
+            boot, first.selected, "incumbent", log_loss, serving[first.selected],
+            policy=policy, extra_gates=extra,
+        )  # fmt: skip
         decision.details["challenger_selection"] = first.to_dict()
         decision.details["incumbent_bundle"] = incumbent
         if decision.selected == "incumbent":
             decision.selected = None  # keep the registered champion
-    degraded = first_selection(boot, serving, POLICY.degraded_eligible)
+    degraded = first_selection(boot, feasibility, policy.degraded_eligible, policy=policy)
     record = {
-        "policy_version": POLICY_VERSION,
+        "policy_version": policy_version(policy),
         "validation_rows": va.n,
         "validation_positives_asof": int(va.y_asof.sum()),
         "champion": decision.to_dict(),
         "degraded": degraded.to_dict(),
     }
-    eligible = [n for n in POLICY.eligible if n in scorers]
+    eligible = [n for n in policy.eligible if n in scorers]
     if "ensemble" in eligible and len(eligible) > 1:
         record["ensemble_vs_best_single"] = _ensemble_vs_best_single(boot, eligible)
     return decision, degraded, record
@@ -172,6 +215,34 @@ class ExperimentConfig:
     ledger: str = str(LEDGER)
     deep: bool = False  # Phase 4 TensorFlow families and the stacked ensemble (ADR-0018)
     novelty: bool = True  # with deep: the held-out-attack-type ablation (ADR-0018 §6)
+    policy_major: int = 3  # promotion policy (ADR-0020); 2 reproduces the Phase 4 records
+    # Tests only: the same gates with windows short enough for a 10-day fixture dataset.
+    policy_override: PromotionPolicy | None = None
+
+    @property
+    def policy(self) -> PromotionPolicy:
+        return self.policy_override or POLICIES[self.policy_major]
+
+
+def check_layout(split: TemporalSplit, policy: PromotionPolicy) -> None:
+    """Refuse a v3 run whose split lacks the stability window ADR-0020 §2-3 defines."""
+    if not policy.has_v3_gates:
+        return
+    gap = policy.stability_gap_days or 0
+    length = policy.stability_days or 0
+    maturity = policy.stability_maturity_days or 0
+    want = (split.valid_days[1] + gap, split.valid_days[1] + gap + length)
+    if split.stability_days is None or tuple(split.stability_days) != want:
+        raise ValueError(
+            f"policy {policy_version(policy)} needs a stability window at days {list(want)} "
+            f"(got {split.stability_days}); use TemporalSplit.policy_v3() on a dataset with "
+            "no burned windows, or --policy 2 to reproduce the Phase 4 records (ADR-0020 §4)"
+        )
+    if want[1] + maturity > split.label_cutoff_day:
+        raise ValueError(
+            f"the stability window must end {maturity} days before the label cutoff "
+            f"(ends {want[1]}, cutoff {split.label_cutoff_day})"
+        )
 
 
 Factory = Callable[[], zoo.ScoreModel]
@@ -450,6 +521,8 @@ def run_experiment(
     cfg: ExperimentConfig | None = None,
 ) -> dict[str, Any]:
     cfg = cfg or ExperimentConfig()
+    policy = cfg.policy
+    check_layout(cfg.split, policy)  # before any training (ADR-0020 §4)
     wall0 = time.perf_counter()
     fman = load_features_manifest(features_dir)
     if fman["feature_spec_version"] != FEATURE_SPEC_VERSION:
@@ -481,7 +554,9 @@ def run_experiment(
 
     # ADR-0015: decide on validation and write the decision to disk before test is opened.
     reg = Registry(registry_root) if registry_root is not None else None
-    decision, degraded, promotion = _decide(scorers, splits["valid"], reg)
+    decision, degraded, promotion = _decide(
+        scorers, splits["valid"], reg, policy=policy, stability=splits.get("stability")
+    )
     report_dir.mkdir(parents=True, exist_ok=True)
     (report_dir / "DECISION.json").write_text(
         json.dumps(promotion, indent=2, sort_keys=True, default=float) + "\n", "utf-8"
@@ -495,6 +570,7 @@ def run_experiment(
         window=f"test_days={list(cfg.split.test_days)}",
         bundles={},
         decision=decision,
+        policy=policy,
         note=(
             f"riskpulse train baselines ({len(scorers)} models"
             + (", novelty ablation" if cfg.deep and cfg.novelty and cfg.run_ablations else "")
@@ -564,7 +640,7 @@ def run_experiment(
                 "selection": results[model_name]["selection"],
                 "calibration": results[model_name]["calibration"]["method"],
                 "thresholds": scorers[model_name].thresholds,
-                "promotion_policy": POLICY_VERSION,
+                "promotion_policy": policy_version(policy),
                 "decision": promotion[role],
                 "test_metrics": results[model_name]["test"]["ranking_eventual"],
                 "riskpulse_version": __version__,
@@ -807,6 +883,7 @@ def rerun_novelty(
         tuple(sp["valid_days"]),
         tuple(sp["test_days"]),
         int(sp["label_cutoff_day"]),
+        tuple(sp["stability_days"]) if sp.get("stability_days") else None,
     )
     seed = int(r["config"]["seed"])
     splits = load_splits(

@@ -226,10 +226,16 @@ def train_baselines(
     features: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
     report_dir: Annotated[Path, typer.Option("--report-dir", help="Where to write reports")],
     registry: RegistryOpt = DEFAULT_REGISTRY,
-    train: Annotated[str, typer.Option(help="Train days start:end (end exclusive)")] = "7:28",
-    valid: Annotated[str, typer.Option(help="Validation days start:end")] = "28:35",
-    test: Annotated[str, typer.Option(help="Test days start:end")] = "42:56",
-    cutoff: Annotated[int, typer.Option(help="Label cutoff day (= training time)")] = 42,
+    policy: Annotated[
+        int, typer.Option(help="Promotion policy: 3 (ADR-0020, default) or 2 (Phase 4 records)")
+    ] = 3,
+    train: Annotated[str | None, typer.Option(help="Train days start:end (end exclusive)")] = None,
+    valid: Annotated[str | None, typer.Option(help="Validation days start:end")] = None,
+    stability: Annotated[
+        str | None, typer.Option(help="Stability window start:end (policy 3; ADR-0020)")
+    ] = None,
+    test: Annotated[str | None, typer.Option(help="Test days start:end")] = None,
+    cutoff: Annotated[int | None, typer.Option(help="Label cutoff day (= training time)")] = None,
     neg_rate: Annotated[float, typer.Option(help="Training negative sampling rate")] = 0.2,
     n_boot: Annotated[int, typer.Option(help="Bootstrap replicates for CIs")] = 200,
     seed: Annotated[int, typer.Option(help="Random seed")] = 0,
@@ -244,12 +250,28 @@ def train_baselines(
         bool, typer.Option(help="With --deep: run the held-out attack type ablation")
     ] = True,
 ) -> None:
-    """Train, calibrate and evaluate the model zoo under the temporal protocol."""
+    """Train, calibrate and evaluate the model zoo under the temporal protocol.
+
+    The layout defaults follow the policy: v3 uses TemporalSplit.policy_v3() (a 77-day
+    dataset with a stability window), v2 the Phase 2-4 layout. Any option overrides it. A
+    custom layout under v3 must also name its stability window: the default one is never
+    mixed into windows given by hand.
+    """
     from riskpulse.ml.data import TemporalSplit
     from riskpulse.ml.experiment import ExperimentConfig, run_experiment
 
+    base = TemporalSplit.policy_v3() if policy >= 3 else TemporalSplit()
+    custom = any(v is not None for v in (train, valid, test, cutoff))
+    split = TemporalSplit(
+        _days(train) if train else base.train_days,
+        _days(valid) if valid else base.valid_days,
+        _days(test) if test else base.test_days,
+        cutoff if cutoff is not None else base.label_cutoff_day,
+        _days(stability) if stability else (None if custom else base.stability_days),
+    )
     cfg = ExperimentConfig(
-        split=TemporalSplit(_days(train), _days(valid), _days(test), cutoff),
+        split=split,
+        policy_major=policy,
         neg_sample_rate=neg_rate,
         seed=seed,
         n_boot=n_boot,
@@ -328,6 +350,55 @@ def models_rollback(
     from riskpulse.ml.registry import Registry
 
     typer.echo(f"champion is now {Registry(registry).rollback(reason=reason)}")
+
+
+@models_app.command("export-native")
+def models_export_native(
+    bundle_id: str,
+    out: Annotated[Path, typer.Option("--out", "-o", help="Blob file to write")],
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+) -> None:
+    """Write a bundle's rp_native blob (for the standalone C++ benchmark; ADR-0019 §2)."""
+    from riskpulse.ml.native import export
+    from riskpulse.ml.registry import Registry
+
+    blob, _ = export(Registry(registry).load(bundle_id))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(blob)
+    typer.echo(json.dumps({"bundle": bundle_id, "out": str(out), "bytes": len(blob)}))
+
+
+@models_app.command("parity")
+def models_parity(
+    bundle_id: str,
+    features: Annotated[Path, typer.Argument(help="Feature directory (backfill output)")],
+    out: Annotated[Path | None, typer.Option("--out", "-o", help="JSON report")] = None,
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+) -> None:
+    """Native vs Python on every validation-window row (ADR-0019 §3). Never reads test rows."""
+    from riskpulse.ml.data import TemporalSplit, load_split, start_ms_of
+    from riskpulse.ml.native import build_engine, export, parity_chunked
+    from riskpulse.ml.registry import Registry
+
+    split = TemporalSplit()
+    cutoff = start_ms_of(features) + split.label_cutoff_day * 86_400_000
+    valid = load_split(features, "valid", split.valid_days, cutoff)
+    scorer = Registry(registry).load(bundle_id).single_threaded()
+    blob, _ = export(scorer)
+    report = {
+        "bundle": bundle_id,
+        "model": type(scorer.model).__name__,
+        "calibration": scorer.calibrator.method,
+        "window": {"name": "valid", "days": list(split.valid_days)},
+        **parity_chunked(scorer, build_engine(blob), valid.X),
+    }
+    text = json.dumps(report, indent=2, sort_keys=True)
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text + "\n")
+    typer.echo(text)
+    if not report["passed"]:
+        raise typer.Exit(1)
 
 
 # --------------------------------------------------------------------------- external data
@@ -462,7 +533,7 @@ def stream_score(
         bootstrap=s.kafka.bootstrap_servers, redis_url=s.redis.url, registry=registry,
         group=group, namespace=namespace or FEATURE_SPEC_VERSION, batch_max=batch_max,
         offset_reset=offset_reset, redis_timeout_s=s.redis.socket_timeout_s,
-        max_events=max_events, idle_exit_s=idle_exit,
+        max_events=max_events, idle_exit_s=idle_exit, engine=s.scoring.engine,
     )  # fmt: skip
     worker.install_signal_handlers()
     typer.echo(json.dumps({"handled": worker.run()}))
@@ -511,3 +582,41 @@ def stream_persist(
     w = PersistenceWriter(get_settings(), group=group, idle_exit_s=idle_exit)
     w.install_signal_handlers()
     typer.echo(json.dumps({"written": w.run()}))
+
+
+# --------------------------------------------------------------------------- demo
+demo_app = typer.Typer(no_args_is_help=True, help="`make demo`: the running stack at a glance")
+app.add_typer(demo_app, name="demo")
+
+
+@demo_app.command("status")
+def demo_status(
+    wait: Annotated[
+        float, typer.Option(help="Seconds to wait for scored transactions (0: report now)")
+    ] = 0.0,
+    min_scored: Annotated[int, typer.Option(help="Scored transactions to wait for")] = 1000,
+    prometheus: Annotated[str, typer.Option(help="Prometheus base URL")] = "http://localhost:9090",
+    grafana: Annotated[str, typer.Option(help="Grafana base URL")] = "http://localhost:3000",
+    as_json: Annotated[bool, typer.Option("--json", help="Print JSON")] = False,
+) -> None:
+    """Scored transactions, decisions, engine, latency and persistence, from Prometheus."""
+    import urllib.error
+
+    from riskpulse.demo import render, snapshot, wait_for_scoring
+
+    if wait > 0:
+        s = wait_for_scoring(prometheus, timeout_s=wait, min_scored=min_scored)
+        if s is None:
+            typer.echo(
+                f"no scored transactions after {wait:.0f}s; check `docker logs "
+                "riskpulse-demo-scorer-1` and `docker logs riskpulse-demo-simulator-1`",
+                err=True,
+            )
+            raise typer.Exit(1)
+    else:
+        try:
+            s = snapshot(prometheus)
+        except (urllib.error.URLError, OSError) as e:
+            typer.echo(f"Prometheus is not reachable at {prometheus}: {e}", err=True)
+            raise typer.Exit(1) from e
+    typer.echo(json.dumps(s, indent=2, default=str) if as_json else render(s, prometheus, grafana))

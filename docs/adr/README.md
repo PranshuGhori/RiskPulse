@@ -20,5 +20,7 @@
 | [0016](0016-online-feature-path.md) | Online feature path: Redis Lua T1, snapshot T2 aggregator, spec v2 (Spark deferred) | accepted |
 | [0017](0017-scoring-worker-delivery-and-degradation.md) | Scoring worker: delivery semantics, micro-batching, degraded mode | accepted |
 | [0018](0018-deep-models-ensemble-and-decision-rules.md) | Deep models, stacked ensemble and decision rules, pre-registered | accepted |
+| [0019](0019-native-inference-engine.md) | Native inference engine (`rp_native`) and its parity contract | accepted |
+| [0020](0020-promotion-policy-v3-latency-and-threshold-stability.md) | Promotion policy v3: single-transaction latency (G6) and threshold stability (G7) | accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md).

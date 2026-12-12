@@ -42,12 +42,28 @@ def test_features_train_and_registry_commands(tmp_path: Path) -> None:
         [
             "train", "baselines", str(tmp_path / "feat"), "--report-dir", str(tmp_path / "rep"),
             "--registry", str(reg), "--train", "2:5", "--valid", "5:7", "--test", "8:10",
-            "--cutoff", "8", "--n-boot", "5", "--no-ablations",
+            "--cutoff", "8", "--n-boot", "5", "--no-ablations", "--policy", "2",
             "--ledger", str(tmp_path / "ledger.jsonl"),
         ]
     )  # fmt: skip
     first = json.loads(out.strip().splitlines()[-1])["bundles"]["champion"]
     assert (tmp_path / "ledger.jsonl").exists()
+
+    # Policy 3 (the default) with hand-given windows and no --stability: refused before any
+    # training, never silently combined with the default stability window.
+    ledger = (tmp_path / "ledger.jsonl").read_text()
+    r = runner.invoke(
+        app,
+        [
+            "train", "baselines", str(tmp_path / "feat"), "--report-dir", str(tmp_path / "v3"),
+            "--registry", str(tmp_path / "reg-v3"), "--train", "2:5", "--valid", "5:7",
+            "--test", "8:10", "--cutoff", "8", "--ledger", str(tmp_path / "ledger.jsonl"),
+        ],
+    )  # fmt: skip
+    assert r.exit_code != 0
+    assert "needs a stability window" in str(r.exception)
+    assert (tmp_path / "ledger.jsonl").read_text() == ledger
+    assert not (tmp_path / "reg-v3").exists()
     assert (tmp_path / "rep" / "REPORT.md").exists()
 
     # a second bundle to exercise promotion and rollback through the CLI

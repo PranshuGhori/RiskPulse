@@ -38,6 +38,16 @@ SCORER_BATCH_SIZE = Histogram(
     "riskpulse_scorer_batch_size", "Transactions per micro-batch",
     buckets=(1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024),
 )  # fmt: skip
+SCORER_ENGINE = Gauge(
+    "riskpulse_scorer_engine_info",
+    "1 for the inference engine serving each model role (ADR-0019 §5)",
+    ["role", "engine", "model_id"],  # role: champion | degraded; engine: native | python
+)
+SCORER_NATIVE_PARITY = Gauge(
+    "riskpulse_scorer_native_parity_max_abs_diff",
+    "Largest calibrated-probability difference, native vs Python, in the load-time self-check",
+    ["role"],
+)
 SCORER_REPLAYS = Counter(
     "riskpulse_scorer_replays_total", "Deliveries answered from the T1 de-dup store"
 )

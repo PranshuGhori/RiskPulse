@@ -2,24 +2,32 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from riskpulse.ml.calibration import Calibrator
+from riskpulse.ml.decision import DecisionPolicy
 from riskpulse.ml.metrics import ranking_metrics
 from riskpulse.ml.promotion import (
     POLICY,
+    POLICY_V2,
+    POLICY_V3,
     POLICY_VERSION,
     PRIMARY,
     challenge,
     crossfit_calibrated,
     first_selection,
     paired_bootstrap,
+    policy_version,
     record_evaluation,
     serving_check,
+    single_row_check,
+    stability_check,
 )
 from riskpulse.ml.scorer import Scorer
 
@@ -38,8 +46,13 @@ def _data(n: int = 40_000, seed: int = 0) -> tuple[np.ndarray, np.ndarray, dict[
 
 
 def test_policy_version_is_a_content_hash() -> None:
-    assert POLICY_VERSION.startswith("2-")
-    assert len(POLICY_VERSION) == 12
+    # Pinned as recorded in ADR-0020: changing a pre-registered gate must be a visible edit.
+    assert POLICY_VERSION == policy_version(POLICY_V3) == "3-3657b0aef2"
+    # v2 keeps the version its Phase 4 records carry: the v3 fields are absent, not hashed.
+    assert policy_version(POLICY_V2) == "2-c6f3f8672e"
+    assert policy_version(dataclasses.replace(POLICY_V3, stability_fpr_ratio_max=1.5)) != (
+        POLICY_VERSION
+    )
 
 
 def test_paired_bootstrap_points_match_metrics_and_are_deterministic() -> None:
@@ -130,3 +143,73 @@ def test_serving_check_measures_a_single_thread_batch() -> None:
     assert out["batch_rows"] == 256
     assert out["passed"]
     assert out["spec_ok"]
+
+
+class _Fast:
+    name = "fast"
+    features = ("log_amount",)
+    produces_probability = True
+
+    def score(self, X: np.ndarray) -> np.ndarray:
+        return 1 / (1 + np.exp(-X[:, 0].astype(np.float64)))
+
+
+def _scorer(review: float = 0.9, decline: float = 0.99) -> Scorer:
+    return Scorer(_Fast(), Calibrator("none"), policy=DecisionPolicy(decline, review))
+
+
+def test_single_row_gate_times_the_serving_engine_and_applies_both_bounds() -> None:
+    policy = dataclasses.replace(POLICY_V3, single_row_warmup=5, single_row_calls=200)
+    X = np.zeros((300, 34), np.float32)
+    out = single_row_check(_scorer(), X, policy)
+    # this toy model has no native implementation, so the gate times the Python path
+    assert out["engine"] == "python"
+    assert "no native implementation" in out["engine_reason"]
+    assert out["calls"] == 200
+    assert out["passed"] == (out["p50_ms"] <= 0.5 and out["p99_ms"] <= 2.0)
+    strict = dataclasses.replace(policy, single_row_p50_ms=0.0, single_row_p99_ms=0.0)
+    assert single_row_check(_scorer(), X, strict)["passed"] is False
+    with pytest.raises(ValueError, match="no single-row gate"):
+        single_row_check(_scorer(), X, POLICY_V2)
+
+
+def _window(x: np.ndarray, y: np.ndarray) -> SimpleNamespace:
+    X = np.zeros((len(x), 34), np.float32)
+    X[:, 0] = x
+    return SimpleNamespace(X=X, y_asof=y, y_true=y)
+
+
+def test_stability_gate_measures_realised_fpr_against_the_budget() -> None:
+    rng = np.random.default_rng(0)
+    n = 200_000
+    y = np.zeros(n, np.int8)
+    # thresholds on the logit scale: review at 1 % of legit rows, decline at 0.1 %
+    z = rng.normal(size=n).astype(np.float32)
+    review, decline = (1 / (1 + np.exp(-np.quantile(z, q))) for q in (0.99, 0.999))
+    scorer = _scorer(float(review), float(decline))
+    ok = stability_check(scorer, _window(z, y), POLICY_V3)
+    assert ok["evaluable"]
+    assert ok["passed"]
+    assert abs(ok["review_fpr"] - 0.01) < 1e-3
+    assert abs(ok["decline_fpr"] - 0.001) < 3e-4
+    # the same thresholds a week later, on traffic that drifted upwards: about 1.5x budget
+    drifted = stability_check(scorer, _window(z + 0.15, y), POLICY_V3)
+    assert drifted["review_ratio"] > 1.25
+    assert drifted["passed"] is False
+    # too few legitimate rows: not evaluable, and the gate fails closed
+    small = stability_check(scorer, _window(z[:1000], y[:1000]), POLICY_V3)
+    assert small == {**small, "evaluable": False, "passed": False}
+    assert stability_check(scorer, None, POLICY_V3)["passed"] is False
+
+
+def test_challenge_fails_on_a_v3_gate_and_records_the_version() -> None:
+    y, cards, scores = _data()
+    boot = paired_bootstrap(y, scores, cards, n_boot=100)
+    ll = {"hgb": 0.05, "logreg": 0.06}
+    gates = {"G6_single_row": {"passed": True}, "G7_threshold_stability": {"passed": False}}
+    dec = challenge(boot, "hgb", "logreg", ll, {"passed": True}, extra_gates=gates)
+    assert dec.selected == "logreg"
+    assert "G7_threshold_stability" in dec.reason
+    assert dec.policy_version == POLICY_VERSION
+    v2 = first_selection(boot, {"hgb": {"passed": True}}, POLICY.eligible, policy=POLICY_V2)
+    assert v2.policy_version == policy_version(POLICY_V2)

@@ -280,3 +280,90 @@ policy. Raw result:
   Redis/feature time on a swapping host (54 calls), not the model.
 - The end-to-end tables above were measured with logreg and have **not** been re-run with
   the ensemble (OI-1, OI-7).
+
+## Phase 5: native inference engine (`rp_native`)
+
+Measured 2026-12-12 on the same laptop, on the Phase 4 commit `3f93498` plus the Phase 5
+working tree. Apple clang 21, `-O3 -ffp-contract=off`, no `-ffast-math`. One thread
+everywhere. The host was swapping (3.6–3.75 of 4 GB swap in use), as for every earlier
+phase. Targets and protocol were fixed beforehand in
+[ADR-0019 §6](adr/0019-native-inference-engine.md#6-benchmarks-and-targets-fixed-before-measurement);
+parity is in [ADR-0019's results](adr/0019-native-inference-engine.md#results-2026-12-12-appended-after-measurement-the-decisions-above-are-unchanged).
+
+### Inference (component)
+
+`make bench-inference` (`benchmarks/bench_inference.py`, which also drives the standalone
+`rp_bench`). 8,192 rows drawn with seed 20261211 from the **validation** window, cycled.
+2,000 warm-up and 20,000 timed single-row calls per run, 3 runs, median with min–max.
+Raw result:
+[`inference-20261212T001159Z.json`](../benchmarks/results/inference-20261212T001159Z.json).
+
+Champion ensemble `9651adeeb0893424` (hgb + mlp + autoencoder, stacker, isotonic):
+
+| Path | Single row p50 | p99 | p99.9 |
+|---|---:|---:|---:|
+| C++ standalone, `Engine::predict` | **11.0 µs** [10.9–11.0] | **13.6 µs** [13.6–17.3] | 15.2 µs |
+| Python → `Engine.predict` (binding) | 11.7 µs [11.3–11.7] | 14.5 µs | 15.9 µs |
+| Native scorer: `decide(predict_proba(x), x)` | 14.6 µs [14.2–14.7] | 17.3 µs | 18.0 µs |
+| Python reference: same call | 1,527 µs [1,521–1,528] | 1,633 µs | 1,857 µs |
+
+| Batch (rows/s, median run) | 1 | 8 | 32 | 256 | 1,024 |
+|---|---:|---:|---:|---:|---:|
+| native scorer | 67k | 94k | 109k | 110k | 110k |
+| C++ standalone | 89k | 99k | 111k | 111k | 111k |
+| Python reference | 657 | 5.1k | 16.8k | 54.9k | 74.6k |
+
+Degraded T0 HGB `defd6a4073235e16`: C++ p50 4.0 µs / p99 6.5 µs; native scorer 7.3 / 9.8 µs;
+Python 1,352 / 1,451 µs; ~220k rows/s native from batch 32.
+
+- **§11 target "`rp_native` inference, one transaction, p99 ≤ 50 µs": met** (13.6 µs).
+- Overheads above the C++ engine: the binding about 0.7 µs, the Python decision policy
+  about 3 µs. Single-row speed-up on the serving call: 104× (ensemble), 185× (T0 HGB).
+- 256-row batch (G5 gate, p95 ≤ 20 ms): 2.3 ms native against 4.7 ms Python.
+- A first measurement before one optimisation
+  ([`inference-20261211T235931Z.json`](../benchmarks/results/inference-20261211T235931Z.json))
+  had native *batch* throughput below Python's at batch 1,024 (58k against 74k rows/s).
+  Compact nodes and lockstep tree walks fixed it without changing any arithmetic (outputs
+  bitwise identical), but made the small degraded model ~13 % slower per row. Details:
+  [ADR-0019](adr/0019-native-inference-engine.md#one-optimisation-measured-before-and-after).
+
+### In-process scoring including the Redis round trip (pipeline), native engine
+
+`make bench-scoring ENGINE=native`, same method as Phases 3 and 4, 3 runs with the native
+engine and one Python run in the same session for comparison. Raw results:
+`scoring-20261212T001433Z.json`, `…001859Z.json`, `…002101Z.json` (native) and
+`…001644Z.json` (Python), in `benchmarks/results/`.
+
+| Batch | Engine | Per call p50 / p99 | Redis + features p50 | Model p50 | Throughput, one thread |
+|---|---|---|---:|---:|---:|
+| 1 | **native** (3 runs) | **0.386 ms** [0.375–0.406] / **1.29 ms** [1.22–1.32] | 0.36 ms | 21 µs | ~2,200/s |
+| 1 | python | 2.83 ms / 5.97 ms | 0.60 ms | 2,012 µs | 314/s |
+| 32 | native (median run) | 5.25 ms / 10.6 ms | 4.77 ms | 0.40 ms | 5,305/s |
+| 32 | python | 6.31 ms / 10.2 ms | 4.12 ms | 2.18 ms | 4,793/s |
+| 256 | native (median run) | 29.7 ms / 201 ms | 27.2 ms | 2.5 ms | 7,003/s |
+| 256 | python | 32.6 ms / 211 ms | 27.4 ms | 5.2 ms | 6,386/s |
+
+- **§11 target (p50 ≤ 1 ms, p99 ≤ 5 ms, one transaction): met in all three runs. OI-7 is
+  closed** for the in-process path (Phase 4: p50 2.25 ms with the Python ensemble).
+- The model is no longer the cost. Redis and feature assembly are 95 % of a one-transaction
+  call and about 92 % of a 256-row batch. Further latency work belongs there (pipelining, the
+  T1 Lua script), not in the engine.
+- The Python run in this session (2.83 ms) was slower than Phase 4's (2.25 ms) on the same
+  code path. Host contention varies run to run, which is why the native result is quoted as
+  three runs.
+- The end-to-end stream benchmark has still not been re-run with the ensemble (OI-1).
+
+### `make demo` (observation, not a benchmark)
+
+One run on 2026-12-12, clean `riskpulse-demo` project, demo models (logreg champion, T0 HGB
+degraded) on a 5,000-customer population, simulator offering 500 events/s of an unseen one:
+
+- The scorer kept up with the offered load once the simulator ramped up (499.5 scored/s,
+  1-minute rate). It served both roles on the native engine.
+- Memory at about 350/s: T2 66 MB, scorer 180 MB, persistence 149 MB, simulator 235 MB,
+  Cassandra 1.15 GB, Kafka 366 MB. About 2.7 GB for the whole stack.
+- Decision shares (of all traffic, fraud included, so not FPRs): 3.7 % review in the
+  first minutes, while every card was new to the online state (the burn-in week that
+  training excludes). After about 14 simulated days, the last 2 minutes showed 1.09 % review
+  and 0.24 % decline over 60k transactions. The cold start is OI-6's mechanism, seen from the
+  stream.

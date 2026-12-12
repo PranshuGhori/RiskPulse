@@ -1,0 +1,119 @@
+{
+  "host": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "cpu": "Apple M3",
+    "cpus": 8,
+    "python": "3.12.13",
+    "git_sha": "3f93498"
+  },
+  "kind": "pipeline",
+  "path": "decoded txns \u2192 Redis (T1 Lua + T2 reads, 1 pipelined round trip) \u2192 features \u2192 champion model + decision policy (1 thread)",
+  "champion": "9651adeeb0893424",
+  "champion_model": "StackedEnsemble",
+  "engine": "native",
+  "engine_mode": "native",
+  "decision_rules": [],
+  "feature_spec_version": "2-35179eb398",
+  "warm_transactions": 151703,
+  "warm_seconds": 24.9,
+  "redis_used_memory_mb_after_warm": 147.3,
+  "redis_keys_deleted": 412694,
+  "results": {
+    "batch_1": {
+      "calls": 2000,
+      "per_call": {
+        "n": 2000,
+        "mean_us": 448.99,
+        "p50_us": 374.75,
+        "p95_us": 727.29,
+        "p99_us": 1286.39,
+        "p999_us": 2296.51,
+        "max_us": 7361.88
+      },
+      "features_redis": {
+        "n": 2000,
+        "mean_us": 417.06,
+        "p50_us": 353.75,
+        "p95_us": 655.29,
+        "p99_us": 1206.84,
+        "p999_us": 2027.31,
+        "max_us": 3863.92
+      },
+      "model": {
+        "n": 2000,
+        "mean_us": 31.93,
+        "p50_us": 21.06,
+        "p95_us": 70.85,
+        "p99_us": 91.81,
+        "p999_us": 248.8,
+        "max_us": 5417.75
+      },
+      "per_txn_mean_us": 448.99,
+      "txn_per_s_single_thread": 2227
+    },
+    "batch_32": {
+      "calls": 2000,
+      "per_call": {
+        "n": 2000,
+        "mean_us": 5971.79,
+        "p50_us": 5203.27,
+        "p95_us": 8837.87,
+        "p99_us": 10362.07,
+        "p999_us": 29717.63,
+        "max_us": 367451.67
+      },
+      "features_redis": {
+        "n": 2000,
+        "mean_us": 5464.67,
+        "p50_us": 4734.23,
+        "p95_us": 8108.8,
+        "p99_us": 9779.93,
+        "p999_us": 29356.98,
+        "max_us": 367074.04
+      },
+      "model": {
+        "n": 2000,
+        "mean_us": 507.12,
+        "p50_us": 403.96,
+        "p95_us": 860.67,
+        "p99_us": 959.63,
+        "p999_us": 2227.3,
+        "max_us": 4112.71
+      },
+      "per_txn_mean_us": 186.62,
+      "txn_per_s_single_thread": 5359
+    },
+    "batch_256": {
+      "calls": 54,
+      "per_call": {
+        "n": 54,
+        "mean_us": 28821.16,
+        "p50_us": 28832.98,
+        "p95_us": 31640.79,
+        "p99_us": 32320.07,
+        "p999_us": 32479.34,
+        "max_us": 32497.04
+      },
+      "features_redis": {
+        "n": 54,
+        "mean_us": 26305.47,
+        "p50_us": 26345.44,
+        "p95_us": 29136.44,
+        "p99_us": 29436.98,
+        "p999_us": 29619.21,
+        "max_us": 29639.46
+      },
+      "model": {
+        "n": 54,
+        "mean_us": 2515.7,
+        "p50_us": 2490.85,
+        "p95_us": 2572.4,
+        "p99_us": 3039.96,
+        "p999_us": 3239.08,
+        "max_us": 3261.21
+      },
+      "per_txn_mean_us": 112.58,
+      "txn_per_s_single_thread": 8882
+    }
+  }
+}

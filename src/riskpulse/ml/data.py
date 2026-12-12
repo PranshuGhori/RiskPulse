@@ -45,11 +45,27 @@ class TemporalSplit:
     valid_days: tuple[int, int] = (28, 35)
     test_days: tuple[int, int] = (42, 56)
     label_cutoff_day: int = 42
+    # Policy v3's threshold-stability window (ADR-0020 §2): selection data, after validation.
+    stability_days: tuple[int, int] | None = None
 
     def __post_init__(self) -> None:
         a, b, c = self.train_days, self.valid_days, self.test_days
         if not (a[0] < a[1] <= b[0] < b[1] <= self.label_cutoff_day <= c[0] < c[1]):
             raise ValueError(f"splits must be ordered and the cutoff precede test: {self}")
+        st = self.stability_days
+        if st is not None and not (b[1] <= st[0] < st[1] <= self.label_cutoff_day):
+            raise ValueError(f"the stability window must lie between validation and cutoff: {self}")
+
+    @classmethod
+    def policy_v3(cls) -> TemporalSplit:
+        """ADR-0020 §3: stability window a week after validation, labels mature a week."""
+        return cls(
+            train_days=(7, 35),
+            valid_days=(35, 42),
+            test_days=(63, 77),
+            label_cutoff_day=63,
+            stability_days=(49, 56),
+        )
 
 
 @dataclass(slots=True)
@@ -191,4 +207,9 @@ def load_splits(
         ),
         "valid": load_split(features_dir, "valid", split.valid_days, cutoff),
         "test": load_split(features_dir, "test", split.test_days, cutoff),
+        **(
+            {"stability": load_split(features_dir, "stability", split.stability_days, cutoff)}
+            if split.stability_days is not None
+            else {}
+        ),
     }

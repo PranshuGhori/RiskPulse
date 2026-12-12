@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from riskpulse.features.backfill import FEATURES_FILE, backfill, load_features_m
 from riskpulse.features.spec import FEATURE_NAMES, FEATURE_SPEC_VERSION
 from riskpulse.ml.data import TemporalSplit, load_split, load_splits, start_ms_of
 from riskpulse.ml.experiment import ExperimentConfig, run_experiment
-from riskpulse.ml.promotion import POLICY, POLICY_VERSION
+from riskpulse.ml.promotion import POLICY, POLICY_V2, POLICY_V3, policy_version
 from riskpulse.ml.registry import Registry
 from riskpulse.simulator.sinks.parquet import generate_dataset
 from tests.helpers import tiny_config
@@ -94,7 +95,7 @@ def test_splits_do_not_overlap(features_dir: Path) -> None:
 
 def test_experiment_end_to_end(features_dir: Path, tmp_path: Path) -> None:
     ledger = tmp_path / "ledger.jsonl"
-    cfg = ExperimentConfig(split=SPLIT, n_boot=20, n_jobs=1, ledger=str(ledger))
+    cfg = ExperimentConfig(split=SPLIT, n_boot=20, n_jobs=1, ledger=str(ledger), policy_major=2)
     r = run_experiment(features_dir, tmp_path / "report", tmp_path / "registry", cfg)
     assert r["feature_spec_version"] == FEATURE_SPEC_VERSION
     assert {"prior", "rules", "logreg", "hgb", "hgb_t0", "isolation_forest"} <= set(r["models"])
@@ -107,7 +108,7 @@ def test_experiment_end_to_end(features_dir: Path, tmp_path: Path) -> None:
     assert r["champion"] in POLICY.eligible
     assert r["degraded_model"] == "hgb_t0"
     decision = json.loads((tmp_path / "report" / "DECISION.json").read_text())
-    assert decision["policy_version"] == POLICY_VERSION
+    assert decision["policy_version"] == policy_version(POLICY_V2) == "2-c6f3f8672e"
     assert decision["champion"]["decided_at"] <= r["ledger"]["at"]
     assert r["ledger"]["already_burned"] is False
     assert set(r["ablations"]) == {"oracle_labels", "naive_random_split", "temporal_reference"}
@@ -131,7 +132,9 @@ def test_experiment_end_to_end(features_dir: Path, tmp_path: Path) -> None:
 def test_experiment_with_deep_models_and_ensemble(features_dir: Path, tmp_path: Path) -> None:
     pytest.importorskip("tensorflow")
     ledger = tmp_path / "ledger.jsonl"
-    cfg = ExperimentConfig(split=SPLIT, n_boot=20, n_jobs=1, ledger=str(ledger), deep=True)
+    cfg = ExperimentConfig(
+        split=SPLIT, n_boot=20, n_jobs=1, ledger=str(ledger), deep=True, policy_major=2
+    )
     r = run_experiment(features_dir, tmp_path / "report", tmp_path / "registry", cfg)
     assert {"mlp", "autoencoder", "ensemble"} <= set(r["models"])
     assert len(r["models"]["mlp"]["selection"]["trials"]) == 3
@@ -169,3 +172,52 @@ def test_experiment_with_deep_models_and_ensemble(features_dir: Path, tmp_path: 
     scorer = reg.load(r["registered_bundles"]["champion"])
     te = load_splits(features_dir, SPLIT)["test"]
     assert scorer.decide(scorer.predict_proba(te.X), te.X).shape == (te.n,)
+
+
+# ADR-0020 with windows short enough for the 10-day fixture: same gates, same code path.
+TINY_V3 = dataclasses.replace(
+    POLICY_V3,
+    single_row_warmup=5,
+    single_row_calls=50,
+    stability_gap_days=0,
+    stability_days=1,
+    stability_maturity_days=0,
+    stability_min_legit_rows=100,
+)
+SPLIT_V3 = TemporalSplit((2, 5), (5, 7), (8, 10), 8, stability_days=(7, 8))
+
+
+def test_policy_v3_refuses_a_split_without_a_stability_window(features_dir: Path) -> None:
+    cfg = ExperimentConfig(split=SPLIT)  # default policy is v3
+    with pytest.raises(ValueError, match="stability window"):
+        run_experiment(features_dir, Path("unused"), None, cfg)
+    with pytest.raises(ValueError, match="stability window"):
+        TemporalSplit((2, 5), (5, 7), (8, 10), 8, stability_days=(6, 9))
+
+
+def test_experiment_under_policy_v3_records_g6_and_g7(features_dir: Path, tmp_path: Path) -> None:
+    ledger = tmp_path / "ledger.jsonl"
+    cfg = ExperimentConfig(
+        split=SPLIT_V3, n_boot=20, n_jobs=1, ledger=str(ledger), run_ablations=False,
+        policy_override=TINY_V3,
+    )  # fmt: skip
+    r = run_experiment(features_dir, tmp_path / "report", tmp_path / "registry", cfg)
+    assert "stability" in r["splits"]
+    decision = json.loads((tmp_path / "report" / "DECISION.json").read_text())
+    assert decision["policy_version"] == policy_version(TINY_V3)
+    assert decision["policy_version"].startswith("3-")
+    cands = (
+        decision["champion"]["details"].get("candidates")
+        or decision["champion"]["details"]["challenger_selection"]["details"]["candidates"]
+    )
+    for c in cands.values():
+        gates = c["serving"]
+        assert set(gates) >= {"G5_serving", "G6_single_row", "G7_threshold_stability"}
+        assert gates["G6_single_row"]["engine"] in {"native", "python"}
+        g7 = gates["G7_threshold_stability"]
+        assert g7["evaluable"] is True
+        assert g7["legit_rows_asof"] >= 100
+        assert gates["passed"] == all(
+            gates[g]["passed"] for g in ("G5_serving", "G6_single_row", "G7_threshold_stability")
+        )
+    assert r["ledger"]["policy_version"] == policy_version(TINY_V3)

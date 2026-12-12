@@ -1,6 +1,6 @@
 {
   "uid": "riskpulse-scoring",
-  "title": "RiskPulse \u00b7 Scoring, T2 and persistence",
+  "title": "RiskPulse · Scoring, T2 and persistence",
   "schemaVersion": 39,
   "version": 1,
   "time": {
@@ -302,7 +302,7 @@
     {
       "id": 10,
       "type": "timeseries",
-      "title": "Aggregator lag (wall \u2212 watermark)",
+      "title": "Aggregator lag (wall − watermark)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -395,6 +395,69 @@
           "refId": "C",
           "expr": "rate(riskpulse_persist_invalid_total[1m])",
           "legendFormat": "invalid/s"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Serving engine (ADR-0019) and load-time parity",
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Engine per model role (native = rp_native C++, python = reference) and the max |Δp| of the load-time self-check on 1,024 probe rows (contract: ≤ 1e-5 on ≥ 99.99 %).",
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "riskpulse_scorer_engine_info == 1",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "riskpulse_scorer_native_parity_max_abs_diff",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "__name__": true,
+              "job": true,
+              "deployment": true,
+              "Value #A": true
+            },
+            "renameByName": {
+              "Value #B": "self-check max |Δp|",
+              "instance": "instance",
+              "role": "role",
+              "engine": "engine",
+              "model_id": "model"
+            }
+          }
         }
       ]
     }

@@ -1032,6 +1032,9 @@ deep = [
 ml = [
     { name = "scikit-learn" },
 ]
+native = [
+    { name = "riskpulse-native" },
+]
 spark = [
     { name = "pyspark" },
 ]
@@ -1063,12 +1066,13 @@ requires-dist = [
     { name = "pyspark", marker = "extra == 'spark'", specifier = ">=4.0" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "redis", specifier = ">=5.2" },
+    { name = "riskpulse-native", marker = "extra == 'native'", directory = "native" },
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.10" },
     { name = "structlog", specifier = ">=24.4" },
     { name = "tensorflow", marker = "extra == 'deep'", specifier = ">=2.21" },
     { name = "typer", specifier = ">=0.15" },
 ]
-provides-extras = ["ml", "deep", "spark"]
+provides-extras = ["ml", "deep", "spark", "native"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -1082,6 +1086,17 @@ dev = [
     { name = "ruff", specifier = ">=0.8" },
     { name = "types-pyyaml", specifier = ">=6.0" },
 ]
+
+[[package]]
+name = "riskpulse-native"
+version = "0.1.0"
+source = { directory = "native" }
+dependencies = [
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "numpy", specifier = ">=2.0" }]
 
 [[package]]
 name = "ruff"

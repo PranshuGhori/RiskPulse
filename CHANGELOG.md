@@ -7,6 +7,41 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 5, native inference engine `rp_native`** (ADR-0019, contract fixed before
+  measurement): C++20 engine for HGB trees, the logreg pipeline, the MLP and autoencoder
+  forward passes, the stacker, and Platt/isotonic calibration. pybind11 binding with the GIL
+  released; optional `riskpulse-native` distribution (`uv sync --extra native`). The engine is
+  compiled from each bundle at load time into a checksummed, bounds-checked blob (never
+  stored). The scorer serves it only after a 1,024-row self-check against the Python
+  reference (`RISKPULSE_SCORING__ENGINE=auto|native|python`; `auto` falls back to Python).
+  Metrics `riskpulse_scorer_engine_info` and `riskpulse_scorer_native_parity_max_abs_diff`,
+  and a Grafana panel. `riskpulse models export-native | parity`. Parity on all 557,877
+  validation rows: trees bit-exact, ensemble max |Δp| 5.2e-5 with the 9 rows over 1e-5 all
+  explained by the isotonic step. C++ tests under ASan/UBSan, including 20,000 fuzzed blobs
+  (`make native-test`, new CI job).
+- **Reproducible inference benchmarks** (`make bench-inference`): Python reference against
+  the native scorer, the binding and a standalone C++ harness (`rp_bench`); single row and
+  batches 1–1,024; 3 runs, median and spread, on validation rows only. Ensemble champion:
+  C++ p99 **13.6 µs** (target 50 µs), serving call 104× faster than Python. `bench_scoring
+  --engine`: one transaction including Redis, p50 **0.386 ms** / p99 **1.29 ms** over 3 runs,
+  which **closes OI-7** (target 1 ms / 5 ms; Phase 4: 2.25 ms).
+- **Promotion policy v3** (ADR-0020, `3-3657b0aef2`, fixed before any v3 evaluation): G6
+  single-transaction latency on the serving engine (p50 ≤ 0.5 ms, p99 ≤ 2.0 ms) and G7
+  threshold stability (realised as-of FPR in a window a week after validation ≤ 1.25× the
+  budget at review and decline, fail-closed below 100k legitimate rows). The data layout
+  needs 77 days. v3 applies only to datasets with no burned window, so it is first used in
+  the OI-6 fresh-seed run. `--policy 2` reproduces Phase 4 (`2-c6f3f8672e`).
+- **`make demo`** (OI-5): one command trains demo models on their own population into
+  `data/demo/registry` (never `models/registry` or the evaluation ledger). It builds the
+  image with `rp_native` compiled in the builder stage, starts (as the isolated compose
+  project `riskpulse-demo`, never touching the development stack's data) Kafka, Redis, Cassandra,
+  Prometheus, Grafana and the containerised simulator (unseen population), T2 aggregator,
+  scorer and persistence writer, waits for scored traffic, and prints a summary from
+  Prometheus (`riskpulse demo status`, `make demo-status`, `make demo-down`).
+- Open issues OI-8 (Phase 5b: serving API, tracing, hot reload) and OI-9 (T2 aggregator
+  memory when replaying a large backlog without a checkpoint, found while building the
+  demo).
+
 - **Phase 4, deep models and ensemble** (ADR-0018, pre-registered before any network was
   trained on simulator data): TensorFlow embeddings-plus-MLP classifier (3-configuration grid:
   weighted BCE, positives ×5, focal), autoencoder trained on as-of legitimate rows only (one
@@ -65,6 +100,13 @@ All notable changes to this project are documented here. The format follows
   `ScoredTransaction`).
 
 ### Changed
+- `rp_native` tree evaluation uses 24-byte nodes and lockstep walks. Ensemble batch
+  throughput went from 58k to 110k rows/s and single-row C++ p99 from 22.5 to 13.6 µs, with
+  outputs bitwise identical. The small degraded model became ~13 % slower per row; this is
+  recorded in ADR-0019.
+- Service image: the builder stage installs g++ and builds `--extra native`; the runtime
+  stage gains no compiler. CI's unit and integration jobs install the native extra.
+- The `make models` and `make baselines` targets pin `--policy 2` (reproducing Phase 4).
 - Promotion policy version 2 (`POLICY_MAJOR = 2`): `mlp` and `ensemble` appended to the
   eligible families at the end of the cost order, as ADR-0015 fixed; statistics and gates
   unchanged. The scoring worker decides per batch through the bundle's decision policy.

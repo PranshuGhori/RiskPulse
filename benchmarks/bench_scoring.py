@@ -60,13 +60,17 @@ def main() -> None:  # noqa: PLR0915 - a linear benchmark script
     ap.add_argument("--registry", type=Path, default=Path("models/registry"))
     ap.add_argument("--warm-days", type=int, default=2)
     ap.add_argument("--calls", type=int, default=2_000, help="timed calls per batch size")
+    ap.add_argument(
+        "--engine", choices=("auto", "native", "python"), default="auto",
+        help="inference engine (ADR-0019 §5); auto = native when it passes its self-check",
+    )  # fmt: skip
     args = ap.parse_args()
 
     s = get_settings()
     ns = f"{FEATURE_SPEC_VERSION}/bench-scoring-{datetime.now(UTC):%Y%m%dT%H%M%S}"
     r = redis.Redis.from_url(s.redis.url)
     store = OnlineFeatureStore(r, spec=ns)
-    models = Models.from_registry(args.registry)
+    models = Models.from_registry(args.registry, args.engine)
     txns = load_txns(args.dataset, args.warm_days + 1)
     labels = load_labels(args.dataset)
     split = next(i for i, t in enumerate(txns) if t.ts >= txns[0].ts + args.warm_days * 86_400_000)
@@ -130,6 +134,8 @@ def main() -> None:  # noqa: PLR0915 - a linear benchmark script
             "features → champion model + decision policy (1 thread)",
             "champion": models.champion_id,
             "champion_model": type(models.champion.model).__name__,
+            "engine": models.engines["champion"]["engine"],
+            "engine_mode": args.engine,
             "decision_rules": [r.name for r in getattr(models.champion.policy, "rules", ())],
             "feature_spec_version": FEATURE_SPEC_VERSION,
             "warm_transactions": len(warm),

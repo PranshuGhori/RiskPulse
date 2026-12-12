@@ -264,31 +264,37 @@ ML. Four mechanisms prevent it:
 
 ## 6. C++ native component (`rp_native`)
 
-A C++20 extension built with **pybind11** and **scikit-build-core/CMake**, with three parts:
+*As built in Phase 5 ([ADR-0019](adr/0019-native-inference-engine.md)); the original design
+below was re-scoped there.*
 
-1. **`FeatureAssembler`:** turns the raw event, T1 state and T2 values into a `float32`
-   vector. It covers haversine distance, cyclical time encoding, z-scores, log transforms,
-   hashed categoricals and imputation. The vector layout comes from a header generated from
-   the feature spec, so Python and C++ can't drift apart.
-2. **`TreeEnsemble`:** runs inference for the exported `HistGradientBoosting` trees, stored as
-   flat structure-of-arrays node tables with little branching. It has single-row and batch
-   APIs.
-3. **`DenseNet`:** a forward pass for the exported MLP and autoencoder. The networks are
-   small, so plain loops at `-O3` are sufficient. Apple Accelerate or Eigen are optional
-   speed-ups.
+A C++20 inference engine, built with **CMake**, bound to Python with **pybind11** and
+packaged with **scikit-build-core** as the optional `riskpulse-native` distribution
+(`native/`). It covers **model inference, from the feature vector to the calibrated
+probability**:
 
-Batch calls release the Python GIL. The **benchmark harness** compares the Python reference
-implementations (NumPy, scikit-learn, Keras) with `rp_native` for single-row p50/p99 latency
-and batch throughput, and writes JSON that feeds `docs/BENCHMARKS.md`.
+1. **Trees:** the exported `HistGradientBoosting` node tables, including categorical bitsets
+   and missing-value routing, summed in scikit-learn's order. Scores are bit-exact.
+2. **Linear:** the logistic-regression pipeline (one-hot plus a float32 standard scaler).
+3. **Dense networks:** the Phase 4 MLP (embeddings, standardizer, layers) and the
+   autoencoder's reconstruction error, accumulated in the reference's order.
+4. **Stacker and calibrator:** the logistic stacker, Platt, and isotonic (`np.interp`
+   semantics).
 
-*Why build it rather than use ONNX Runtime or Treelite:* those are the production-grade
-answer, and the benchmark will include at least one as a reference point. A hand-written
-engine is the required C++ component. It is small, its correctness is easy to check (parity
-tests), and it addresses the real bottleneck: scikit-learn and Keras overhead on single-row
-inference, which is typically 0.1–1 ms or more per call. *pybind11 vs nanobind:* nanobind has
-lower per-call overhead. pybind11 is more mature and better documented. The binding layer is
-thin, so switching later is cheap, and the benchmark will show whether the binding overhead
-matters.
+The engine is **compiled from the bundle at load time** into a checksummed, bounds-checked
+blob, never stored in the registry. The scorer serves it only after a **load-time
+self-check** against the Python reference on 1,024 deterministic probe rows (engine
+`auto`/`native`/`python`). The decision policy stays in Python. Batch calls release the
+GIL; the build uses `-O3 -ffp-contract=off` without `-ffast-math`.
+
+*Re-scoped:* **feature assembly** stays in Python and Redis Lua (T1 is one atomic Lua
+script; ADR-0016). A second C++ implementation would duplicate the bit-exact online/offline
+parity surface for a share of latency the Phase 3 stage timings show is small. Random forest,
+isolation forest and the rule models stay on the reference path. **ONNX Runtime/Treelite**
+are deferred as a reference point: neither covers the calibrated stack as one model.
+
+*pybind11 vs nanobind:* nanobind has lower per-call overhead, while pybind11 is more mature.
+The binding layer is thin, and the benchmark measures its cost separately (`Engine.predict`
+through the binding, against the standalone C++ harness).
 
 ---
 
@@ -456,9 +462,9 @@ These are *targets to be validated*, not results. Measured numbers go into
 | PR-AUC, out-of-time test set | ≥ 0.85, reported alongside each baseline | Evaluation harness | Phase 4 ensemble champion: **0.945** against ground truth; **0.685** [0.631, 0.731] against operator-visible labels (Phase 2 HGB: 0.905 / 0.648). The target was written without distinguishing the two. The gap is label noise and unreported fraud, not ranking ([ADR-0010](adr/0010-temporal-validation-and-label-maturity.md)) |
 | Fraud recall at 1% FPR | ≥ 0.85 | Evaluation harness | ⚠️ Phase 4 ensemble: 0.930 recall, but at a realised FPR of **1.18 %**, over the 1 % budget, caused by autoencoder input drift (open issue OI-6 in PLAN.md). Phase 2 HGB: 0.913 at 0.97 % |
 | FPR at the decline threshold | ≤ 0.5% | Evaluation harness | ✅ Phase 4 ensemble: 0.073 % realised at the 0.1 % decline threshold (recall 0.843; Phase 2 HGB 0.079 %, recall 0.816) |
-| `rp_native` features + inference, one transaction | p99 ≤ 50 µs | `benchmarks/native` | Phase 5 |
-| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/bench_scoring.py` | ❌ p50 missed with the Phase 4 ensemble champion: one transaction p50 2.25 ms, p99 3.66 ms (OI-7, for the Phase 5 native engine). Phase 3 logreg: ✅ p50 0.95 ms, p99 3.47 ms |
-| `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test | Phase 5 |
+| `rp_native` inference, one transaction (feature assembly re-scoped out, ADR-0019) | p99 ≤ 50 µs | `benchmarks/bench_inference.py` (`rp_bench`) | ✅ Phase 5, ensemble champion: **13.6 µs** p99, 11.0 µs p50 (C++, median of 3 runs); serving call from Python 17.3 µs p99, 104× the Python reference |
+| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/bench_scoring.py` | ✅ Phase 5, ensemble champion on the native engine: p50 **0.386 ms**, p99 **1.29 ms** (median of 3 runs; OI-7 closed). Python path: p50 2.25 ms in Phase 4 (missed) |
+| `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test | Phase 5b (OI-8) |
 | Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/bench_stream.py` | ✅ Phase 3: 5,029/s with 2 scorers, 0 lost, end-to-end p50 35 ms / p99 842 ms (contended, swapping host); at 2,000/s p99 63 ms. Measured with the logreg champion; not re-run with the ensemble (OI-1, OI-7) |
 
 ---
@@ -476,6 +482,7 @@ first budget (about 5.5 GB) didn't fit, so the stack was re-budgeted:
 | Redis 8.2 (`maxmemory 192mb`) | 256 MB | 18 MB | 62 MB | `core` |
 | Cassandra 5.0 (512 MB heap) | 1.5 GB | 1.07 GB | 1.14 GB | `core` |
 | Prometheus, Grafana, 2 exporters | 576 MB | 145 MB | — | `observability` |
+| Simulator, T2 aggregator, scorer, persistence writer (containers; Phase 5 `make demo`) | 384 + 512 + 384 + 384 MB | — | 235, 66, 180, 149 MB (demo, ~350/s, clean stack) | `app` |
 | Spark (local[2]) | 1.5 GB | — | — | `stream` (deferred, [ADR-0016](adr/0016-online-feature-path.md)) |
 
 `core` uses about **1.45 GB** when idle. The full integration suite runs on GitHub's hosted
@@ -543,7 +550,7 @@ RiskPulse/
 │   ├── monitoring/    # PSI/KS, label-based metrics, Prometheus exporters
 │   ├── retraining/    # controller, gates, promotion
 │   └── sagemaker/     # BYOC entry points, deploy scripts
-├── native/            # C++ sources, CMakeLists, generated feature header
+├── native/            # rp_native: C++ engine, pybind11 binding, CMake, C++ tests and bench
 ├── infra/             # docker-compose, Dockerfiles, Terraform, Grafana dashboards
 ├── benchmarks/
 ├── tests/{unit,integration,e2e,chaos}

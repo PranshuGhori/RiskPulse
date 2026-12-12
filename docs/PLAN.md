@@ -22,7 +22,9 @@ biggest risks first**:
 | 2b Independent dataset validation | ✅ ULB done; TabFormer / IEEE-CIS adapters ready, awaiting the user's download |
 | 3 Streaming path end to end | ✅ Done (2026-12-11); Spark T2 deferred (ADR-0016) |
 | 4 TensorFlow models and ensemble | ✅ Done (2026-12-11); ensemble promoted under policy v2; see OI-6, OI-7 |
-| 5–8 | Planned |
+| 5 Native inference engine, policy v3, `make demo` | ✅ Done (2026-12-12); OI-7 closed. Serving API, tracing and hot reload moved to 5b (OI-8) |
+| 5b Serving API (FastAPI), tracing, hot reload | Planned |
+| 6–8 | Planned |
 
 ### Open issues before final completion
 
@@ -32,13 +34,15 @@ of them is claimed as a result anywhere in the docs. Targets that do not exist y
 
 | ID | Area | Status and evidence | Closure criterion | Phase |
 |---|---|---|---|---|
-| OI-1 | **End-to-end latency tail** | At 5,000/s the end-to-end p99 is 842 ms with 2 scorers and 1,037 ms with 1 (p50 35–51 ms). At 2,000/s it is 63 ms. Measured on the 8 GB laptop under swap, with one scorer near its capacity ([BENCHMARKS](BENCHMARKS.md#phase-3-streaming-path)). §11 has no end-to-end p99 target yet. | Fix an end-to-end p99 target in ARCHITECTURE §11. Then measure 5,000/s on a host that is not swapping (CI's 16 GB runner, or the laptop with nothing else running), with the scorer count chosen from the measured per-scorer capacity. | 8 |
+| OI-1 | **End-to-end latency tail** | At 5,000/s the end-to-end p99 is 842 ms with 2 scorers and 1,037 ms with 1 (p50 35–51 ms). At 2,000/s it is 63 ms. Measured on the 8 GB laptop under swap, with one scorer near its capacity ([BENCHMARKS](BENCHMARKS.md#phase-3-streaming-path)). §11 has no end-to-end p99 target yet. | Fix an end-to-end p99 target in ARCHITECTURE §11. Then measure 5,000/s on a host that is not swapping (CI's 16 GB runner, or the laptop with nothing else running), with the scorer count chosen from the measured per-scorer capacity, and with the champion of the time on the native engine (the Phase 3 runs used logreg on Python). | 8 |
 | OI-2 | **T2 feature freshness in real time** | Exact T2 reads were measured only under replays compressed 60–5,400× in time. That compression turns tens of milliseconds of aggregator lag into seconds or minutes of event time. The real-time behaviour is inferred from a model that matched the 60× run, not measured. The most contended run had 3 late events. | Two runs with time compression c ≈ 1, each at least 30 minutes long. The first is a replay at real-time rate; with the default population that is only about 1 transaction/s. The second uses a population large enough that thousands of transactions per second are real time, so freshness is measured under load without compression. Each run reports the exact-read share, the staleness distribution against spec v2's 5–10 s design bound, and the late events. Close it with 0 late events and staleness inside the bound, or explain each departure. | 8 |
 | OI-3 | **Public dataset validation** | ULB done (Phase 2b). The TabFormer and IEEE-CIS adapters are ready but not run: both are manual downloads under their owners' terms, and the project never uses anyone's Kaggle credentials. Both sets stay sealed (ADR-0015). | Once you have downloaded them: `riskpulse external prepare <name> && riskpulse external run <name>`, with the protocol and candidate list frozen before the run, and the run recorded in the evaluation ledger. | when the data is available |
-| OI-4 | **CI verification** | Nothing has been pushed, so CI has run none of the following: the 11 Phase 3 integration tests (parity, duplicate delivery, crash recovery, DLQ, degraded mode, persistence), the TensorFlow unit tests and the coverage gate with them (Phase 4 adds the `deep` extra to the unit job), and the image build. All of them pass locally. | A green CI run on the pushed commit, linked here. | next push |
-| OI-5 | `make demo` | The streaming services run as separate make targets. | A single orchestrated target, once the services have container images. | 5 |
-| OI-6 | **Non-stationary `card_age_days`; threshold stability** | The feature is "days since the card was first seen", which the dataset's start bounds, so its mean drifts upward through the 56 days. That drift is visible from train to validation, not only on test. It makes the autoencoder's 1 % validation threshold produce 28–37 % FPR on test. Through the autoencoder's stacker input, it pushes the champion ensemble to 1.18 % review FPR on test, against a 1 % budget; the decline FPR holds at 0.073 % ([ADR-0018 results](adr/0018-deep-models-ensemble-and-decision-rules.md#results-2026-12-11-appended-after-the-run-the-decisions-above-are-unchanged)). | (1) Feature spec v3 with a stationary card-age feature, for example capped at the burn-in length or a "new card" indicator, through the online Lua path and the parity tests. (2) A threshold-stability gate (realised FPR after a gap of at least a week), fixed in an ADR before it is applied, and only to sealed sets. (3) Re-run selection, then evaluate the frozen choice once on a sealed set (fresh seed). Until then, Phase 6 drift monitoring should alert on the review rate. | 6 (before retraining automation) |
-| OI-7 | **In-process scoring latency with the ensemble champion** | One transaction, including the Redis round trip: p50 2.25 ms, p99 3.66 ms. The §11 target is p50 ≤ 1 ms, p99 ≤ 5 ms, so the p50 is missed; logreg met it at 0.95 ms. Model time is 1.71 ms of that, mostly scikit-learn's per-call overhead on single rows. The serving gate measured only 256-row batches (4.4 ms against its 20 ms limit). The end-to-end benchmarks in BENCHMARKS were taken with logreg and have not been re-run with the ensemble. | The Phase 5 native engine (trees plus dense layers) meets the target with the ensemble, or the miss is reported. Add a single-row latency check to the serving gate by ADR, prospectively. Re-run `bench_stream` with the champion of the time as part of OI-1. | 5 |
+| OI-4 | **CI verification** | Nothing has been pushed, so CI has run none of the following: the 11 Phase 3 integration tests (parity, duplicate delivery, crash recovery, DLQ, degraded mode, persistence), the TensorFlow unit tests and the coverage gate with them (Phase 4 adds the `deep` extra to the unit job), and the image build. Phase 5 adds the native extra to the unit and integration jobs, a C++ sanitizer job, and an image build that compiles `rp_native`. All of them pass locally. | A green CI run on the pushed commit, linked here. | next push |
+| OI-5 | ~~`make demo`~~ **Closed 2026-12-12** | `make demo` runs from a clean state: demo models (27 s) into `data/demo/registry`, the image with `rp_native`, the full stack as the isolated compose project `riskpulse-demo`, and an unseen population streamed at 500/s. Scorer on the native engine for both roles (self-check Δp 1e-15 and 0), T2 and persistence running with no restarts, and a summary from Prometheus. Memory at about 350/s: T2 66 MB, scorer 180 MB, persist 149 MB, simulator 235 MB. | Met. | 5 ✅ |
+| OI-6 | **Non-stationary `card_age_days`; threshold stability** | The feature is "days since the card was first seen", which the dataset's start bounds, so its mean drifts upward through the 56 days. That drift is visible from train to validation, not only on test. It makes the autoencoder's 1 % validation threshold produce 28–37 % FPR on test. Through the autoencoder's stacker input, it pushes the champion ensemble to 1.18 % review FPR on test, against a 1 % budget; the decline FPR holds at 0.073 % ([ADR-0018 results](adr/0018-deep-models-ensemble-and-decision-rules.md#results-2026-12-11-appended-after-the-run-the-decisions-above-are-unchanged)). | (1) Feature spec v3 with a stationary card-age feature, for example capped at the burn-in length or a "new card" indicator, through the online Lua path and the parity tests. (2) ~~A threshold-stability gate, fixed in an ADR before it is applied, and only to sealed sets~~ done: G7 in policy v3 ([ADR-0020](adr/0020-promotion-policy-v3-latency-and-threshold-stability.md), `3-3657b0aef2`), not yet applied to any data. (3) Re-run selection, then evaluate the frozen choice once on a sealed set (fresh seed). Until then, Phase 6 drift monitoring should alert on the review rate. | 6 (before retraining automation) |
+| OI-7 | ~~In-process scoring latency with the ensemble champion~~ **Closed 2026-12-12** | Phase 4: p50 2.25 ms against the 1 ms target. Phase 5 native engine ([ADR-0019](adr/0019-native-inference-engine.md)), 3 runs of `bench_scoring` with the ensemble: one transaction including Redis p50 **0.386 ms** [0.375–0.406], p99 **1.29 ms** [1.22–1.32]; model step 21 µs ([BENCHMARKS](BENCHMARKS.md#phase-5-native-inference-engine-rp_native)). The single-row check is now gate G6 of promotion policy v3 ([ADR-0020](adr/0020-promotion-policy-v3-latency-and-threshold-stability.md)), fixed before any v3 evaluation. The end-to-end re-run with the ensemble moves to OI-1. | Met in every run; G6 by ADR. | 5 ✅ |
+| OI-8 | **Serving API, tracing, hot reload (Phase 5b)** | Deferred from Phase 5 by the Phase 5 brief: FastAPI endpoints, OpenTelemetry through Kafka headers, hot reload of the champion pointer, `models promote` and `rollback` with a CI rollback test, an ONNX Runtime or Treelite reference point. The §11 HTTP target (p99 ≤ 15 ms at 500 requests/s) is unmeasured. | Delivered and measured against §11, or each item explicitly re-scoped by ADR. | 5b |
+| OI-9 | **T2 aggregator memory when replaying a backlog** | Found while building `make demo`: with no checkpoint, T2 starts from the earliest offset. On the development stack's `txn.raw` (5.02M events from several Phase 3 runs and populations), it grew past 256 and then 512 MiB and was killed (exit 137), restarting in a loop. After restarts it restored a checkpoint, but that did not stop the next kill. On a clean topic it uses 66 MB. Phase 3 measured 320–394 MB at 5,000/s. The demo now runs isolated, so it is not affected. | Measure T2's RSS through a full replay of the default dataset. Show memory is bounded by the retention window, or bound it. Make sure a restart cannot fall into the same kill loop. Set the container limit from the measurement. | 6 |
 
 Public-dataset runs are **evaluations of the frozen protocol**, not tuning rounds. Their
 results do not feed back into model choices.
@@ -49,7 +53,7 @@ results do not feed back into model choices.
 |---|---|---|
 | **Replay safety** | Every new state mutation ships with a duplicate-delivery test | [ADR-0006](adr/0006-replay-safety.md) |
 | **Observability** | Every new component exports RED metrics and `build_info`, and appears on a provisioned dashboard before it counts as done | [ADR-0008](adr/0008-observability.md) |
-| **Model versioning and rollback** | From Phase 2 on, every trained model is an immutable bundle with a model card. The file registry (content-hashed bundles, stages, atomic rollback) exists since Phase 2; hot reload in serving lands in Phase 5, automatic rollback in Phase 6 | [ADR-0007](adr/0007-model-versioning-and-rollback.md) |
+| **Model versioning and rollback** | From Phase 2 on, every trained model is an immutable bundle with a model card. The file registry (content-hashed bundles, stages, atomic rollback) exists since Phase 2; hot reload in serving lands in Phase 5b, automatic rollback in Phase 6 | [ADR-0007](adr/0007-model-versioning-and-rollback.md) |
 | **Measured claims** | Every performance number links to a JSON result in `benchmarks/results/` | [BENCHMARKS.md](BENCHMARKS.md) |
 | **CI/CD** | Lint, strict types, unit tests (coverage ≥ 85%), integration tests against live services, image build, CodeQL. Images go to GHCR from `main` and from tags | `.github/workflows/` |
 
@@ -238,24 +242,45 @@ network was trained on simulator data. As built:
 **Not built:** a hashed-merchant embedding (the merchant id is not a spec feature; ADR-0018).
 The SavedModel export moves to Phase 7.
 
-## Phase 5 — Serving: FastAPI, registry, C++ native core
+## Phase 5 — Native inference engine, promotion policy v3, `make demo` ✅
 
-- Model registry (ADR-0007): immutable, content-hashed bundles with model cards (dataset
-  fingerprint, feature-spec version, git SHA, metrics). An atomic `model:champion` pointer,
-  hot reload, an audit log, and `riskpulse models promote|rollback`. A CI test promotes a
-  model, rolls it back, and asserts the previous version is serving.
-- OpenTelemetry tracing with the trace context carried in Kafka headers.
-- FastAPI: `POST /v1/score`, `GET /v1/cards/{id}/transactions`, `GET /v1/models/current`,
-  `/healthz`, `/readyz`, `/metrics`.
-- `rp_native`: feature assembler (vector layout from a header generated from the spec), tree
-  ensemble engine, and dense forward pass. pybind11, with the GIL released for batch calls.
-- Exporters: HistGB to flat node tables, and Keras to a weight blob. Parity tests (Hypothesis)
-  check native against Python against TF.
-- Benchmarks: Python reference against native against ONNX Runtime or Treelite as a
-  reference point; single-row p50/p99 and batch throughput.
+Re-scoped at the start of the phase: the user's brief put C++ inference, numerical parity,
+reproducible benchmarks and the unified demo first. The serving API moved to Phase 5b.
 
-**Exit criteria:** native outputs match the reference within 1e-5, and native latency meets
-its target with a measured speed-up over the Phase 3 baseline.
+**Delivered**
+- `rp_native` ([ADR-0019](adr/0019-native-inference-engine.md)): a C++20 engine for HGB
+  trees, the logreg pipeline, the MLP and autoencoder forward passes, the stacker, and
+  Platt/isotonic calibration. It has a pybind11 binding and is the optional
+  `riskpulse-native` distribution. The engine is compiled from the bundle at load time
+  (checksummed, bounds-checked, fuzzed) and served only after a load-time self-check
+  against the Python reference (`auto | native | python`).
+- Parity contract fixed before measurement, and met on all 557,877 validation rows: trees
+  bit-exact, ensemble max |Δp| 5.2e-5, with every row over 1e-5 explained by the isotonic
+  step. One optimisation (compact nodes, lockstep walks) was verified as a bitwise no-op on
+  outputs.
+- Benchmarks ([BENCHMARKS](BENCHMARKS.md#phase-5-native-inference-engine-rp_native)): C++
+  single-row p99 13.6 µs (target 50 µs); serving call 104× faster than Python; in-process
+  with Redis p50 0.386 ms / p99 1.29 ms over 3 runs, which closes OI-7.
+- Promotion policy v3 ([ADR-0020](adr/0020-promotion-policy-v3-latency-and-threshold-stability.md)):
+  G6 single-transaction latency and G7 threshold stability, fixed before any v3 evaluation
+  and reserved for unburned data (first use: OI-6's fresh-seed run).
+- `make demo` (closes OI-5): demo models in their own registry, the image with the engine
+  compiled in, the full stack as an isolated compose project (`riskpulse-demo`), live scoring
+  of an unseen population, and a summary from Prometheus.
+- CI: native extra in the unit and integration jobs, a sanitizer job for the C++ tests, and
+  an image check that the engine loads.
+
+**Deferred to Phase 5b** (OI-8): FastAPI (`POST /v1/score`, `GET /v1/cards/{id}/transactions`,
+`GET /v1/models/current`, health and readiness endpoints); OpenTelemetry tracing through
+Kafka headers; hot reload of the champion pointer; `riskpulse models promote | rollback`
+with the CI rollback test; an ONNX Runtime or Treelite reference point in the benchmark.
+
+**Re-scoped, with reasons in ADR-0019:** native feature assembly stays in Python and Redis
+Lua. After the engine, Redis plus features are 95 % of the in-process call, and a second
+feature implementation would double the bit-exact parity surface.
+
+**Exit criteria:** native matches the reference within the contract ✅; native latency meets
+its target with a measured speed-up over the Phase 4 baseline ✅ (2.25 → 0.386 ms p50).
 
 ## Phase 6 — Monitoring, drift, automated retraining
 
@@ -331,3 +356,13 @@ link to raw results.
 4. **Performance targets never justify weaker correctness.** Open issues stay on
    the record until they are closed with evidence. Where a target and a correctness property
    conflict, the property wins and the target is reported as missed.
+
+### 2026-12-11 (Phase 5 brief)
+
+5. **Phase 5 focuses on C++ inference optimisation, numerical parity with the Python
+   implementation, reproducible single-transaction and batch benchmarks, and the unified demo
+   command.** The serving API moves to Phase 5b.
+6. **Future promotion criteria include single-transaction latency and threshold stability,
+   established before evaluation on fresh holdout data.** This is ADR-0020 (policy v3). No
+   tuning against previously evaluated test data, and model correctness is never traded for
+   a performance target.

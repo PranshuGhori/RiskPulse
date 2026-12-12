@@ -1,0 +1,19 @@
+[build-system]
+requires = ["scikit-build-core>=0.11", "pybind11>=3.0"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "riskpulse-native"
+version = "0.1.0"
+description = "Native inference engine for RiskPulse model bundles (ADR-0019)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = ["numpy>=2.0"]
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.21"
+cmake.build-type = "Release"
+wheel.packages = ["python/riskpulse_native"]
+sdist.exclude = ["build"]

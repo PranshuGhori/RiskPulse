@@ -1,0 +1,38 @@
+{
+  "base_max_abs_diff": {
+    "autoencoder": 2.2329696758305317e-06,
+    "hgb": 0.0,
+    "mlp": 1.9331900324992546e-07
+  },
+  "base_max_rel_diff": {
+    "autoencoder": 2.474607713493334e-06
+  },
+  "bundle": "9651adeeb0893424",
+  "calibration": "isotonic",
+  "chunks": 9,
+  "decision_flips": 2,
+  "decision_flips_at_threshold": 2,
+  "model": "StackedEnsemble",
+  "nan_mismatch_rows": 0,
+  "passed": true,
+  "prob_max_abs_diff": 5.2474783015820964e-05,
+  "prob_rows_over_tol": 9,
+  "prob_rows_over_tol_explained": 9,
+  "prob_share_within_tol": 0.9999839,
+  "rows": 557877,
+  "score_max_abs_diff": 2.4016230704138053e-07,
+  "tolerances": {
+    "autoencoder_rel": 1e-05,
+    "calibrator_agreement": 1e-12,
+    "probability_abs": 1e-05,
+    "probability_min_share_within": 0.9999,
+    "score_abs": 1e-06
+  },
+  "window": {
+    "days": [
+      28,
+      35
+    ],
+    "name": "valid"
+  }
+}

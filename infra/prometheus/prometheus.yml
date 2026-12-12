@@ -13,7 +13,13 @@ scrape_configs:
   - job_name: riskpulse
     static_configs:
       - targets: ["simulator:9101"]
-        labels: { deployment: container }
+        labels: { deployment: container, service: simulator }
+      - targets: ["scorer:9110"]
+        labels: { deployment: container, service: scorer }
+      - targets: ["t2:9111"]
+        labels: { deployment: container, service: t2-aggregator }
+      - targets: ["persist:9112"]
+        labels: { deployment: container, service: persistence-writer }
       - targets: ["host.docker.internal:9101"]
         labels: { deployment: host, service: simulator }
       # Phase 3 services run on the host in development (make score / t2 / persist).
