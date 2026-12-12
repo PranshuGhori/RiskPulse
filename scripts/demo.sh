@@ -2,9 +2,10 @@
 # `make demo`: the whole streaming system on one machine, from an empty checkout.
 #
 # 1. Demo models: a small simulated population (seed 1001), point-in-time features, and the
-#    model zoo under promotion policy v2, registered into data/demo/registry. Done once;
-#    delete data/demo to redo it. It never touches models/registry or the project's
-#    evaluation ledger (reports/evaluation_ledger.jsonl).
+#    model zoo under promotion policy v2, registered into data/demo/<feature spec>/registry.
+#    Done once per feature spec; delete that directory to redo it. A registry is reused only
+#    if `riskpulse models check` says this code can serve it. It never touches the project's
+#    registries or evaluation ledger (reports/evaluation_ledger.jsonl).
 # 2. The service image, with the rp_native engine compiled in (ADR-0019).
 # 3. The stack, as its own compose project (riskpulse-demo) with its own volumes, so a demo
 #    always starts from empty topics and state and never touches the development stack's
@@ -22,7 +23,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-demo_dir="${DEMO_DIR:-data/demo}"
+spec="$(uv run python -c 'from riskpulse.features.spec import FEATURE_SPEC_VERSION as v; print(v)')"
+demo_dir="${DEMO_DIR:-data/demo/$spec}"  # per feature spec: an older spec's demo is kept
 customers="${DEMO_CUSTOMERS:-5000}"
 rate="${DEMO_RATE:-500}"
 wait_s="${DEMO_WAIT:-300}"
@@ -66,6 +68,12 @@ if [[ -n "$("${dev[@]}" "${profiles[@]}" ps -q 2>/dev/null)" ]]; then
   exit 1
 fi
 
+if [[ -f "$demo_dir/registry/registry.json" ]] &&
+  ! uv run riskpulse models check --registry "$demo_dir/registry" >/dev/null; then
+  echo "$demo_dir/registry cannot be served by this code (riskpulse models check);" >&2
+  echo "set DEMO_DIR to a new directory, or move this one aside." >&2
+  exit 1
+fi
 if [[ ! -f "$demo_dir/registry/registry.json" ]]; then
   step "1/4 Demo models: $customers customers, 56 days, seed 1001 -> $demo_dir/registry"
   uv run --extra ml riskpulse sim generate -c configs/simulator/default.yaml \

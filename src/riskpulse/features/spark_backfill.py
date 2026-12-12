@@ -39,6 +39,7 @@ from riskpulse.features.backfill import (
     MANIFEST_FILE,
     META_SCHEMA,
     OUTPUT_SCHEMA,
+    refuse_other_spec,
 )
 from riskpulse.features.partitioned import (
     CARD_COLS,
@@ -155,6 +156,7 @@ def spark_backfill(
     start_ms = int(
         datetime.fromisoformat(src["config"]["start_date"]).replace(tzinfo=UTC).timestamp() * 1000
     )
+    refuse_other_spec(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     staging = out_dir / STAGING
     if staging.exists():

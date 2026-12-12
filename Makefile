@@ -6,6 +6,11 @@ COMPOSE    := docker compose -f infra/docker-compose.yml
 PROFILE    ?= core
 SIM_CONFIG ?= configs/simulator/default.yaml
 SIM_NAME   := $(basename $(notdir $(SIM_CONFIG)))
+# Feature spec v3 (ADR-0022). Backfills and registries are kept per spec: a spec-v2 backfill
+# in data/features/default and the v2 registry in models/registry stay as they were.
+SPEC       ?= v3
+FEATURES   ?= data/features/default-$(SPEC)
+REGISTRY   ?= models/registry-$(SPEC)
 
 .PHONY: help
 help: ## Show this help
@@ -84,16 +89,16 @@ bench: ## Phase 1 benchmarks (needs make up); JSON results go to benchmarks/resu
 	uv run python benchmarks/bench_simulator.py --kafka localhost:9092
 
 .PHONY: features
-features: ## Backfill point-in-time features for the default dataset
-	uv run riskpulse features backfill data/sim/default -o data/features/default
+features: ## Backfill point-in-time features for the default dataset into $(FEATURES)
+	uv run riskpulse features backfill data/sim/default -o $(FEATURES)
 
 .PHONY: models
-models: ## Phase 4 run (policy v2, default dataset): zoo + TF models + ensemble (reports/phase4/simulator)
-	uv run riskpulse train baselines data/features/default --policy 2 --deep --report-dir reports/phase4/simulator
+models: ## Phase 4 protocol (policy v2) on $(FEATURES); writes reports/phase4/simulator-$(SPEC), not the spec-v2 record
+	uv run riskpulse train baselines $(FEATURES) --policy 2 --deep --report-dir reports/phase4/simulator-$(SPEC) --registry models/phase4-$(SPEC)
 
 .PHONY: baselines
-baselines: ## Train, decide (ADR-0015), then evaluate the baseline zoo (writes reports/phase3/simulator)
-	uv run riskpulse train baselines data/features/default --policy 2 --report-dir reports/phase3/simulator
+baselines: ## Phase 3 protocol (policy v2) on $(FEATURES); writes reports/phase3/simulator-$(SPEC), not the spec-v2 record
+	uv run riskpulse train baselines $(FEATURES) --policy 2 --report-dir reports/phase3/simulator-$(SPEC) --registry models/phase3-$(SPEC)
 
 .PHONY: external-ulb
 external-ulb: ## Phase 2b: fetch ULB from OpenML (pinned hash) and run the protocol
@@ -103,7 +108,7 @@ external-ulb: ## Phase 2b: fetch ULB from OpenML (pinned hash) and run the proto
 .PHONY: bench-ml
 bench-ml: ## Component benchmarks: feature engine and model inference
 	uv run python benchmarks/bench_features.py --dataset data/sim/default --days 14
-	uv run python benchmarks/bench_models.py --features data/features/default
+	uv run python benchmarks/bench_models.py --features $(FEATURES)
 
 # ---------------------------------------------------------------- phase 3: streaming
 .PHONY: t2
@@ -111,8 +116,8 @@ t2: ## Run the T2 snapshot aggregator (ADR-0016); metrics on :9111
 	RISKPULSE_OBSERVABILITY__METRICS_PORT=9111 uv run riskpulse stream t2
 
 .PHONY: score
-score: ## Run a scoring worker (ADR-0017); metrics on :9110 (one per process: SCORER_PORT=...)
-	RISKPULSE_OBSERVABILITY__METRICS_PORT=$${SCORER_PORT:-9110} uv run riskpulse stream score
+score: models-check ## Run a scoring worker on $(REGISTRY) (ADR-0017); metrics on :9110 (SCORER_PORT=...)
+	RISKPULSE_OBSERVABILITY__METRICS_PORT=$${SCORER_PORT:-9110} uv run riskpulse stream score --registry $(REGISTRY)
 
 .PHONY: persist
 persist: ## Run the Cassandra persistence writer; metrics on :9112 (needs the cassandra service)
@@ -164,6 +169,27 @@ alerts-test: ## Validate the Prometheus config and unit-test the alert rules (AD
 drift-report: ## Offline drift report: make drift-report FEATURES=... DAYS=a:b REFERENCE=c:d [BY=7]
 	uv run riskpulse monitor drift $(FEATURES) --days $(DAYS) --reference $(REFERENCE) --by $(or $(BY),1) --out reports/drift/$(notdir $(FEATURES))-$(subst :,-,$(DAYS)).json
 
+.PHONY: drift-experiment
+drift-experiment: ## Phase 6b: the pre-registered drift experiment (ADR-0027), data to report (~1 h)
+	uv run --extra ml riskpulse experiment drift
+
+.PHONY: label-audit
+label-audit: ## OI-13: label maturity and incomplete-label bias of the fresh-v3 run (ADR-0025)
+	uv run --extra ml --extra deep riskpulse train label-audit data/features/fresh-v3 --report-dir reports/phase6/fresh-v3 --out reports/phase6b/label-audit
+
+.PHONY: guard
+guard: ## Bake guard: automatic rollback of a breaching new champion (ADR-0026); metrics on :9113
+	RISKPULSE_OBSERVABILITY__METRICS_PORT=$${GUARD_PORT:-9113} uv run riskpulse models guard --registry $(REGISTRY)
+
+.PHONY: dev-registry
+dev-registry: ## Spec-v3 dev registry: the controller's bootstrap on the exp6b control arm (ADR-0026/0027)
+	uv run --extra ml riskpulse retrain step data/features/exp6b-control --as-of-day 91 --strategy static --registry $(REGISTRY)
+	uv run riskpulse models check --registry $(REGISTRY)
+
+.PHONY: models-check
+models-check: ## Can this code serve REGISTRY? (champion, degraded, rollback target; exit 1 if not)
+	uv run riskpulse models check --registry $(REGISTRY)
+
 .PHONY: native-test
 native-test: ## C++ tests (incl. 20k fuzzed blobs) under AddressSanitizer + UBSan
 	$(CMAKE) -S native -B build/native-asan -DRP_BUILD_PYTHON=OFF -DRP_BUILD_TOOLS=ON -DRP_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug
@@ -172,11 +198,11 @@ native-test: ## C++ tests (incl. 20k fuzzed blobs) under AddressSanitizer + UBSa
 
 .PHONY: parity
 parity: ## Native vs Python on every validation row of BUNDLE (reports/phase5/parity)
-	uv run riskpulse models parity $(BUNDLE) data/features/default -o reports/phase5/parity/$(BUNDLE).json
+	uv run riskpulse models parity $(BUNDLE) $(FEATURES) --registry $(REGISTRY) -o reports/phase5/parity/$(BUNDLE).json
 
 .PHONY: bench-inference
 bench-inference: native-tools ## Component benchmark: Python vs native vs standalone C++ (ADR-0019 §6)
-	uv run python benchmarks/bench_inference.py --features data/features/default
+	uv run python benchmarks/bench_inference.py --features $(FEATURES) --registry $(REGISTRY)
 
 # ---------------------------------------------------------------- demo
 .PHONY: demo

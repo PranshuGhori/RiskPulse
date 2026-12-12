@@ -1,0 +1,185 @@
+{
+  "diagnostic": "post-hoc, not pre-registered",
+  "rows": [
+    {
+      "day": 98,
+      "status": "passed",
+      "rows": 200000,
+      "ratios": {
+        "review": 1.2862,
+        "decline": 1.1033
+      },
+      "flags": {
+        "review": {
+          "new": 3105,
+          "ref": 2414
+        },
+        "decline": {
+          "new": 619,
+          "ref": 561
+        }
+      },
+      "reason": "200000 rows within the band"
+    },
+    {
+      "day": 105,
+      "status": "passed",
+      "rows": 200000,
+      "ratios": {
+        "review": 0.7177,
+        "decline": 0.9894
+      },
+      "flags": {
+        "review": {
+          "new": 1548,
+          "ref": 2157
+        },
+        "decline": {
+          "new": 467,
+          "ref": 472
+        }
+      },
+      "reason": "200000 rows within the band"
+    },
+    {
+      "day": 112,
+      "status": "passed",
+      "rows": 200000,
+      "ratios": {
+        "review": 1.1001,
+        "decline": 1.0199
+      },
+      "flags": {
+        "review": {
+          "new": 2154,
+          "ref": 1958
+        },
+        "decline": {
+          "new": 563,
+          "ref": 552
+        }
+      },
+      "reason": "200000 rows within the band"
+    },
+    {
+      "day": 119,
+      "status": "passed",
+      "rows": 200000,
+      "ratios": {
+        "review": 1.0183,
+        "decline": 0.942
+      },
+      "flags": {
+        "review": {
+          "new": 2115,
+          "ref": 2077
+        },
+        "decline": {
+          "new": 503,
+          "ref": 534
+        }
+      },
+      "reason": "200000 rows within the band"
+    },
+    {
+      "day": 126,
+      "status": "passed",
+      "rows": 200000,
+      "ratios": {
+        "review": 1.0194,
+        "decline": 1.0458
+      },
+      "flags": {
+        "review": {
+          "new": 1998,
+          "ref": 1960
+        },
+        "decline": {
+          "new": 547,
+          "ref": 523
+        }
+      },
+      "reason": "200000 rows within the band"
+    },
+    {
+      "day": 133,
+      "status": "passed",
+      "rows": 200000,
+      "ratios": {
+        "review": 1.1269,
+        "decline": 1.0213
+      },
+      "flags": {
+        "review": {
+          "new": 2344,
+          "ref": 2080
+        },
+        "decline": {
+          "new": 623,
+          "ref": 610
+        }
+      },
+      "reason": "200000 rows within the band"
+    },
+    {
+      "day": 140,
+      "status": "passed",
+      "rows": 200000,
+      "ratios": {
+        "review": 1.2009,
+        "decline": 1.0369
+      },
+      "flags": {
+        "review": {
+          "new": 2402,
+          "ref": 2000
+        },
+        "decline": {
+          "new": 590,
+          "ref": 569
+        }
+      },
+      "reason": "200000 rows within the band"
+    },
+    {
+      "day": 147,
+      "status": "passed",
+      "rows": 200000,
+      "ratios": {
+        "review": 1.3013,
+        "decline": 1.1629
+      },
+      "flags": {
+        "review": {
+          "new": 2608,
+          "ref": 2004
+        },
+        "decline": {
+          "new": 649,
+          "ref": 558
+        }
+      },
+      "reason": "200000 rows within the band"
+    },
+    {
+      "day": 154,
+      "status": "passed",
+      "rows": 200000,
+      "ratios": {
+        "review": 1.1384,
+        "decline": 0.9527
+      },
+      "flags": {
+        "review": {
+          "new": 2228,
+          "ref": 1957
+        },
+        "decline": {
+          "new": 443,
+          "ref": 465
+        }
+      },
+      "reason": "200000 rows within the band"
+    }
+  ]
+}

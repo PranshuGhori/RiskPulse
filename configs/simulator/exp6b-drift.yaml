@@ -1,0 +1,24 @@
+# Phase 6b drift experiment, drift arm (ADR-0027). Pre-registered before generation.
+# Identical to exp6b-control.yaml until day 98, then:
+#   days 98-111  benign drift: holiday spending (+25 % amounts, +30 % online). Inputs shift,
+#                fraud does not: a good controller should not lose quality here.
+#   day 112+     harmful drift: mimicry fraud, absent until now, starts at 3x the default
+#                rate. No model trained before it has seen the type.
+name: exp6b-drift
+seed: 20261213
+start_date: 2026-01-05
+days: 161
+population:
+  n_customers: 50000
+  n_merchants: 8000
+scenarios:
+  mimicry:
+    rate_per_10k: 2.4
+    report_prob: 0.85
+    active_from_day: 112
+drift:
+  - name: holiday_season
+    start_day: 98
+    end_day: 112
+    spend_multiplier: 1.25
+    ecom_multiplier: 1.3

@@ -26,5 +26,8 @@
 | [0022](0022-feature-spec-v3-stationary-card-history.md) | Feature spec v3: no features that grow with observation time | accepted |
 | [0023](0023-spark-batch-backfill.md) | Spark batch backfill, entity-partitioned, bit-identical to the reference | accepted |
 | [0024](0024-fresh-holdout-evaluation-under-policy-v3.md) | Fresh-holdout evaluation under policy v3 (pre-registration and results) | accepted |
+| [0025](0025-operator-observable-labels-and-label-maturity.md) | Operator-observable labels stay primary; label maturity and incomplete labels measured (OI-13) | accepted |
+| [0026](0026-retraining-controller-and-automatic-rollback.md) | Retraining controller, bake guard and automatic rollback | accepted |
+| [0027](0027-controlled-drift-experiment.md) | Controlled drift experiment for the retraining controller (pre-registration and results) | accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md).

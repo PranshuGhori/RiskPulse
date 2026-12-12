@@ -21,14 +21,27 @@ their consumers.
 Promotion and rollback only rewrite ``registry.json`` (write to a temp file, then
 ``os.replace``, which is atomic on POSIX), so a crash cannot leave a half-updated pointer.
 Rollback is a pointer flip to the previous champion: no retraining, no file copies.
+
+**Several writers (ADR-0026).** The retraining controller, the bake guard and an operator
+can all move the pointer. Every read-modify-write holds an exclusive ``flock`` on
+``.lock``, and pointer moves can be made conditional on the champion the caller saw
+(``expected_champion``), so a guard can never roll back a champion it was not watching.
+Rollback refuses a target from another feature spec: the scorers could not load it.
+
+**Bake state.** Promoting a champion opens a bake (``state["bake"]``): the new champion,
+the one it replaced, and a status the guard moves to ``passed`` or ``rolled_back``. A
+rollback never opens a bake, so the guard cannot roll back a rollback.
 """
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
 import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -53,6 +66,14 @@ class Stage(StrEnum):
 
 class RegistryError(RuntimeError):
     pass
+
+
+class RegistryConflictError(RegistryError):
+    """The champion changed since the caller looked; nothing was written."""
+
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +121,23 @@ class Registry:
     def _commit(self, state: dict[str, Any]) -> None:
         _atomic_write_json(self._path, state)
 
+    @contextmanager
+    def _locked(self) -> Iterator[dict[str, Any]]:
+        """Exclusive read-modify-write of ``registry.json`` across processes."""
+        with (self.root / ".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            try:
+                yield self._state()
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+
+    @staticmethod
+    def _check_expected(state: dict[str, Any], expected: str | None, *, given: bool) -> None:
+        if given and state.get("champion") != expected:
+            raise RegistryConflictError(
+                f"champion is {state.get('champion')}, caller expected {expected}"
+            )
+
     # ------------------------------------------------------------------ bundles
     def register(self, scorer: Any, card: dict[str, Any]) -> Bundle:
         """Persist ``scorer`` with its model card. Idempotent for identical bytes."""
@@ -127,9 +165,9 @@ class Registry:
                 for p in staging.iterdir():
                     p.unlink()
                 staging.rmdir()
-        state = self._state()
-        state["stages"].setdefault(bundle_id, Stage.CANDIDATE.value)
-        self._commit(state)
+        with self._locked() as state:
+            state["stages"].setdefault(bundle_id, Stage.CANDIDATE.value)
+            self._commit(state)
         return Bundle(bundle_id, final, full_card)
 
     def get(self, bundle_id: str) -> Bundle:
@@ -161,59 +199,122 @@ class Registry:
     def degraded(self) -> str | None:
         return self._state().get("degraded")
 
-    def promote(self, bundle_id: str, stage: Stage, *, reason: str = "") -> None:
-        self.get(bundle_id)  # must exist
-        state = self._state()
-        event: dict[str, str | None] = {
-            "at": datetime.now(UTC).isoformat(timespec="seconds"),
-            "bundle_id": bundle_id,
-            "stage": stage.value,
-            "reason": reason,
-        }
-        if stage is Stage.CHAMPION:
-            previous: str | None = state.get("champion")
-            if previous == bundle_id:
-                return
-            if previous:
-                state["stages"][previous] = Stage.CANDIDATE.value
-                state.setdefault("champion_history", []).append(previous)
-            state["champion"] = bundle_id
-            event["previous"] = previous
-        if stage is Stage.DEGRADED:
-            prev_degraded: str | None = state.get("degraded")
-            if prev_degraded == bundle_id:
-                return
-            if prev_degraded:
-                state["stages"][prev_degraded] = Stage.CANDIDATE.value
-            state["degraded"] = bundle_id
-            event["previous"] = prev_degraded
-        state["stages"][bundle_id] = stage.value
-        state["history"].append(event)
-        self._commit(state)
+    def bake(self) -> dict[str, Any] | None:
+        """The open or last bake (ADR-0026), or None if no champion was ever promoted."""
+        b: dict[str, Any] | None = self._state().get("bake")
+        return b
 
-    def rollback(self, *, reason: str) -> str:
-        """Restore the previous champion. Returns the bundle now serving."""
-        state = self._state()
-        history: list[str] = state.get("champion_history", [])
-        current = state.get("champion")
-        if not history:
-            raise RegistryError("no previous champion to roll back to")
-        restored = history.pop()
-        if current:
-            state["stages"][current] = Stage.CANDIDATE.value
-        state["champion"] = restored
-        state["stages"][restored] = Stage.CHAMPION.value
-        state["history"].append(
-            {
-                "at": datetime.now(UTC).isoformat(timespec="seconds"),
-                "bundle_id": restored,
-                "stage": Stage.CHAMPION.value,
-                "reason": f"rollback: {reason}",
-                "previous": current,
+    def promote(
+        self,
+        bundle_id: str,
+        stage: Stage,
+        *,
+        reason: str = "",
+        expected_champion: str | None = None,
+        check_expected: bool = False,
+    ) -> None:
+        """Move ``bundle_id`` to ``stage``. With ``check_expected``, only if the champion is
+        still ``expected_champion`` (else :class:`RegistryConflictError`, nothing written)."""
+        self.get(bundle_id)  # must exist
+        with self._locked() as state:
+            self._check_expected(state, expected_champion, given=check_expected)
+            event: dict[str, str | None] = {
+                "at": _now(),
+                "bundle_id": bundle_id,
+                "stage": stage.value,
+                "reason": reason,
             }
-        )
-        self._commit(state)
-        return restored
+            if stage is Stage.CHAMPION:
+                previous: str | None = state.get("champion")
+                if previous == bundle_id:
+                    return
+                if previous:
+                    state["stages"][previous] = Stage.CANDIDATE.value
+                    state.setdefault("champion_history", []).append(previous)
+                state["champion"] = bundle_id
+                event["previous"] = previous
+                state["bake"] = {
+                    "bundle_id": bundle_id,
+                    "against": previous,
+                    "status": "baking" if previous else "passed",
+                    "opened_at": event["at"],
+                    "reason": "first champion: nothing to compare with" if not previous else "",
+                }
+            if stage is Stage.DEGRADED:
+                prev_degraded: str | None = state.get("degraded")
+                if prev_degraded == bundle_id:
+                    return
+                if prev_degraded:
+                    state["stages"][prev_degraded] = Stage.CANDIDATE.value
+                state["degraded"] = bundle_id
+                event["previous"] = prev_degraded
+            state["stages"][bundle_id] = stage.value
+            state["history"].append(event)
+            self._commit(state)
+
+    def rollback(
+        self,
+        *,
+        reason: str,
+        expected_champion: str | None = None,
+        check_expected: bool = False,
+        expected_spec: str = FEATURE_SPEC_VERSION,
+    ) -> str:
+        """Restore the previous champion. Returns the bundle now serving.
+
+        Refuses (nothing written) when there is no previous champion, when the champion is
+        not ``expected_champion`` (with ``check_expected``), or when the previous champion
+        was built for another feature spec, which the scorers could not load.
+        """
+        with self._locked() as state:
+            self._check_expected(state, expected_champion, given=check_expected)
+            history: list[str] = state.get("champion_history", [])
+            current = state.get("champion")
+            if not history:
+                raise RegistryError("no previous champion to roll back to")
+            restored = history[-1]
+            spec = self.get(restored).card.get("feature_spec_version")
+            if spec != expected_spec:
+                raise RegistryError(
+                    f"previous champion {restored} expects feature spec {spec}, serving needs "
+                    f"{expected_spec}: rollback refused"
+                )
+            history.pop()
+            if current:
+                state["stages"][current] = Stage.CANDIDATE.value
+            state["champion"] = restored
+            state["stages"][restored] = Stage.CHAMPION.value
+            at = _now()
+            state["history"].append(
+                {
+                    "at": at,
+                    "bundle_id": restored,
+                    "stage": Stage.CHAMPION.value,
+                    "reason": f"rollback: {reason}",
+                    "previous": current,
+                }
+            )
+            bake = state.get("bake")
+            if bake and bake.get("bundle_id") == current and bake.get("status") == "baking":
+                bake.update(status="rolled_back", closed_at=at, reason=reason)
+            self._commit(state)
+            return restored
+
+    def close_bake(self, bundle_id: str, *, evidence: dict[str, Any]) -> bool:
+        """Mark ``bundle_id``'s bake passed. False if it is no longer the baking champion."""
+        with self._locked() as state:
+            bake = state.get("bake")
+            if not bake or bake.get("bundle_id") != bundle_id or bake.get("status") != "baking":
+                return False
+            if state.get("champion") != bundle_id:
+                return False
+            at = _now()
+            bake.update(status="passed", closed_at=at, evidence=evidence)
+            state["history"].append(
+                {"at": at, "bundle_id": bundle_id, "stage": "bake_passed", "reason": "guard"}
+            )
+            self._commit(state)
+            return True
 
     def history(self) -> list[dict[str, Any]]:
         h: list[dict[str, Any]] = self._state()["history"]

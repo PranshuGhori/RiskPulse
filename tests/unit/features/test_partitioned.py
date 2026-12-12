@@ -85,3 +85,22 @@ def test_compare_backfills_detects_a_one_ulp_change_and_reordering(
     order = compare_backfills(features_dir, variant("order", swapped))
     assert not order["identical"]
     assert order["columns"]["txn_id"]["rows_differing"] == 2
+
+
+def test_backfill_refuses_to_replace_another_specs_output(
+    features_dir: Path, tmp_path: Path
+) -> None:
+    import json
+    import shutil
+
+    from riskpulse.features.backfill import MANIFEST_FILE, backfill
+
+    out = tmp_path / "old"
+    shutil.copytree(features_dir, out)
+    man = json.loads((out / MANIFEST_FILE).read_text())
+    man["feature_spec_version"] = "2-old"
+    (out / MANIFEST_FILE).write_text(json.dumps(man))
+    before = (out / "features.parquet").read_bytes()
+    with pytest.raises(FileExistsError, match="spec 2-old"):
+        backfill(features_dir.parent / "sim", out)
+    assert (out / "features.parquet").read_bytes() == before  # untouched

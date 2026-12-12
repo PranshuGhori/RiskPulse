@@ -1,0 +1,9 @@
+3d22901b408cb30757e473b87aea4f262dab744a76aa95587d3605cbeff4de94  docs/adr/0027-controlled-drift-experiment.md
+1d1058804a55b61e1fc2cf2547b30e471f906c4afe41005b3b7312f52c76f6d8  docs/adr/0026-retraining-controller-and-automatic-rollback.md
+a5068e315fa92e04dd56dee015400d414bf9beca0580cfd7e234a50202a924cd  configs/simulator/exp6b-control.yaml
+b34b0f90ed2300473d685531300d7e140b2da711146d260ba92bfa2bd48604d5  configs/simulator/exp6b-drift.yaml
+cda699ae42f736aa48694d12600703eb29925526169d431ffe04b1e3b7036343  src/riskpulse/retraining/drift_experiment.py
+011fc9bd03124d0caeca9afdb2c9219f14429b7be26a5a610b18f103092835d3  src/riskpulse/retraining/controller.py
+4270d284e5fc49396bb38ea2c1fc50b0613198b1e4dc352106892b547f40412e  src/riskpulse/retraining/canary.py
+4f9bd9b643cb5d5b4fb0fb4df7b2f02974ccf6787317e9c26f7c07b442d1385c  src/riskpulse/retraining/faults.py
+# recorded 2026-12-12T03:29:44Z, before data/sim/exp6b-* or data/features/exp6b-* existed

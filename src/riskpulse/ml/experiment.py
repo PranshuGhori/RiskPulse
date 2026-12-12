@@ -645,33 +645,12 @@ def run_experiment(
         for role, model_name in roles:
             if model_name is None:
                 continue
-            card = {
-                "model": model_name,
-                "role": role,
-                "feature_spec_version": FEATURE_SPEC_VERSION,
-                "features": list(scorers[model_name].features),
-                "dataset": fman["dataset"],
-                "dataset_fingerprint": fman["dataset_fingerprint"],
-                "split": asdict(cfg.split),
-                "selection": results[model_name]["selection"],
-                "calibration": results[model_name]["calibration"]["method"],
-                "thresholds": scorers[model_name].thresholds,
-                "promotion_policy": policy_version(policy),
-                "decision": promotion[role],
-                "test_metrics": results[model_name]["test"]["ranking_eventual"],
-                "riskpulse_version": __version__,
-                "sklearn_version": sklearn.__version__,
-                "decision_policy": (
-                    scorers[model_name].policy.to_dict()  # type: ignore[union-attr]
-                    if scorers[model_name].policy is not None
-                    else None
-                ),
-            }
-            if cfg.deep:
-                card["tensorflow_version_trained_with"] = metadata.version("tensorflow")
-            card["reference_profile"] = _reference_profile(
-                scorers[model_name], splits["valid"], cfg.split.valid_days
-            )
+            card = bundle_card(
+                name=model_name, role=role, scorer=scorers[model_name],
+                result=results[model_name], fman=fman, split=cfg.split, policy=policy,
+                decision=promotion[role], valid=splits["valid"], deep=cfg.deep,
+                test_metrics=results[model_name]["test"]["ranking_eventual"],
+            )  # fmt: skip
             bundle = reg.register(scorers[model_name], card)
             stage = Stage.CHAMPION if role == "champion" else Stage.DEGRADED
             reg.promote(bundle.bundle_id, stage, reason=f"ADR-0015 {promotion[role]['kind']}")
@@ -947,6 +926,150 @@ def rerun_novelty(
     (report_dir / "REPORT.md").write_text(render_markdown(r), "utf-8")
     out: dict[str, Any] = r["ablations"]["novelty"]
     return out
+
+
+def bundle_card(
+    *,
+    name: str,
+    role: str,
+    scorer: Scorer,
+    result: dict[str, Any],
+    fman: dict[str, Any],
+    split: TemporalSplit,
+    policy: PromotionPolicy,
+    decision: dict[str, Any],
+    valid: SplitData,
+    deep: bool,
+    test_metrics: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """The model card registered with a bundle (lineage, decision, drift reference)."""
+    card: dict[str, Any] = {
+        "model": name,
+        "role": role,
+        "feature_spec_version": FEATURE_SPEC_VERSION,
+        "features": list(scorer.features),
+        "dataset": fman["dataset"],
+        "dataset_fingerprint": fman["dataset_fingerprint"],
+        "split": asdict(split),
+        "selection": result["selection"],
+        "calibration": result["calibration"]["method"],
+        "thresholds": scorer.thresholds,
+        "promotion_policy": policy_version(policy),
+        "decision": decision,
+        "test_metrics": test_metrics,
+        "riskpulse_version": __version__,
+        "sklearn_version": sklearn.__version__,
+        "decision_policy": scorer.policy.to_dict() if scorer.policy is not None else None,
+    }
+    if deep:
+        card["tensorflow_version_trained_with"] = metadata.version("tensorflow")
+    card["reference_profile"] = _reference_profile(scorer, valid, split.valid_days)
+    return card
+
+
+def train_candidates(
+    splits: dict[str, SplitData], cfg: ExperimentConfig, families: tuple[str, ...]
+) -> tuple[dict[str, Scorer], dict[str, Any]]:
+    """Select, fit and calibrate ``families`` exactly as a full run does (no test window).
+
+    With ``hgb`` among them, the degraded-mode model ``hgb_t0`` is trained too, from the
+    selected HGB configuration. ``ensemble`` needs ``hgb``, ``mlp`` and ``autoencoder``.
+    """
+    candidates = _candidates(cfg)
+    scorers: dict[str, Scorer] = {}
+    results: dict[str, Any] = {}
+    for fam in families:
+        if fam == "ensemble":
+            continue
+        model, sel = _select(fam, candidates[fam], splits)
+        scorers[fam], cal = _calibrate(model, splits["valid"])
+        results[fam] = {"selection": sel, "calibration": cal}
+    if "ensemble" in families:
+        _add_ensemble(scorers, results, splits["valid"])
+    if "hgb" in families:
+        tiers = _tier_ablations(results["hgb"]["selection"]["params"], splits, cfg)
+        scorer, sel, cal = tiers["hgb_t0"]
+        scorers["hgb_t0"], results["hgb_t0"] = scorer, {"selection": sel, "calibration": cal}
+    return scorers, results
+
+
+def decide_promotion(
+    scorers: dict[str, Scorer],
+    splits: dict[str, SplitData],
+    reg: Registry | None,
+    policy: PromotionPolicy,
+) -> tuple[Decision, Decision, dict[str, Any]]:
+    """ADR-0015/ADR-0020 decision on validation and the stability window (no test)."""
+    return _decide(scorers, splits["valid"], reg, policy=policy, stability=splits.get("stability"))
+
+
+def split_of(r: dict[str, Any]) -> TemporalSplit:
+    """The :class:`TemporalSplit` a report recorded."""
+    sp = r["split"]
+    return TemporalSplit(
+        tuple(sp["train_days"]),
+        tuple(sp["valid_days"]),
+        tuple(sp["test_days"]),
+        int(sp["label_cutoff_day"]),
+        tuple(sp["stability_days"]) if sp.get("stability_days") else None,
+    )
+
+
+def rebuild_scorers(
+    features_dir: Path, report_dir: Path, names: tuple[str, ...], splits: dict[str, SplitData]
+) -> dict[str, Scorer]:
+    """Retrain a report's selected models from its recorded configurations (ADR-0025).
+
+    Training is deterministic, so this reproduces the models a run judged without storing
+    them. Proof, not trust: every rebuilt candidate must reproduce the run's recorded G7
+    stability FPRs exactly, and the ensemble its stacker coefficients, or this raises.
+    ``splits`` must be the run's own (``load_splits`` with its split and config).
+    """
+    r: dict[str, Any] = json.loads((report_dir / "metrics.json").read_text("utf-8"))
+    fman = load_features_manifest(features_dir)
+    if (fman["dataset_fingerprint"], FEATURE_SPEC_VERSION) != (
+        r["dataset_fingerprint"],
+        r["feature_spec_version"],
+    ):
+        raise RuntimeError("features or feature spec differ from the report's")
+    c = r["config"]
+    cfg = ExperimentConfig(
+        split=split_of(r), seed=int(c["seed"]), n_jobs=int(c["n_jobs"]),
+        deep=bool(c["deep"]), policy_major=int(c["policy_major"]),
+    )  # fmt: skip
+    candidates = _candidates(cfg)
+    need = set(names) | ({"hgb", "mlp", "autoencoder"} if "ensemble" in names else set())
+    scorers: dict[str, Scorer] = {}
+    for fam in sorted(need - {"ensemble"}):
+        params = r["models"][fam]["selection"]["params"]
+        options = [o for o in candidates[fam] if o[0] == params]
+        if len(options) != 1:
+            raise RuntimeError(f"{fam}: recorded params {params} are not in the candidate grid")
+        model = options[0][1]()
+        _fit(model, splits["train"], splits["train"].y_asof)
+        scorers[fam], _ = _calibrate(model, splits["valid"])
+        log.info("rebuilt", model=fam, params=params)
+    if "ensemble" in names:
+        results: dict[str, Any] = {}
+        _add_ensemble(scorers, results, splits["valid"])
+        recorded = r["models"]["ensemble"]["selection"]["stacker_coefficients"]
+        got = results["ensemble"]["selection"]["stacker_coefficients"]
+        if got != recorded:
+            raise RuntimeError(f"rebuilt stacker differs from the report's: {got} != {recorded}")
+    decision = json.loads((report_dir / "DECISION.json").read_text("utf-8"))
+    recorded_rows = decision["champion"]["details"]["candidates"]
+    policy = cfg.policy
+    for n in names:
+        scorers[n].single_threaded()
+        want = recorded_rows[n]["serving"]["G7_threshold_stability"]
+        got_g7 = stability_check(scorers[n], splits["stability"], policy)
+        for key in ("review_fpr", "decline_fpr"):
+            if got_g7[key] != want[key]:
+                raise RuntimeError(
+                    f"rebuilt {n} differs from the recorded run: G7 {key} "
+                    f"{got_g7[key]} != {want[key]}"
+                )
+    return {n: scorers[n] for n in names}
 
 
 def render_markdown(r: dict[str, Any]) -> str:

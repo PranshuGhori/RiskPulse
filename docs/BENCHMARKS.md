@@ -425,3 +425,50 @@ training days 14–20 with seed 20261212, window of 50,000 rows pre-filled, 32 f
   - the counts are updated with one `bincount` across all columns.
 - **What remains** is about 1 µs of throughput per row, and at most a 0.4 ms delay to the
   next poll once every 256 rows. `riskpulse_scorer_stage_seconds{stage="drift"}` exposes it.
+
+## Phase 6b: retraining controller, rollback, drift experiment
+
+All measured on the 8 GB M3 laptop (macOS 26.6), with Docker idle except where noted. Each
+number is a single run unless *n* is given, so treat the times as indicative.
+
+**Drift experiment** (`make drift-experiment`, [ADR-0027](adr/0027-controlled-drift-experiment.md)):
+2,254 s (37 min 37 s) wall time, 346 % CPU.
+
+| step | time |
+|---|---|
+| generate one arm (12.83M transactions, 161 days) | 47 s |
+| backfill one arm (reference backfill) | about 8 min |
+| bootstrap (train 2 families, select, calibrate, judge, register) | 51 s (once; cached for the other strategies, 12–13 s) |
+| a retrain (`retrain step` with a fired trigger): train 2 families, shadow check, judge | 43–53 s (n = 18, scheduled) |
+| the same retrain, training reused from the cache (triggered strategy, same day) | 13–14 s (n = 5) |
+| a decision with no trigger (load the window, PSI, label metrics) | 2.9–3.5 s |
+| a strategy's 10 decisions, scheduled / triggered / static | 407–433 s / 37–90 s / 80–98 s |
+| fault injection, 7 bakes of up to 200,000 rows | 4 s in total |
+
+Artifacts: 1.1 GB of features and 0.6 GB of transactions per arm, under `data/` (not
+committed). 16 MB of registries under `models/exp6b/`.
+
+**Bake guard, rows to a verdict.**
+- **Gross faults** (permuted features; thresholds ×0.25, ×0.5, ×0.8) breach at the first
+  check point, 50,000 rows. At this population's rate (about 79,700 transactions a day,
+  50,000 customers) that is about 15 hours of traffic, so a busier deployment decides
+  sooner in wall time.
+- **Faults within the band** pass after the full 200,000-row bake.
+- **Legitimate retrains** (post-hoc, 9 challengers) all pass, with ratios between 0.72 and
+  1.30.
+- **Caveat:** the paired check re-scores every row with the previous champion. That doubles
+  scoring work in the guard process only, never on the scoring path.
+
+**Hot reload.** Load and self-check of the champion and degraded pair from
+`models/registry-v3` (native engine for both): **106 ms median, 122 ms p90, 134 ms max**
+(n = 15, warm imports).
+- A scorer polls the pointer every `--reload-every` seconds (default 2), between batches,
+  so a promotion or rollback is served within about 2.1 s plus one batch.
+- The old pair keeps serving if the load fails (unit-tested with a corrupted bundle).
+- The live test (`tests/integration/test_rollback.py`) checks that the scorer follows; it
+  does not time that path.
+
+**Label audit** (`make label-audit`, [ADR-0025](adr/0025-operator-observable-labels-and-label-maturity.md)):
+139 s to rebuild and verify the five fresh-v3 candidates and write the audit.
+
+**Spark:** not re-measured in Phase 6b. The Phase 6 numbers above stand (OI-14).

@@ -1,0 +1,1820 @@
+{
+  "adr": "0025",
+  "source_report": "reports/phase6/fresh-v3",
+  "dataset_fingerprint": "af7d6df30c662c5bf0bb692c21501e8bc0b8c509fdba46692d5fed451f922fba",
+  "split": {
+    "train_days": [
+      7,
+      35
+    ],
+    "valid_days": [
+      35,
+      42
+    ],
+    "test_days": [
+      63,
+      77
+    ],
+    "label_cutoff_day": 63,
+    "stability_days": [
+      49,
+      56
+    ]
+  },
+  "label_cutoff_ms": 1773014400000,
+  "budgets": {
+    "review": 0.01,
+    "decline": 0.001
+  },
+  "ratio_max": 1.25,
+  "horizons_days": [
+    7.0,
+    14.0,
+    30.0
+  ],
+  "rebuilt_and_verified": [
+    "logreg",
+    "random_forest",
+    "hgb",
+    "mlp",
+    "ensemble"
+  ],
+  "ledger": {
+    "at": "2026-12-12T03:12:33.202385+00:00",
+    "set": "af7d6df30c662c5bf0bb692c21501e8bc0b8c509fdba46692d5fed451f922fba:test_days=[63, 77]",
+    "already_burned": true,
+    "bundles": {},
+    "policy_version": "3-3657b0aef2",
+    "feature_spec_version": "3-7939b9d7da",
+    "decision": null,
+    "decided_at": null,
+    "note": "OI-13 label-completeness audit (ADR-0025); decides nothing"
+  },
+  "models": {
+    "logreg": {
+      "windows": {
+        "valid": {
+          "rows": 556427,
+          "label_age_at_asof": {
+            "min_days": 21.0,
+            "max_days": 28.0
+          },
+          "maturity_asof": 0.98661,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1042,
+              "median_days": 4.756,
+              "share_known_by_day": {
+                "1": 0.00096,
+                "3": 0.19578,
+                "5": 0.53839,
+                "7": 0.69578,
+                "14": 0.92802,
+                "21": 0.98369,
+                "30": 0.9952,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 78,
+              "median_days": 5.193,
+              "share_known_by_day": {
+                "1": 0.0,
+                "3": 0.21795,
+                "5": 0.47436,
+                "7": 0.74359,
+                "14": 0.9359,
+                "21": 0.98718,
+                "30": 1.0,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.89365
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.0099996,
+              "horizon_7d": 0.0104995,
+              "horizon_14d": 0.0100921,
+              "horizon_30d": 0.0099836,
+              "eventual": 0.0099747,
+              "truth": 0.0097738
+            },
+            "decline": {
+              "asof": 0.0009994,
+              "horizon_7d": 0.0014542,
+              "horizon_14d": 0.0010785,
+              "horizon_30d": 0.0009832,
+              "eventual": 0.0009742,
+              "truth": 0.0007942
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 6522,
+              "operator_false_positives": 5553,
+              "legitimate": 5427,
+              "fraud_labelled_later": 14,
+              "fraud_never_reported": 112,
+              "shares": {
+                "legitimate": 0.9773,
+                "fraud_labelled_later": 0.0025,
+                "fraud_never_reported": 0.0202
+              },
+              "operator_fpr": 0.0099996,
+              "fpr_without_immature": 0.0099746,
+              "fpr_without_any_fraud": 0.0097751,
+              "friendly_labelled_flagged": 0
+            },
+            "decline": {
+              "flagged": 1416,
+              "operator_false_positives": 555,
+              "legitimate": 441,
+              "fraud_labelled_later": 14,
+              "fraud_never_reported": 100,
+              "shares": {
+                "legitimate": 0.7946,
+                "fraud_labelled_later": 0.0252,
+                "fraud_never_reported": 0.1802
+              },
+              "operator_fpr": 0.0009994,
+              "fpr_without_immature": 0.0009742,
+              "fpr_without_any_fraud": 0.0007943,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        },
+        "stability": {
+          "rows": 555130,
+          "label_age_at_asof": {
+            "min_days": 7.0,
+            "max_days": 14.0
+          },
+          "maturity_asof": 0.87088,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1027,
+              "median_days": 5.023,
+              "share_known_by_day": {
+                "1": 0.01947,
+                "3": 0.25511,
+                "5": 0.49659,
+                "7": 0.67673,
+                "14": 0.93087,
+                "21": 0.99221,
+                "30": 0.99611,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 65,
+              "median_days": 5.092,
+              "share_known_by_day": {
+                "1": 0.03077,
+                "3": 0.21538,
+                "5": 0.47692,
+                "7": 0.64615,
+                "14": 0.89231,
+                "21": 0.98462,
+                "30": 0.98462,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8036
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.0110109,
+              "horizon_7d": 0.011362,
+              "horizon_14d": 0.0109129,
+              "horizon_30d": 0.0108006,
+              "eventual": 0.0107935,
+              "truth": 0.01038
+            },
+            "decline": {
+              "asof": 0.0015031,
+              "horizon_7d": 0.0018399,
+              "horizon_14d": 0.0014149,
+              "horizon_30d": 0.0013086,
+              "eventual": 0.0013014,
+              "truth": 0.0008992
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 6957,
+              "operator_false_positives": 6102,
+              "legitimate": 5746,
+              "fraud_labelled_later": 122,
+              "fraud_never_reported": 234,
+              "shares": {
+                "legitimate": 0.9417,
+                "fraud_labelled_later": 0.02,
+                "fraud_never_reported": 0.0383
+              },
+              "operator_fpr": 0.0110109,
+              "fpr_without_immature": 0.0107932,
+              "fpr_without_any_fraud": 0.0103755,
+              "friendly_labelled_flagged": 3
+            },
+            "decline": {
+              "flagged": 1627,
+              "operator_false_positives": 833,
+              "legitimate": 497,
+              "fraud_labelled_later": 112,
+              "fraud_never_reported": 224,
+              "shares": {
+                "legitimate": 0.5966,
+                "fraud_labelled_later": 0.1345,
+                "fraud_never_reported": 0.2689
+              },
+              "operator_fpr": 0.0015031,
+              "fpr_without_immature": 0.0013013,
+              "fpr_without_any_fraud": 0.0008974,
+              "friendly_labelled_flagged": 1
+            }
+          }
+        },
+        "test": {
+          "rows": 1111431,
+          "label_age_at_asof": null,
+          "maturity_asof": 1.0,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 2310,
+              "median_days": 5.548,
+              "share_known_by_day": {
+                "1": 0.01472,
+                "3": 0.20779,
+                "5": 0.43853,
+                "7": 0.60563,
+                "14": 0.91039,
+                "21": 0.97229,
+                "30": 0.99567,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 122,
+              "median_days": 4.84,
+              "share_known_by_day": {
+                "1": 0.02459,
+                "3": 0.22951,
+                "5": 0.5082,
+                "7": 0.67213,
+                "14": 0.92623,
+                "21": 0.98361,
+                "30": 0.9918,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8046
+          },
+          "fpr": {
+            "review": {
+              "horizon_7d": 0.0122411,
+              "horizon_14d": 0.0116605,
+              "horizon_30d": 0.0114967,
+              "eventual": 0.0114887,
+              "truth": 0.0110062
+            },
+            "decline": {
+              "horizon_7d": 0.0020163,
+              "horizon_14d": 0.0014857,
+              "horizon_30d": 0.0013291,
+              "eventual": 0.0013237,
+              "truth": 0.0008461
+            }
+          },
+          "decomposition": {
+            "view": "eventual",
+            "review": {
+              "flagged": 14887,
+              "operator_false_positives": 12741,
+              "legitimate": 12195,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 546,
+              "shares": {
+                "legitimate": 0.9571,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.0429
+              },
+              "operator_fpr": 0.0114887,
+              "fpr_without_immature": 0.0114887,
+              "fpr_without_any_fraud": 0.011002,
+              "friendly_labelled_flagged": 6
+            },
+            "decline": {
+              "flagged": 3411,
+              "operator_false_positives": 1468,
+              "legitimate": 938,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 530,
+              "shares": {
+                "legitimate": 0.639,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.361
+              },
+              "operator_fpr": 0.0013237,
+              "fpr_without_immature": 0.0013237,
+              "fpr_without_any_fraud": 0.0008462,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        }
+      },
+      "g7_views": {
+        "review": {
+          "asof": {
+            "stability_fpr": 0.0110109,
+            "valid_fpr": 0.0099996,
+            "ratio_to_budget": 1.1011,
+            "ratio_to_valid": 1.1011
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.011362,
+            "valid_fpr": 0.0104995,
+            "ratio_to_budget": 1.1362,
+            "ratio_to_valid": 1.0821
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0109129,
+            "valid_fpr": 0.0100921,
+            "ratio_to_budget": 1.0913,
+            "ratio_to_valid": 1.0813
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.0108006,
+            "valid_fpr": 0.0099836,
+            "ratio_to_budget": 1.0801,
+            "ratio_to_valid": 1.0818
+          },
+          "eventual": {
+            "stability_fpr": 0.0107935,
+            "valid_fpr": 0.0099747,
+            "ratio_to_budget": 1.0793,
+            "ratio_to_valid": 1.0821
+          },
+          "truth": {
+            "stability_fpr": 0.01038,
+            "valid_fpr": 0.0097738,
+            "ratio_to_budget": 1.038,
+            "ratio_to_valid": 1.062
+          }
+        },
+        "decline": {
+          "asof": {
+            "stability_fpr": 0.0015031,
+            "valid_fpr": 0.0009994,
+            "ratio_to_budget": 1.5031,
+            "ratio_to_valid": 1.504
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.0018399,
+            "valid_fpr": 0.0014542,
+            "ratio_to_budget": 1.8399,
+            "ratio_to_valid": 1.2652
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0014149,
+            "valid_fpr": 0.0010785,
+            "ratio_to_budget": 1.4149,
+            "ratio_to_valid": 1.3119
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.0013086,
+            "valid_fpr": 0.0009832,
+            "ratio_to_budget": 1.3086,
+            "ratio_to_valid": 1.331
+          },
+          "eventual": {
+            "stability_fpr": 0.0013014,
+            "valid_fpr": 0.0009742,
+            "ratio_to_budget": 1.3014,
+            "ratio_to_valid": 1.3359
+          },
+          "truth": {
+            "stability_fpr": 0.0008992,
+            "valid_fpr": 0.0007942,
+            "ratio_to_budget": 0.8992,
+            "ratio_to_valid": 1.1322
+          }
+        }
+      }
+    },
+    "random_forest": {
+      "windows": {
+        "valid": {
+          "rows": 556427,
+          "label_age_at_asof": {
+            "min_days": 21.0,
+            "max_days": 28.0
+          },
+          "maturity_asof": 0.98661,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1042,
+              "median_days": 4.756,
+              "share_known_by_day": {
+                "1": 0.00096,
+                "3": 0.19578,
+                "5": 0.53839,
+                "7": 0.69578,
+                "14": 0.92802,
+                "21": 0.98369,
+                "30": 0.9952,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 78,
+              "median_days": 5.193,
+              "share_known_by_day": {
+                "1": 0.0,
+                "3": 0.21795,
+                "5": 0.47436,
+                "7": 0.74359,
+                "14": 0.9359,
+                "21": 0.98718,
+                "30": 1.0,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.89365
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.0092631,
+              "horizon_7d": 0.0097814,
+              "horizon_14d": 0.0093646,
+              "horizon_30d": 0.0092471,
+              "eventual": 0.0092381,
+              "truth": 0.0090264
+            },
+            "decline": {
+              "asof": 0.0007293,
+              "horizon_7d": 0.0012004,
+              "horizon_14d": 0.0008138,
+              "horizon_30d": 0.0007131,
+              "eventual": 0.0007059,
+              "truth": 0.0005187
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 6135,
+              "operator_false_positives": 5144,
+              "legitimate": 5010,
+              "fraud_labelled_later": 14,
+              "fraud_never_reported": 120,
+              "shares": {
+                "legitimate": 0.974,
+                "fraud_labelled_later": 0.0027,
+                "fraud_never_reported": 0.0233
+              },
+              "operator_fpr": 0.0092631,
+              "fpr_without_immature": 0.0092381,
+              "fpr_without_any_fraud": 0.009024,
+              "friendly_labelled_flagged": 2
+            },
+            "decline": {
+              "flagged": 1297,
+              "operator_false_positives": 405,
+              "legitimate": 288,
+              "fraud_labelled_later": 13,
+              "fraud_never_reported": 104,
+              "shares": {
+                "legitimate": 0.7111,
+                "fraud_labelled_later": 0.0321,
+                "fraud_never_reported": 0.2568
+              },
+              "operator_fpr": 0.0007293,
+              "fpr_without_immature": 0.0007059,
+              "fpr_without_any_fraud": 0.0005187,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        },
+        "stability": {
+          "rows": 555130,
+          "label_age_at_asof": {
+            "min_days": 7.0,
+            "max_days": 14.0
+          },
+          "maturity_asof": 0.87088,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1027,
+              "median_days": 5.023,
+              "share_known_by_day": {
+                "1": 0.01947,
+                "3": 0.25511,
+                "5": 0.49659,
+                "7": 0.67673,
+                "14": 0.93087,
+                "21": 0.99221,
+                "30": 0.99611,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 65,
+              "median_days": 5.092,
+              "share_known_by_day": {
+                "1": 0.03077,
+                "3": 0.21538,
+                "5": 0.47692,
+                "7": 0.64615,
+                "14": 0.89231,
+                "21": 0.98462,
+                "30": 0.98462,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8036
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.009699,
+              "horizon_7d": 0.010056,
+              "horizon_14d": 0.0096027,
+              "horizon_30d": 0.0094902,
+              "eventual": 0.0094831,
+              "truth": 0.0090566
+            },
+            "decline": {
+              "asof": 0.0011964,
+              "horizon_7d": 0.0015278,
+              "horizon_14d": 0.0011045,
+              "horizon_30d": 0.0009963,
+              "eventual": 0.0009891,
+              "truth": 0.000585
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 6248,
+              "operator_false_positives": 5375,
+              "legitimate": 5014,
+              "fraud_labelled_later": 121,
+              "fraud_never_reported": 240,
+              "shares": {
+                "legitimate": 0.9328,
+                "fraud_labelled_later": 0.0225,
+                "fraud_never_reported": 0.0447
+              },
+              "operator_fpr": 0.009699,
+              "fpr_without_immature": 0.0094828,
+              "fpr_without_any_fraud": 0.0090538,
+              "friendly_labelled_flagged": 2
+            },
+            "decline": {
+              "flagged": 1459,
+              "operator_false_positives": 663,
+              "legitimate": 324,
+              "fraud_labelled_later": 115,
+              "fraud_never_reported": 224,
+              "shares": {
+                "legitimate": 0.4887,
+                "fraud_labelled_later": 0.1735,
+                "fraud_never_reported": 0.3379
+              },
+              "operator_fpr": 0.0011964,
+              "fpr_without_immature": 0.0009891,
+              "fpr_without_any_fraud": 0.000585,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        },
+        "test": {
+          "rows": 1111431,
+          "label_age_at_asof": null,
+          "maturity_asof": 1.0,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 2310,
+              "median_days": 5.548,
+              "share_known_by_day": {
+                "1": 0.01472,
+                "3": 0.20779,
+                "5": 0.43853,
+                "7": 0.60563,
+                "14": 0.91039,
+                "21": 0.97229,
+                "30": 0.99567,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 122,
+              "median_days": 4.84,
+              "share_known_by_day": {
+                "1": 0.02459,
+                "3": 0.22951,
+                "5": 0.5082,
+                "7": 0.67213,
+                "14": 0.92623,
+                "21": 0.98361,
+                "30": 0.9918,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8046
+          },
+          "fpr": {
+            "review": {
+              "horizon_7d": 0.0101284,
+              "horizon_14d": 0.0095338,
+              "horizon_30d": 0.0093687,
+              "eventual": 0.0093598,
+              "truth": 0.0088638
+            },
+            "decline": {
+              "horizon_7d": 0.0016676,
+              "horizon_14d": 0.0011179,
+              "horizon_30d": 0.0009621,
+              "eventual": 0.0009549,
+              "truth": 0.0004673
+            }
+          },
+          "decomposition": {
+            "view": "eventual",
+            "review": {
+              "flagged": 12580,
+              "operator_false_positives": 10380,
+              "legitimate": 9823,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 557,
+              "shares": {
+                "legitimate": 0.9463,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.0537
+              },
+              "operator_fpr": 0.0093598,
+              "fpr_without_immature": 0.0093598,
+              "fpr_without_any_fraud": 0.008862,
+              "friendly_labelled_flagged": 3
+            },
+            "decline": {
+              "flagged": 3059,
+              "operator_false_positives": 1059,
+              "legitimate": 518,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 541,
+              "shares": {
+                "legitimate": 0.4891,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.5109
+              },
+              "operator_fpr": 0.0009549,
+              "fpr_without_immature": 0.0009549,
+              "fpr_without_any_fraud": 0.0004673,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        }
+      },
+      "g7_views": {
+        "review": {
+          "asof": {
+            "stability_fpr": 0.009699,
+            "valid_fpr": 0.0092631,
+            "ratio_to_budget": 0.9699,
+            "ratio_to_valid": 1.0471
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.010056,
+            "valid_fpr": 0.0097814,
+            "ratio_to_budget": 1.0056,
+            "ratio_to_valid": 1.0281
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0096027,
+            "valid_fpr": 0.0093646,
+            "ratio_to_budget": 0.9603,
+            "ratio_to_valid": 1.0254
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.0094902,
+            "valid_fpr": 0.0092471,
+            "ratio_to_budget": 0.949,
+            "ratio_to_valid": 1.0263
+          },
+          "eventual": {
+            "stability_fpr": 0.0094831,
+            "valid_fpr": 0.0092381,
+            "ratio_to_budget": 0.9483,
+            "ratio_to_valid": 1.0265
+          },
+          "truth": {
+            "stability_fpr": 0.0090566,
+            "valid_fpr": 0.0090264,
+            "ratio_to_budget": 0.9057,
+            "ratio_to_valid": 1.0033
+          }
+        },
+        "decline": {
+          "asof": {
+            "stability_fpr": 0.0011964,
+            "valid_fpr": 0.0007293,
+            "ratio_to_budget": 1.1964,
+            "ratio_to_valid": 1.6405
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.0015278,
+            "valid_fpr": 0.0012004,
+            "ratio_to_budget": 1.5278,
+            "ratio_to_valid": 1.2727
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0011045,
+            "valid_fpr": 0.0008138,
+            "ratio_to_budget": 1.1045,
+            "ratio_to_valid": 1.3572
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.0009963,
+            "valid_fpr": 0.0007131,
+            "ratio_to_budget": 0.9963,
+            "ratio_to_valid": 1.3971
+          },
+          "eventual": {
+            "stability_fpr": 0.0009891,
+            "valid_fpr": 0.0007059,
+            "ratio_to_budget": 0.9891,
+            "ratio_to_valid": 1.4012
+          },
+          "truth": {
+            "stability_fpr": 0.000585,
+            "valid_fpr": 0.0005187,
+            "ratio_to_budget": 0.585,
+            "ratio_to_valid": 1.1278
+          }
+        }
+      }
+    },
+    "hgb": {
+      "windows": {
+        "valid": {
+          "rows": 556427,
+          "label_age_at_asof": {
+            "min_days": 21.0,
+            "max_days": 28.0
+          },
+          "maturity_asof": 0.98661,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1042,
+              "median_days": 4.756,
+              "share_known_by_day": {
+                "1": 0.00096,
+                "3": 0.19578,
+                "5": 0.53839,
+                "7": 0.69578,
+                "14": 0.92802,
+                "21": 0.98369,
+                "30": 0.9952,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 78,
+              "median_days": 5.193,
+              "share_known_by_day": {
+                "1": 0.0,
+                "3": 0.21795,
+                "5": 0.47436,
+                "7": 0.74359,
+                "14": 0.9359,
+                "21": 0.98718,
+                "30": 1.0,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.89365
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.0087247,
+              "horizon_7d": 0.0092487,
+              "horizon_14d": 0.0088299,
+              "horizon_30d": 0.0087086,
+              "eventual": 0.0086997,
+              "truth": 0.0084843
+            },
+            "decline": {
+              "asof": 0.0008031,
+              "horizon_7d": 0.0012994,
+              "horizon_14d": 0.0008985,
+              "horizon_30d": 0.0007869,
+              "eventual": 0.0007779,
+              "truth": 0.0005727
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 5840,
+              "operator_false_positives": 4845,
+              "legitimate": 4709,
+              "fraud_labelled_later": 14,
+              "fraud_never_reported": 122,
+              "shares": {
+                "legitimate": 0.9719,
+                "fraud_labelled_later": 0.0029,
+                "fraud_never_reported": 0.0252
+              },
+              "operator_fpr": 0.0087247,
+              "fpr_without_immature": 0.0086997,
+              "fpr_without_any_fraud": 0.0084819,
+              "friendly_labelled_flagged": 2
+            },
+            "decline": {
+              "flagged": 1374,
+              "operator_false_positives": 446,
+              "legitimate": 318,
+              "fraud_labelled_later": 14,
+              "fraud_never_reported": 114,
+              "shares": {
+                "legitimate": 0.713,
+                "fraud_labelled_later": 0.0314,
+                "fraud_never_reported": 0.2556
+              },
+              "operator_fpr": 0.0008031,
+              "fpr_without_immature": 0.0007779,
+              "fpr_without_any_fraud": 0.0005728,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        },
+        "stability": {
+          "rows": 555130,
+          "label_age_at_asof": {
+            "min_days": 7.0,
+            "max_days": 14.0
+          },
+          "maturity_asof": 0.87088,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1027,
+              "median_days": 5.023,
+              "share_known_by_day": {
+                "1": 0.01947,
+                "3": 0.25511,
+                "5": 0.49659,
+                "7": 0.67673,
+                "14": 0.93087,
+                "21": 0.99221,
+                "30": 0.99611,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 65,
+              "median_days": 5.092,
+              "share_known_by_day": {
+                "1": 0.03077,
+                "3": 0.21538,
+                "5": 0.47692,
+                "7": 0.64615,
+                "14": 0.89231,
+                "21": 0.98462,
+                "30": 0.98462,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8036
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.0095457,
+              "horizon_7d": 0.0099099,
+              "horizon_14d": 0.0094565,
+              "horizon_30d": 0.0093386,
+              "eventual": 0.0093315,
+              "truth": 0.0088905
+            },
+            "decline": {
+              "asof": 0.0012144,
+              "horizon_7d": 0.0015657,
+              "horizon_14d": 0.0011279,
+              "horizon_30d": 0.0010162,
+              "eventual": 0.001009,
+              "truth": 0.000576
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 6182,
+              "operator_false_positives": 5290,
+              "legitimate": 4922,
+              "fraud_labelled_later": 120,
+              "fraud_never_reported": 248,
+              "shares": {
+                "legitimate": 0.9304,
+                "fraud_labelled_later": 0.0227,
+                "fraud_never_reported": 0.0469
+              },
+              "operator_fpr": 0.0095457,
+              "fpr_without_immature": 0.0093312,
+              "fpr_without_any_fraud": 0.0088877,
+              "friendly_labelled_flagged": 2
+            },
+            "decline": {
+              "flagged": 1520,
+              "operator_false_positives": 673,
+              "legitimate": 319,
+              "fraud_labelled_later": 114,
+              "fraud_never_reported": 240,
+              "shares": {
+                "legitimate": 0.474,
+                "fraud_labelled_later": 0.1694,
+                "fraud_never_reported": 0.3566
+              },
+              "operator_fpr": 0.0012144,
+              "fpr_without_immature": 0.0010089,
+              "fpr_without_any_fraud": 0.000576,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        },
+        "test": {
+          "rows": 1111431,
+          "label_age_at_asof": null,
+          "maturity_asof": 1.0,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 2310,
+              "median_days": 5.548,
+              "share_known_by_day": {
+                "1": 0.01472,
+                "3": 0.20779,
+                "5": 0.43853,
+                "7": 0.60563,
+                "14": 0.91039,
+                "21": 0.97229,
+                "30": 0.99567,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 122,
+              "median_days": 4.84,
+              "share_known_by_day": {
+                "1": 0.02459,
+                "3": 0.22951,
+                "5": 0.5082,
+                "7": 0.67213,
+                "14": 0.92623,
+                "21": 0.98361,
+                "30": 0.9918,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8046
+          },
+          "fpr": {
+            "review": {
+              "horizon_7d": 0.0104969,
+              "horizon_14d": 0.0098908,
+              "horizon_30d": 0.0097177,
+              "eventual": 0.0097088,
+              "truth": 0.0092147
+            },
+            "decline": {
+              "horizon_7d": 0.0018136,
+              "horizon_14d": 0.0012351,
+              "horizon_30d": 0.0010658,
+              "eventual": 0.0010577,
+              "truth": 0.0005746
+            }
+          },
+          "decomposition": {
+            "view": "eventual",
+            "review": {
+              "flagged": 13024,
+              "operator_false_positives": 10767,
+              "legitimate": 10212,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 555,
+              "shares": {
+                "legitimate": 0.9485,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.0515
+              },
+              "operator_fpr": 0.0097088,
+              "fpr_without_immature": 0.0097088,
+              "fpr_without_any_fraud": 0.009213,
+              "friendly_labelled_flagged": 3
+            },
+            "decline": {
+              "flagged": 3318,
+              "operator_false_positives": 1173,
+              "legitimate": 637,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 536,
+              "shares": {
+                "legitimate": 0.5431,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.4569
+              },
+              "operator_fpr": 0.0010577,
+              "fpr_without_immature": 0.0010577,
+              "fpr_without_any_fraud": 0.0005747,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        }
+      },
+      "g7_views": {
+        "review": {
+          "asof": {
+            "stability_fpr": 0.0095457,
+            "valid_fpr": 0.0087247,
+            "ratio_to_budget": 0.9546,
+            "ratio_to_valid": 1.0941
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.0099099,
+            "valid_fpr": 0.0092487,
+            "ratio_to_budget": 0.991,
+            "ratio_to_valid": 1.0715
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0094565,
+            "valid_fpr": 0.0088299,
+            "ratio_to_budget": 0.9456,
+            "ratio_to_valid": 1.071
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.0093386,
+            "valid_fpr": 0.0087086,
+            "ratio_to_budget": 0.9339,
+            "ratio_to_valid": 1.0723
+          },
+          "eventual": {
+            "stability_fpr": 0.0093315,
+            "valid_fpr": 0.0086997,
+            "ratio_to_budget": 0.9331,
+            "ratio_to_valid": 1.0726
+          },
+          "truth": {
+            "stability_fpr": 0.0088905,
+            "valid_fpr": 0.0084843,
+            "ratio_to_budget": 0.8891,
+            "ratio_to_valid": 1.0479
+          }
+        },
+        "decline": {
+          "asof": {
+            "stability_fpr": 0.0012144,
+            "valid_fpr": 0.0008031,
+            "ratio_to_budget": 1.2144,
+            "ratio_to_valid": 1.5121
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.0015657,
+            "valid_fpr": 0.0012994,
+            "ratio_to_budget": 1.5657,
+            "ratio_to_valid": 1.2049
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0011279,
+            "valid_fpr": 0.0008985,
+            "ratio_to_budget": 1.1279,
+            "ratio_to_valid": 1.2553
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.0010162,
+            "valid_fpr": 0.0007869,
+            "ratio_to_budget": 1.0162,
+            "ratio_to_valid": 1.2914
+          },
+          "eventual": {
+            "stability_fpr": 0.001009,
+            "valid_fpr": 0.0007779,
+            "ratio_to_budget": 1.009,
+            "ratio_to_valid": 1.2971
+          },
+          "truth": {
+            "stability_fpr": 0.000576,
+            "valid_fpr": 0.0005727,
+            "ratio_to_budget": 0.576,
+            "ratio_to_valid": 1.0058
+          }
+        }
+      }
+    },
+    "mlp": {
+      "windows": {
+        "valid": {
+          "rows": 556427,
+          "label_age_at_asof": {
+            "min_days": 21.0,
+            "max_days": 28.0
+          },
+          "maturity_asof": 0.98661,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1042,
+              "median_days": 4.756,
+              "share_known_by_day": {
+                "1": 0.00096,
+                "3": 0.19578,
+                "5": 0.53839,
+                "7": 0.69578,
+                "14": 0.92802,
+                "21": 0.98369,
+                "30": 0.9952,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 78,
+              "median_days": 5.193,
+              "share_known_by_day": {
+                "1": 0.0,
+                "3": 0.21795,
+                "5": 0.47436,
+                "7": 0.74359,
+                "14": 0.9359,
+                "21": 0.98718,
+                "30": 1.0,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.89365
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.0099996,
+              "horizon_7d": 0.0105229,
+              "horizon_14d": 0.0101011,
+              "horizon_30d": 0.0099836,
+              "eventual": 0.0099747,
+              "truth": 0.009763
+            },
+            "decline": {
+              "asof": 0.0009994,
+              "horizon_7d": 0.001492,
+              "horizon_14d": 0.0010857,
+              "horizon_30d": 0.0009832,
+              "eventual": 0.0009742,
+              "truth": 0.0007726
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 6560,
+              "operator_false_positives": 5553,
+              "legitimate": 5419,
+              "fraud_labelled_later": 14,
+              "fraud_never_reported": 120,
+              "shares": {
+                "legitimate": 0.9759,
+                "fraud_labelled_later": 0.0025,
+                "fraud_never_reported": 0.0216
+              },
+              "operator_fpr": 0.0099996,
+              "fpr_without_immature": 0.0099746,
+              "fpr_without_any_fraud": 0.0097607,
+              "friendly_labelled_flagged": 2
+            },
+            "decline": {
+              "flagged": 1501,
+              "operator_false_positives": 555,
+              "legitimate": 429,
+              "fraud_labelled_later": 14,
+              "fraud_never_reported": 112,
+              "shares": {
+                "legitimate": 0.773,
+                "fraud_labelled_later": 0.0252,
+                "fraud_never_reported": 0.2018
+              },
+              "operator_fpr": 0.0009994,
+              "fpr_without_immature": 0.0009742,
+              "fpr_without_any_fraud": 0.0007727,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        },
+        "stability": {
+          "rows": 555130,
+          "label_age_at_asof": {
+            "min_days": 7.0,
+            "max_days": 14.0
+          },
+          "maturity_asof": 0.87088,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1027,
+              "median_days": 5.023,
+              "share_known_by_day": {
+                "1": 0.01947,
+                "3": 0.25511,
+                "5": 0.49659,
+                "7": 0.67673,
+                "14": 0.93087,
+                "21": 0.99221,
+                "30": 0.99611,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 65,
+              "median_days": 5.092,
+              "share_known_by_day": {
+                "1": 0.03077,
+                "3": 0.21538,
+                "5": 0.47692,
+                "7": 0.64615,
+                "14": 0.89231,
+                "21": 0.98462,
+                "30": 0.98462,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8036
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.0115107,
+              "horizon_7d": 0.0118724,
+              "horizon_14d": 0.0114146,
+              "horizon_30d": 0.011297,
+              "eventual": 0.0112898,
+              "truth": 0.0108513
+            },
+            "decline": {
+              "asof": 0.0014941,
+              "horizon_7d": 0.0018399,
+              "horizon_14d": 0.0013968,
+              "horizon_30d": 0.0012833,
+              "eventual": 0.0012761,
+              "truth": 0.0008558
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 7270,
+              "operator_false_positives": 6379,
+              "legitimate": 6007,
+              "fraud_labelled_later": 124,
+              "fraud_never_reported": 248,
+              "shares": {
+                "legitimate": 0.9417,
+                "fraud_labelled_later": 0.0194,
+                "fraud_never_reported": 0.0389
+              },
+              "operator_fpr": 0.0115107,
+              "fpr_without_immature": 0.0112895,
+              "fpr_without_any_fraud": 0.0108468,
+              "friendly_labelled_flagged": 3
+            },
+            "decline": {
+              "flagged": 1676,
+              "operator_false_positives": 828,
+              "legitimate": 473,
+              "fraud_labelled_later": 121,
+              "fraud_never_reported": 234,
+              "shares": {
+                "legitimate": 0.5713,
+                "fraud_labelled_later": 0.1461,
+                "fraud_never_reported": 0.2826
+              },
+              "operator_fpr": 0.0014941,
+              "fpr_without_immature": 0.0012761,
+              "fpr_without_any_fraud": 0.0008541,
+              "friendly_labelled_flagged": 1
+            }
+          }
+        },
+        "test": {
+          "rows": 1111431,
+          "label_age_at_asof": null,
+          "maturity_asof": 1.0,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 2310,
+              "median_days": 5.548,
+              "share_known_by_day": {
+                "1": 0.01472,
+                "3": 0.20779,
+                "5": 0.43853,
+                "7": 0.60563,
+                "14": 0.91039,
+                "21": 0.97229,
+                "30": 0.99567,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 122,
+              "median_days": 4.84,
+              "share_known_by_day": {
+                "1": 0.02459,
+                "3": 0.22951,
+                "5": 0.5082,
+                "7": 0.67213,
+                "14": 0.92623,
+                "21": 0.98361,
+                "30": 0.9918,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8046
+          },
+          "fpr": {
+            "review": {
+              "horizon_7d": 0.0134213,
+              "horizon_14d": 0.0128109,
+              "horizon_30d": 0.0126365,
+              "eventual": 0.0126276,
+              "truth": 0.0121365
+            },
+            "decline": {
+              "horizon_7d": 0.0022758,
+              "horizon_14d": 0.0016913,
+              "horizon_30d": 0.0015266,
+              "eventual": 0.0015176,
+              "truth": 0.001022
+            }
+          },
+          "decomposition": {
+            "view": "eventual",
+            "review": {
+              "flagged": 16278,
+              "operator_false_positives": 14004,
+              "legitimate": 13448,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 556,
+              "shares": {
+                "legitimate": 0.9603,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.0397
+              },
+              "operator_fpr": 0.0126276,
+              "fpr_without_immature": 0.0126276,
+              "fpr_without_any_fraud": 0.0121324,
+              "friendly_labelled_flagged": 6
+            },
+            "decline": {
+              "flagged": 3837,
+              "operator_false_positives": 1683,
+              "legitimate": 1133,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 550,
+              "shares": {
+                "legitimate": 0.6732,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.3268
+              },
+              "operator_fpr": 0.0015176,
+              "fpr_without_immature": 0.0015176,
+              "fpr_without_any_fraud": 0.0010222,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        }
+      },
+      "g7_views": {
+        "review": {
+          "asof": {
+            "stability_fpr": 0.0115107,
+            "valid_fpr": 0.0099996,
+            "ratio_to_budget": 1.1511,
+            "ratio_to_valid": 1.1511
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.0118724,
+            "valid_fpr": 0.0105229,
+            "ratio_to_budget": 1.1872,
+            "ratio_to_valid": 1.1282
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0114146,
+            "valid_fpr": 0.0101011,
+            "ratio_to_budget": 1.1415,
+            "ratio_to_valid": 1.13
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.011297,
+            "valid_fpr": 0.0099836,
+            "ratio_to_budget": 1.1297,
+            "ratio_to_valid": 1.1316
+          },
+          "eventual": {
+            "stability_fpr": 0.0112898,
+            "valid_fpr": 0.0099747,
+            "ratio_to_budget": 1.129,
+            "ratio_to_valid": 1.1318
+          },
+          "truth": {
+            "stability_fpr": 0.0108513,
+            "valid_fpr": 0.009763,
+            "ratio_to_budget": 1.0851,
+            "ratio_to_valid": 1.1115
+          }
+        },
+        "decline": {
+          "asof": {
+            "stability_fpr": 0.0014941,
+            "valid_fpr": 0.0009994,
+            "ratio_to_budget": 1.4941,
+            "ratio_to_valid": 1.495
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.0018399,
+            "valid_fpr": 0.001492,
+            "ratio_to_budget": 1.8399,
+            "ratio_to_valid": 1.2332
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0013968,
+            "valid_fpr": 0.0010857,
+            "ratio_to_budget": 1.3968,
+            "ratio_to_valid": 1.2865
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.0012833,
+            "valid_fpr": 0.0009832,
+            "ratio_to_budget": 1.2833,
+            "ratio_to_valid": 1.3052
+          },
+          "eventual": {
+            "stability_fpr": 0.0012761,
+            "valid_fpr": 0.0009742,
+            "ratio_to_budget": 1.2761,
+            "ratio_to_valid": 1.3099
+          },
+          "truth": {
+            "stability_fpr": 0.0008558,
+            "valid_fpr": 0.0007726,
+            "ratio_to_budget": 0.8558,
+            "ratio_to_valid": 1.1077
+          }
+        }
+      }
+    },
+    "ensemble": {
+      "windows": {
+        "valid": {
+          "rows": 556427,
+          "label_age_at_asof": {
+            "min_days": 21.0,
+            "max_days": 28.0
+          },
+          "maturity_asof": 0.98661,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1042,
+              "median_days": 4.756,
+              "share_known_by_day": {
+                "1": 0.00096,
+                "3": 0.19578,
+                "5": 0.53839,
+                "7": 0.69578,
+                "14": 0.92802,
+                "21": 0.98369,
+                "30": 0.9952,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 78,
+              "median_days": 5.193,
+              "share_known_by_day": {
+                "1": 0.0,
+                "3": 0.21795,
+                "5": 0.47436,
+                "7": 0.74359,
+                "14": 0.9359,
+                "21": 0.98718,
+                "30": 1.0,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.89365
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.0099996,
+              "horizon_7d": 0.0105265,
+              "horizon_14d": 0.0101029,
+              "horizon_30d": 0.0099836,
+              "eventual": 0.0099747,
+              "truth": 0.0097594
+            },
+            "decline": {
+              "asof": 0.0009994,
+              "horizon_7d": 0.0014974,
+              "horizon_14d": 0.0010893,
+              "horizon_30d": 0.0009832,
+              "eventual": 0.0009742,
+              "truth": 0.0007726
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 6562,
+              "operator_false_positives": 5553,
+              "legitimate": 5418,
+              "fraud_labelled_later": 14,
+              "fraud_never_reported": 121,
+              "shares": {
+                "legitimate": 0.9757,
+                "fraud_labelled_later": 0.0025,
+                "fraud_never_reported": 0.0218
+              },
+              "operator_fpr": 0.0099996,
+              "fpr_without_immature": 0.0099746,
+              "fpr_without_any_fraud": 0.0097589,
+              "friendly_labelled_flagged": 1
+            },
+            "decline": {
+              "flagged": 1506,
+              "operator_false_positives": 555,
+              "legitimate": 429,
+              "fraud_labelled_later": 14,
+              "fraud_never_reported": 112,
+              "shares": {
+                "legitimate": 0.773,
+                "fraud_labelled_later": 0.0252,
+                "fraud_never_reported": 0.2018
+              },
+              "operator_fpr": 0.0009994,
+              "fpr_without_immature": 0.0009742,
+              "fpr_without_any_fraud": 0.0007727,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        },
+        "stability": {
+          "rows": 555130,
+          "label_age_at_asof": {
+            "min_days": 7.0,
+            "max_days": 14.0
+          },
+          "maturity_asof": 0.87088,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 1027,
+              "median_days": 5.023,
+              "share_known_by_day": {
+                "1": 0.01947,
+                "3": 0.25511,
+                "5": 0.49659,
+                "7": 0.67673,
+                "14": 0.93087,
+                "21": 0.99221,
+                "30": 0.99611,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 65,
+              "median_days": 5.092,
+              "share_known_by_day": {
+                "1": 0.03077,
+                "3": 0.21538,
+                "5": 0.47692,
+                "7": 0.64615,
+                "14": 0.89231,
+                "21": 0.98462,
+                "30": 0.98462,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8036
+          },
+          "fpr": {
+            "review": {
+              "asof": 0.0113844,
+              "horizon_7d": 0.0117444,
+              "horizon_14d": 0.0112864,
+              "horizon_30d": 0.0111688,
+              "eventual": 0.0111617,
+              "truth": 0.0107267
+            },
+            "decline": {
+              "asof": 0.001514,
+              "horizon_7d": 0.0018633,
+              "horizon_14d": 0.0014167,
+              "horizon_30d": 0.0013031,
+              "eventual": 0.0012959,
+              "truth": 0.0008739
+            }
+          },
+          "decomposition": {
+            "view": "asof",
+            "review": {
+              "flagged": 7201,
+              "operator_false_positives": 6309,
+              "legitimate": 5937,
+              "fraud_labelled_later": 125,
+              "fraud_never_reported": 247,
+              "shares": {
+                "legitimate": 0.941,
+                "fraud_labelled_later": 0.0198,
+                "fraud_never_reported": 0.0392
+              },
+              "operator_fpr": 0.0113844,
+              "fpr_without_immature": 0.0111614,
+              "fpr_without_any_fraud": 0.0107204,
+              "friendly_labelled_flagged": 4
+            },
+            "decline": {
+              "flagged": 1690,
+              "operator_false_positives": 839,
+              "legitimate": 483,
+              "fraud_labelled_later": 121,
+              "fraud_never_reported": 235,
+              "shares": {
+                "legitimate": 0.5757,
+                "fraud_labelled_later": 0.1442,
+                "fraud_never_reported": 0.2801
+              },
+              "operator_fpr": 0.001514,
+              "fpr_without_immature": 0.0012959,
+              "fpr_without_any_fraud": 0.0008722,
+              "friendly_labelled_flagged": 1
+            }
+          }
+        },
+        "test": {
+          "rows": 1111431,
+          "label_age_at_asof": null,
+          "maturity_asof": 1.0,
+          "maturity_curve": {
+            "true_fraud": {
+              "labels": 2310,
+              "median_days": 5.548,
+              "share_known_by_day": {
+                "1": 0.01472,
+                "3": 0.20779,
+                "5": 0.43853,
+                "7": 0.60563,
+                "14": 0.91039,
+                "21": 0.97229,
+                "30": 0.99567,
+                "60": 1.0
+              }
+            },
+            "friendly_fraud": {
+              "labels": 122,
+              "median_days": 4.84,
+              "share_known_by_day": {
+                "1": 0.02459,
+                "3": 0.22951,
+                "5": 0.5082,
+                "7": 0.67213,
+                "14": 0.92623,
+                "21": 0.98361,
+                "30": 0.9918,
+                "60": 1.0
+              }
+            },
+            "true_fraud_reported_share": 0.8046
+          },
+          "fpr": {
+            "review": {
+              "horizon_7d": 0.0133844,
+              "horizon_14d": 0.0127739,
+              "horizon_30d": 0.0125995,
+              "eventual": 0.0125906,
+              "truth": 0.0120968
+            },
+            "decline": {
+              "horizon_7d": 0.0023199,
+              "horizon_14d": 0.0017346,
+              "horizon_30d": 0.0015663,
+              "eventual": 0.0015582,
+              "truth": 0.0010626
+            }
+          },
+          "decomposition": {
+            "view": "eventual",
+            "review": {
+              "flagged": 16240,
+              "operator_false_positives": 13963,
+              "legitimate": 13405,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 558,
+              "shares": {
+                "legitimate": 0.96,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.04
+              },
+              "operator_fpr": 0.0125906,
+              "fpr_without_immature": 0.0125906,
+              "fpr_without_any_fraud": 0.0120936,
+              "friendly_labelled_flagged": 5
+            },
+            "decline": {
+              "flagged": 3888,
+              "operator_false_positives": 1728,
+              "legitimate": 1178,
+              "fraud_labelled_later": 0,
+              "fraud_never_reported": 550,
+              "shares": {
+                "legitimate": 0.6817,
+                "fraud_labelled_later": 0.0,
+                "fraud_never_reported": 0.3183
+              },
+              "operator_fpr": 0.0015582,
+              "fpr_without_immature": 0.0015582,
+              "fpr_without_any_fraud": 0.0010628,
+              "friendly_labelled_flagged": 0
+            }
+          }
+        }
+      },
+      "g7_views": {
+        "review": {
+          "asof": {
+            "stability_fpr": 0.0113844,
+            "valid_fpr": 0.0099996,
+            "ratio_to_budget": 1.1384,
+            "ratio_to_valid": 1.1385
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.0117444,
+            "valid_fpr": 0.0105265,
+            "ratio_to_budget": 1.1744,
+            "ratio_to_valid": 1.1157
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0112864,
+            "valid_fpr": 0.0101029,
+            "ratio_to_budget": 1.1286,
+            "ratio_to_valid": 1.1171
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.0111688,
+            "valid_fpr": 0.0099836,
+            "ratio_to_budget": 1.1169,
+            "ratio_to_valid": 1.1187
+          },
+          "eventual": {
+            "stability_fpr": 0.0111617,
+            "valid_fpr": 0.0099747,
+            "ratio_to_budget": 1.1162,
+            "ratio_to_valid": 1.119
+          },
+          "truth": {
+            "stability_fpr": 0.0107267,
+            "valid_fpr": 0.0097594,
+            "ratio_to_budget": 1.0727,
+            "ratio_to_valid": 1.0991
+          }
+        },
+        "decline": {
+          "asof": {
+            "stability_fpr": 0.001514,
+            "valid_fpr": 0.0009994,
+            "ratio_to_budget": 1.514,
+            "ratio_to_valid": 1.5149
+          },
+          "horizon_7d": {
+            "stability_fpr": 0.0018633,
+            "valid_fpr": 0.0014974,
+            "ratio_to_budget": 1.8633,
+            "ratio_to_valid": 1.2444
+          },
+          "horizon_14d": {
+            "stability_fpr": 0.0014167,
+            "valid_fpr": 0.0010893,
+            "ratio_to_budget": 1.4167,
+            "ratio_to_valid": 1.3006
+          },
+          "horizon_30d": {
+            "stability_fpr": 0.0013031,
+            "valid_fpr": 0.0009832,
+            "ratio_to_budget": 1.3031,
+            "ratio_to_valid": 1.3254
+          },
+          "eventual": {
+            "stability_fpr": 0.0012959,
+            "valid_fpr": 0.0009742,
+            "ratio_to_budget": 1.2959,
+            "ratio_to_valid": 1.3302
+          },
+          "truth": {
+            "stability_fpr": 0.0008739,
+            "valid_fpr": 0.0007726,
+            "ratio_to_budget": 0.8739,
+            "ratio_to_valid": 1.1311
+          }
+        }
+      }
+    }
+  }
+}

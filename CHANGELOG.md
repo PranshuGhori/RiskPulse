@@ -7,6 +7,67 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 6b, retraining controller** (ADR-0026). `riskpulse retrain step --as-of-day D`
+  makes one replayable decision and logs it to `<registry>/controller.jsonl`:
+  - schedule, drift and performance triggers with a cooldown. Performance is measured at a
+    fixed 7-day label age, the same on both sides of the comparison (ADR-0025);
+  - `static` / `scheduled` / `triggered` strategies;
+  - a rolling policy-v3 layout with a 35-day burn-in (OI-10);
+  - policy v3 unchanged;
+  - a shadow check on day D−1 and a conditional promotion.
+- **Automatic rollback** (ADR-0026).
+  - A paired canary compares the new champion's review and decline flag rates with the
+    previous champion's on the same rows (band 0.5–2.0).
+  - `riskpulse models guard` (`make guard`) bakes every promotion from `txn.scored` and rolls
+    back on a breach, conditional on the champion it watched.
+  - Scorers hot-reload the registry pointer between batches (`--reload-every`, 2 s) and keep
+    serving if a new pointer fails to load.
+  - An end-to-end integration test runs a broken promotion against live Kafka and Redis: the
+    guard rolls it back and the scorer follows the pointer.
+- **Registry:**
+  - a cross-process file lock;
+  - conditional (compare-and-swap) promote and rollback;
+  - bake state;
+  - rollback refuses a target from another feature spec.
+- **Controlled drift experiment** (ADR-0027, pre-registered and hash-checked).
+  `make drift-experiment` runs a control and a drift arm of 161 days each (benign holiday
+  drift, then a fraud type never seen before), three strategies, and fault injection. It
+  writes a report with SVG charts to `reports/phase6b/drift-experiment/`.
+  **Result:**
+  - detection held (H1–H4);
+  - recovery failed under policy v3 (H5): no retrain was promoted (OI-15);
+  - the guard caught gross faults at 50,000 rows but passed threshold ×2 and ×4 (OI-16).
+
+  A post-hoc diagnostic, not pre-registered (`scripts/exp6b_posthoc_canary.py`), bakes the
+  9 legitimate challengers: all pass.
+- **Label audit** (ADR-0025, OI-13): `riskpulse train label-audit` (`make label-audit`)
+  - **Models:** rebuilds a run's candidates from their recorded configurations and refuses
+    any that do not reproduce the recorded G7 FPRs.
+  - **What it measures:** label maturity, plus a split of the operator's false positives into
+    legitimate rows, fraud labelled later and fraud never reported.
+- `riskpulse models check` (`make models-check`, a prerequisite of `make score`): can this
+  code serve a registry?
+- `make dev-registry`: the spec-v3 development registry `models/registry-v3`.
+
+### Changed (Phase 6b)
+- **Spec-tagged locations, so nothing older is overwritten:**
+  - registries and default backfills are kept per feature spec: `models/registry-v3`,
+    `data/features/default-v3`, and `data/demo/<spec>` for the demo;
+  - the spec-v2 `models/registry`, `data/features/default` and `data/demo` stay as they
+    were;
+  - `make baselines` and `make models` write `-v3` report directories, never the committed
+    spec-v2 records.
+- `features backfill` and `features backfill-spark` refuse to replace a backfill built under
+  another feature spec.
+- `SplitData` carries `label_ts_ms` (`NEVER_LABELLED` when a label never arrives).
+
+### Decided
+- **OI-13** (owner, ADR-0025):
+  - operator-observable metrics remain the primary promotion criteria;
+  - ground truth is a secondary diagnostic;
+  - policy v3 is unchanged until the investigation's candidates are taken up by their own
+    ADR.
+
 - **Phase 6, drift detection** (ADR-0021).
   - Every registered bundle's card carries a reference profile from its validation window:
     quantile bins with point masses separated, binary and top-20 categorical bins, score

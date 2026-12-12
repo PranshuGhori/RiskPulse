@@ -424,9 +424,33 @@ champion's, C++ latency within budget, parity tests pass) → register → shado
   so the monitor's sample size does not depend on traffic.
 - **Calendar features** are excluded online, because their PSI over less than a period
   measures the window.
-- **Not built yet:** the retraining controller and the drift experiment (OI-11, Phase 6b).
-  The Spark extract exists ([ADR-0023](adr/0023-spark-batch-backfill.md)): it is
-  entity-partitioned and bit-identical to the reference backfill.
+- **Spark extract** ([ADR-0023](adr/0023-spark-batch-backfill.md)): entity-partitioned and
+  bit-identical to the reference backfill.
+
+**As built (Phase 6b, [ADR-0026](adr/0026-retraining-controller-and-automatic-rollback.md)):**
+
+- **Controller.** `riskpulse retrain step FEATURES --as-of-day D` is one replayable
+  decision. It reads only what is observable at *D* and appends its evidence to
+  `<registry>/controller.jsonl`.
+- **Triggers** (against the serving champion):
+  - schedule (7 days);
+  - drift: ≥ 2 features or the score with PSI > 0.25 over the last 7 days;
+  - performance: review recall < 0.9× or FPR > 1.25× the champion's own reference, on the
+    cohort [D−14, D−7) with labels that arrived within 7 days, the same label age on both
+    sides (ADR-0025).
+
+  A 3-day cooldown applies after any attempt.
+- **Strategies:** `static`, `scheduled`, `triggered`.
+- **Training** on a rolling policy-v3 layout anchored at *D*, after a 35-day burn-in
+  (OI-10). The same selection, calibration and policy v3 decision as a full run (no
+  policy change; ADR-0025).
+- **Promotion:**
+  - **shadow check:** the challenger and the champion score day *D*−1 through the paired
+    canary;
+  - **conditional promotion:** only if the champion is still the one judged against.
+- **What the triggers mean** (measured in the experiment): the hourly-PSI and "matured
+  recall" rows of the table above are the drift and performance triggers. The 10 % relative
+  recall drop is measured at a fixed 7-day label age.
 
 Note that not all drift is harmful: a seasonal change in spending shifts feature
 distributions without hurting accuracy. The simulator's drift schedule includes both benign
@@ -553,6 +577,31 @@ flip** to the previous champion, hot-reloaded within seconds. During the post-pr
 bake period it happens automatically when a guardrail is breached. Scorers refuse to load a
 model whose feature-spec version doesn't match their own.
 
+**As built (Phase 6b, [ADR-0026](adr/0026-retraining-controller-and-automatic-rollback.md)):**
+
+- **Registry.** Every mutation holds an exclusive file lock. Promotions and rollbacks can be
+  conditional on the champion the caller saw, and rollback refuses a target from another
+  feature spec. A bake (`baking` → `passed` | `rolled_back`) is opened by every champion
+  promotion and never by a rollback.
+- **Bake guard** (`riskpulse models guard`, one per registry):
+  - it reads `txn.scored`, re-scores the baking champion's rows with the previous
+    champion on the recorded features, and compares review and decline flag rates
+    (band 0.5–2.0, from 50,000 rows);
+  - on a breach it rolls back, conditional on the champion still being the one it
+    watched.
+
+  The guardrail is paired rather than profile-based, so benign drift that moves both models
+  is not a fault.
+- **Scorers follow the pointer** between batches (`--reload-every`, 2 s). They load and
+  self-check the new pair before the swap, and keep serving the old pair if the load
+  fails.
+- **Registries and backfills per feature spec:**
+  - `models/registry` (spec v2) and `data/features/default` are kept as they were. The
+    spec-v3 dev registry is `models/registry-v3`;
+  - `riskpulse models check` says whether the running code can serve a registry
+    (champion, degraded and rollback target);
+  - a backfill refuses to overwrite another spec's output.
+
 ## 16. Repository layout
 
 ```
@@ -572,7 +621,7 @@ RiskPulse/
 │   ├── api/           # FastAPI app
 │   ├── monitoring/    # reference profiles, PSI/KS, sliding drift window (ADR-0021);
 │   │                  #   label-based metrics planned
-│   ├── retraining/    # controller, gates, promotion
+│   ├── retraining/    # controller, paired canary, bake guard, drift experiment (Phase 6b)
 │   └── sagemaker/     # BYOC entry points, deploy scripts
 ├── native/            # rp_native: C++ engine, pybind11 binding, CMake, C++ tests and bench
 ├── infra/             # docker-compose, Dockerfiles, Terraform, Grafana dashboards

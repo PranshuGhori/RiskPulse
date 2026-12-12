@@ -5,7 +5,7 @@ production system would be: streaming ingestion, online feature computation, sup
 anomaly models, low-latency scoring, historical storage, drift monitoring, and automated
 retraining with rollback.
 
-> **Status:** Phases 0–6 are complete:
+> **Status:** Phases 0–6b are complete:
 > - foundations and the transaction simulator;
 > - point-in-time features and calibrated baselines under a pre-registered promotion policy;
 > - the streaming path (Kafka → Redis online features → scoring → Kafka → Cassandra), with
@@ -23,13 +23,21 @@ retraining with rollback.
 > - a pre-registered fresh-holdout run under promotion policy v3. It **promoted no
 >   champion**: the leading models failed the threshold-stability gate, and the gate's
 >   verdict matched what happened on test
->   ([ADR-0024](docs/adr/0024-fresh-holdout-evaluation-under-policy-v3.md)).
+>   ([ADR-0024](docs/adr/0024-fresh-holdout-evaluation-under-policy-v3.md));
+> - a retraining controller with drift and label-matured performance triggers, automatic
+>   rollback by a paired-canary bake guard, and scorer hot reload
+>   ([ADR-0026](docs/adr/0026-retraining-controller-and-automatic-rollback.md));
+> - a pre-registered controlled drift experiment. **Detection worked**: the performance
+>   trigger fired at the first cohort with the new fraud type, and never on holiday or
+>   control traffic. **Recovery did not**: policy v3 promoted none of 23 retrains, and the
+>   guard missed under-flagging faults
+>   ([ADR-0027](docs/adr/0027-controlled-drift-experiment.md), OI-15, OI-16).
 >
 > Known gaps are tracked as
 > [open issues before final completion](docs/PLAN.md#open-issues-before-final-completion):
-> - which FPR the budgets should hold, as labelled or true, is an open owner decision
->   (OI-13);
-> - the retraining controller, automatic rollback and the drift experiment are Phase 6b;
+> - budgets hold FPR as the operator sees it (owner's decision, OI-13). Policy v4
+>   candidates, including one that lets retraining recover from review-band fraud
+>   (OI-15), are recorded and not adopted;
 > - the HTTP serving API is Phase 5b;
 > - TabFormer and IEEE-CIS are not yet evaluated;
 > - CI has not run yet.
@@ -108,7 +116,17 @@ make spark-test                    # Spark backfill of the small dataset, bit fo
 make backfill-spark DATASET=default
 make drift-report FEATURES=data/features/default DAYS=7:35 REFERENCE=28:35 BY=7
 make alerts-test                   # promtool: config check + alert-rule unit tests
+
+# Phase 6b: retraining controller, rollback, drift experiment (spec v3; SPEC=v3 by default)
+make dev-registry                  # spec-v3 dev registry models/registry-v3 (needs the experiment's control features)
+make models-check                  # can this code serve $(REGISTRY)? (make score runs it first)
+make guard                         # bake guard: auto-rollback of a bad promotion (metrics :9113)
+make drift-experiment              # the pre-registered ADR-0027 experiment, ~38 min, ~3.4 GB under data/
+make label-audit                   # ADR-0025 label maturity / incomplete-label audit
 ```
+
+The spec-v2 artifacts from earlier phases (`models/registry`, `data/features/default`,
+`data/demo`) are kept as they were. Spec v3 uses `-v3` locations.
 
 If a port clashes with another local service, see [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
 
@@ -125,6 +143,21 @@ From [docs/BENCHMARKS.md](docs/BENCHMARKS.md), measured on an 8 GB M3 under memo
 | Scoring, one transaction, in process incl. Redis | Ensemble champion on the native engine: p50 **0.386 ms**, p99 **1.29 ms** (3 runs; target 1 ms / 5 ms). On the Python path it was 2.25 ms, which missed the target |
 | Model inference, one transaction (component) | Ensemble: **11.0 µs** p50, **13.6 µs** p99 in C++ (target p99 ≤ 50 µs); 14.6 µs through Python including the decision policy, against 1,527 µs for the Python reference. Native batch throughput 110k rows/s. Native/Python parity on all 557,877 validation rows: trees bit-exact, probabilities within the [pre-registered contract](docs/adr/0019-native-inference-engine.md#3-numerics-and-the-parity-contract-fixed-before-measurement) |
 | End to end (producer → Kafka → T2 + scorer → Kafka → consumer), logreg champion | **5,029 transactions/s** with 2 scorers, 0 lost; p50 35 ms. At 2,000/s: p50 19 ms, p99 63 ms. Tails at 5k/s are queueing on a contended laptop ([details](docs/BENCHMARKS.md#phase-3-streaming-path)) |
+
+**Drift experiment** (spec v3, policy v3, pre-registered,
+[ADR-0027](docs/adr/0027-controlled-drift-experiment.md),
+[report](reports/phase6b/drift-experiment/REPORT.md)).
+- **Drift arm:** a novel fraud type from day 112 cut review recall from 0.937 to 0.812, and
+  the static model caught 2–7 % of it.
+- **Triggers:** the performance trigger fired 14 days after onset, the earliest the 7-day
+  label horizon allows, with 0 false fires in 13 decisions where it should stay quiet (9 control, 4 drift-arm
+  decisions before the new fraud reached its cohort, holiday included).
+- **Recovery:** none. A challenger trained on the new fraud gained +0.090 review recall
+  but not at the decline level, which policy v3 judges.
+- **Bake guard:**
+  - permuted features and thresholds ×0.25–×0.8 were rolled back at 50,000 rows;
+  - thresholds ×2 and ×4 passed;
+  - 9 legitimate retrains stayed inside the band (ratios 0.72–1.30).
 
 **Fresh holdout, policy v3, spec v3** (new seed, pre-registered, opened once;
 [ADR-0024](docs/adr/0024-fresh-holdout-evaluation-under-policy-v3.md)). No champion was

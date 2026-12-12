@@ -200,7 +200,7 @@ app.add_typer(train_app, name="train")
 app.add_typer(models_app, name="models")
 
 RegistryOpt = Annotated[Path, typer.Option("--registry", help="Model registry root")]
-DEFAULT_REGISTRY = Path("models/registry")
+DEFAULT_REGISTRY = Path("models/registry-v3")  # per feature spec; v2 stays in models/registry
 
 
 def _days(value: str) -> tuple[int, int]:
@@ -347,6 +347,26 @@ def train_novelty(
 
     nov = rerun_novelty(features, report_dir, ledger)
     typer.echo(json.dumps({"types": list(nov["types"]), "report": str(report_dir / "REPORT.md")}))
+
+
+@train_app.command("label-audit")
+def train_label_audit(
+    features: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
+    report_dir: Annotated[Path, typer.Option("--report-dir", help="A burned run's report")],
+    out: Annotated[Path, typer.Option("--out", "-o", help="Audit output directory")],
+    models: Annotated[
+        str, typer.Option(help="Candidates to rebuild and audit, comma-separated")
+    ] = "logreg,random_forest,hgb,mlp,ensemble",
+    ledger: Annotated[Path, typer.Option(help="Evaluation ledger (ADR-0015)")] = Path(
+        "reports/evaluation_ledger.jsonl"
+    ),
+) -> None:
+    """Label maturity and incomplete-label bias of a run's thresholds (ADR-0025, no decision)."""
+    from riskpulse.ml.label_audit import run_label_audit
+
+    names = tuple(m for m in models.split(",") if m)
+    run_label_audit(features, report_dir, out, ledger=ledger, names=names)
+    typer.echo(json.dumps({"report": str(out / "REPORT.md")}))
 
 
 @models_app.command("list")
@@ -565,6 +585,9 @@ def stream_score(
     drift_window: Annotated[
         int, typer.Option(help="Rows in the drift monitor's window (0: off; ADR-0021)")
     ] = 50_000,
+    reload_every: Annotated[
+        float, typer.Option(help="Seconds between registry pointer checks (0: never; ADR-0026)")
+    ] = 2.0,
 ) -> None:
     """Score txn.raw into txn.scored (at-least-once, idempotent; ADR-0017)."""
     from riskpulse.features.spec import FEATURE_SPEC_VERSION
@@ -577,7 +600,7 @@ def stream_score(
         group=group, namespace=namespace or FEATURE_SPEC_VERSION, batch_max=batch_max,
         offset_reset=offset_reset, redis_timeout_s=s.redis.socket_timeout_s,
         max_events=max_events, idle_exit_s=idle_exit, engine=s.scoring.engine,
-        drift_window=drift_window,
+        drift_window=drift_window, reload_every_s=reload_every,
     )  # fmt: skip
     worker.install_signal_handlers()
     typer.echo(json.dumps({"handled": worker.run()}))
@@ -671,6 +694,114 @@ def monitor_drift(
         out.write_text(json.dumps(report, indent=1) + "\n", "utf-8")
     summary = {k: v for k, v in report.items() if k != "rows"}
     typer.echo(json.dumps(summary, indent=2))
+
+
+retrain_app = typer.Typer(no_args_is_help=True, help="Retraining controller (ADR-0026)")
+app.add_typer(retrain_app, name="retrain")
+experiment_app = typer.Typer(no_args_is_help=True, help="Pre-registered experiments")
+app.add_typer(experiment_app, name="experiment")
+
+
+@retrain_app.command("step")
+def retrain_step(
+    features: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
+    as_of_day: Annotated[int, typer.Option("--as-of-day", help="Decision day D")],
+    strategy: Annotated[str, typer.Option(help="static | scheduled | triggered")] = "triggered",
+    families: Annotated[str, typer.Option(help="Candidate families, comma-separated")] = (
+        "logreg,hgb"
+    ),
+    force: Annotated[bool, typer.Option(help="Retrain even if no trigger fired")] = False,
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+) -> None:
+    """One controller decision at day D: triggers, train, policy v3, shadow, promote."""
+    from riskpulse.retraining.controller import ControllerConfig, step
+
+    cfg = ControllerConfig(families=tuple(f for f in families.split(",") if f))
+    rec = step(features, registry, as_of_day, strategy=strategy, cfg=cfg, force=force)
+    keys = ("as_of_day", "fired", "outcome", "champion_before", "champion_after", "seconds")
+    typer.echo(json.dumps({k: rec.get(k) for k in keys}))
+
+
+@models_app.command("guard")
+def models_guard(
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+    group: Annotated[str, typer.Option(help="Consumer group")] = "riskpulse-guard",
+    offset_reset: Annotated[str, typer.Option(help="earliest | latest")] = "latest",
+    idle_exit: IdleExitOpt = None,
+    max_outcomes: Annotated[int | None, typer.Option(help="Stop after N bake outcomes")] = None,
+) -> None:
+    """Bake guard: roll back a new champion that breaches the paired canary (ADR-0026)."""
+    from riskpulse.retraining.guard import BakeGuard
+
+    s = get_settings()
+    _service_metrics("guard")
+    guard = BakeGuard(
+        bootstrap=s.kafka.bootstrap_servers, registry=registry, group=group,
+        engine=s.scoring.engine, offset_reset=offset_reset, idle_exit_s=idle_exit,
+    )  # fmt: skip
+    guard.install_signal_handlers()
+    typer.echo(json.dumps({"outcomes": guard.run(max_outcomes=max_outcomes)}, default=str))
+
+
+@models_app.command("check")
+def models_check(registry: RegistryOpt = DEFAULT_REGISTRY) -> None:
+    """Can this code serve the registry? Champion, degraded and rollback target (exit 1 if not)."""
+    from riskpulse.features.spec import FEATURE_SPEC_VERSION
+    from riskpulse.ml.registry import Registry, RegistryError
+
+    reg = Registry(registry)
+    state = (
+        json.loads((registry / "registry.json").read_text())
+        if (registry / "registry.json").exists()
+        else {}
+    )
+    report: dict[str, object] = {"registry": str(registry), "code_spec": FEATURE_SPEC_VERSION}
+    ok = True
+    for role, bid in (("champion", reg.champion()), ("degraded", reg.degraded())):
+        if bid is None:
+            report[role] = {"bundle": None, "ok": False, "error": "none registered"}
+            ok = False
+            continue
+        try:
+            reg.load(bid)
+            report[role] = {"bundle": bid, "ok": True}
+        except RegistryError as exc:
+            report[role] = {"bundle": bid, "ok": False, "error": str(exc)}
+            ok = False
+    history = state.get("champion_history", [])
+    if history:
+        spec = reg.get(history[-1]).card.get("feature_spec_version")
+        report["rollback_target"] = {
+            "bundle": history[-1], "spec": spec, "ok": spec == FEATURE_SPEC_VERSION,
+        }  # fmt: skip
+    report["bake"] = reg.bake()
+    report["ok"] = ok
+    typer.echo(json.dumps(report, indent=2, default=str))
+    if not ok:
+        raise typer.Exit(1)
+
+
+@experiment_app.command("drift")
+def experiment_drift(
+    data_root: Annotated[Path, typer.Option(help="Where the arms' datasets live")] = Path("data"),
+    run_dir: Annotated[
+        Path | None, typer.Option(help="Registries of this run (default: models/exp6b/<UTC>)")
+    ] = None,
+    out: Annotated[Path, typer.Option("--out", "-o", help="Report directory")] = Path(
+        "reports/phase6b/drift-experiment"
+    ),
+) -> None:
+    """The pre-registered drift experiment (ADR-0027), from data generation to report."""
+    from datetime import UTC, datetime
+
+    from riskpulse.retraining.drift_experiment import ExperimentPlan, run
+
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    rd = run_dir or Path("models/exp6b") / stamp
+    if rd.exists():
+        raise typer.BadParameter(f"{rd} exists: every run gets fresh registries")
+    r = run(ExperimentPlan(), data_root, rd, out)
+    typer.echo(json.dumps({"report": str(out / "REPORT.md"), "wall_seconds": r["wall_seconds"]}))
 
 
 demo_app = typer.Typer(no_args_is_help=True, help="`make demo`: the running stack at a glance")

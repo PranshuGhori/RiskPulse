@@ -81,6 +81,8 @@ class SplitData:
     amount_cents: NDArray[np.int64]
     card: NDArray[np.int64]  # dense card codes for cluster bootstrap
     fraud_type: NDArray[np.object_]
+    # When the label arrived; NEVER_LABELLED if it never did (ADR-0025 label-maturity audit).
+    label_ts_ms: NDArray[np.int64]
 
     @property
     def n(self) -> int:
@@ -115,6 +117,9 @@ _COLUMNS = [
     "card_id", "event_ts_ms", "day", "amount_cents", "is_true_fraud", "fraud_type",
     "label_ts_ms", *FEATURE_NAMES,
 ]  # fmt: skip
+
+
+NEVER_LABELLED = np.iinfo(np.int64).max
 
 
 def start_ms_of(features_dir: Path) -> int:
@@ -204,6 +209,9 @@ def load_split(
         amount_cents=t.column("amount_cents").to_numpy(),
         card=card.astype(np.int64),
         fraud_type=np.asarray(t.column("fraud_type").to_pylist(), dtype=object),
+        label_ts_ms=pc.fill_null(t.column("label_ts_ms"), NEVER_LABELLED)
+        .to_numpy(zero_copy_only=False)
+        .astype(np.int64),
     )
 
 

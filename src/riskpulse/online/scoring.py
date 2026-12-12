@@ -103,15 +103,17 @@ class Models:
             )
         loaded: dict[str, Any] = {}
         reports: dict[str, dict[str, Any]] = {}
-        for role, bid in (("champion", cid), ("degraded", did)):
-            scorer, report = select_engine(reg.load(bid).single_threaded(), engine)
-            loaded[role], reports[role] = scorer, report
-            m.SCORER_ENGINE.labels(role, report["engine"], bid).set(1)
+        ids = {"champion": cid, "degraded": did}
+        for role, bid in ids.items():
+            loaded[role], reports[role] = select_engine(reg.load(bid).single_threaded(), engine)
+        m.SCORER_ENGINE.clear()  # only after both loaded: a failed reload keeps the old series
+        for role, report in reports.items():
+            m.SCORER_ENGINE.labels(role, report["engine"], ids[role]).set(1)
             check = report.get("self_check")
             if check is not None:
                 m.SCORER_NATIVE_PARITY.labels(role).set(check["prob_max_abs_diff"])
             log.info(
-                "model_loaded", role=role, model_id=bid, engine=report["engine"],
+                "model_loaded", role=role, model_id=ids[role], engine=report["engine"],
                 reason=report.get("reason"),
             )  # fmt: skip
         return cls(
@@ -339,6 +341,7 @@ class ScoringWorker:
         idle_exit_s: float | None = None,
         engine: EngineMode = "auto",
         drift_window: int = 50_000,
+        reload_every_s: float = 2.0,
     ) -> None:
         if not namespace.startswith(FEATURE_SPEC_VERSION):
             raise ValueError(f"namespace {namespace!r} must start with {FEATURE_SPEC_VERSION}")
@@ -352,9 +355,12 @@ class ScoringWorker:
             log.warning("redis_unavailable_at_start", error=str(exc)[:200])
             store = None
         self.breaker = CircuitBreaker(breaker_cooldown_s)
-        profile = self.models.profile
-        drift = DriftMonitor(profile, drift_window) if profile and drift_window > 0 else None
-        self.core = ScoringCore(store, self.models, self.breaker, drift)
+        self.registry, self.engine, self.drift_window = registry, engine, drift_window
+        self.reload_every_s = reload_every_s
+        self._pointer = (self.models.champion_id, self.models.degraded_id)
+        self._failed_pointer: tuple[str | None, str | None] | None = None
+        self._last_check = time.monotonic()
+        self.core = ScoringCore(store, self.models, self.breaker, self._drift_for(self.models))
         self.client, self.namespace, self._redis_url = client, namespace, redis_url
         self.consumer = Consumer(consumer_config(bootstrap, group, offset_reset))
         self.producer = Producer(producer_config(bootstrap, f"{group}-producer"))
@@ -363,6 +369,51 @@ class ScoringWorker:
         self.handled = 0
         self._stop = False
         self._delivery_errors: list[str] = []
+
+    def _drift_for(self, models: Models) -> DriftMonitor | None:
+        p = models.profile
+        return DriftMonitor(p, self.drift_window) if p and self.drift_window > 0 else None
+
+    def maybe_reload(self, *, force: bool = False) -> bool:
+        """Follow the registry pointer (ADR-0026). Between batches, never inside one.
+
+        The new champion and degraded model are loaded and self-checked before the swap, so
+        a batch is scored entirely by one pair. A pointer that fails to load is logged and
+        counted, the old models keep serving, and it is not retried until the pointer moves
+        again. Returns True if the models changed.
+        """
+        now = time.monotonic()
+        if not force and (self.reload_every_s <= 0 or now - self._last_check < self.reload_every_s):
+            return False
+        self._last_check = now
+        reg = Registry(self.registry)
+        pointer = (reg.champion(), reg.degraded())
+        if pointer in (self._pointer, self._failed_pointer):
+            return False
+        t = time.perf_counter()
+        try:
+            models = Models.from_registry(self.registry, self.engine)
+        except Exception as exc:  # noqa: BLE001 - any load failure must keep serving
+            m.SCORER_MODEL_RELOADS.labels("failed").inc()
+            log.error(
+                "model_reload_failed", champion=pointer[0], degraded=pointer[1],
+                error=f"{type(exc).__name__}: {str(exc)[:300]}",
+                serving=self._pointer[0],
+            )  # fmt: skip
+            self._failed_pointer = pointer
+            return False
+        self.models = self.core.models = models
+        self.core.drift = self._drift_for(models)
+        previous, self._pointer = self._pointer, (models.champion_id, models.degraded_id)
+        self._failed_pointer = None
+        elapsed = time.perf_counter() - t
+        m.SCORER_MODEL_RELOADS.labels("ok").inc()
+        m.SCORER_MODEL_RELOAD_SECONDS.observe(elapsed)
+        log.info(
+            "models_reloaded", champion=models.champion_id, degraded=models.degraded_id,
+            previous_champion=previous[0], seconds=round(elapsed, 3),
+        )  # fmt: skip
+        return True
 
     # ------------------------------------------------------------------ lifecycle
     def install_signal_handlers(self) -> None:
@@ -386,6 +437,7 @@ class ScoringWorker:
         last_data = time.monotonic()
         with threadpool_limits(1):
             while not self._stop:
+                self.maybe_reload()
                 msgs = self.consumer.consume(self.batch_max, self.poll_timeout_s)
                 if not msgs:
                     if self.idle_exit_s and time.monotonic() - last_data > self.idle_exit_s:

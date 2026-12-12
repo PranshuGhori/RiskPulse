@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="360" viewBox="0 0 760 360" font-family="sans-serif" font-size="12">
+<rect width="760" height="360" fill="white"/>
+<text x="380.0" y="22" text-anchor="middle" font-size="14" font-weight="bold">Control arm: review FPR (eventual)</text>
+<line x1="64" x2="590" y1="312.0" y2="312.0" stroke="#e5e5e5"/><text x="58" y="316.0" text-anchor="end">0.8%</text>
+<line x1="64" x2="590" y1="257.6" y2="257.6" stroke="#e5e5e5"/><text x="58" y="261.6" text-anchor="end">0.8%</text>
+<line x1="64" x2="590" y1="203.2" y2="203.2" stroke="#e5e5e5"/><text x="58" y="207.2" text-anchor="end">0.8%</text>
+<line x1="64" x2="590" y1="148.8" y2="148.8" stroke="#e5e5e5"/><text x="58" y="152.8" text-anchor="end">0.8%</text>
+<line x1="64" x2="590" y1="94.4" y2="94.4" stroke="#e5e5e5"/><text x="58" y="98.4" text-anchor="end">0.8%</text>
+<line x1="64" x2="590" y1="40.0" y2="40.0" stroke="#e5e5e5"/><text x="58" y="44.0" text-anchor="end">0.8%</text>
+<text x="64.0" y="328" text-anchor="middle">91</text>
+<text x="122.4" y="328" text-anchor="middle">98</text>
+<text x="180.9" y="328" text-anchor="middle">105</text>
+<text x="239.3" y="328" text-anchor="middle">112</text>
+<text x="297.8" y="328" text-anchor="middle">119</text>
+<text x="356.2" y="328" text-anchor="middle">126</text>
+<text x="414.7" y="328" text-anchor="middle">133</text>
+<text x="473.1" y="328" text-anchor="middle">140</text>
+<text x="531.6" y="328" text-anchor="middle">147</text>
+<text x="590.0" y="328" text-anchor="middle">154</text>
+<rect x="64" y="40" width="526" height="272" fill="none" stroke="#999"/>
+<circle cx="64.0" cy="110.9" r="3" fill="#1f77b4"/>
+<circle cx="122.4" cy="71.4" r="3" fill="#1f77b4"/>
+<circle cx="180.9" cy="171.4" r="3" fill="#1f77b4"/>
+<circle cx="239.3" cy="222.0" r="3" fill="#1f77b4"/>
+<circle cx="297.8" cy="180.9" r="3" fill="#1f77b4"/>
+<circle cx="356.2" cy="95.3" r="3" fill="#1f77b4"/>
+<circle cx="414.7" cy="218.8" r="3" fill="#1f77b4"/>
+<circle cx="473.1" cy="248.8" r="3" fill="#1f77b4"/>
+<circle cx="531.6" cy="280.6" r="3" fill="#1f77b4"/>
+<circle cx="590.0" cy="227.8" r="3" fill="#1f77b4"/>
+<polyline points="64.0,110.9 122.4,71.4 180.9,171.4 239.3,222.0 297.8,180.9 356.2,95.3 414.7,218.8 473.1,248.8 531.6,280.6 590.0,227.8" fill="none" stroke="#1f77b4" stroke-width="2"/>
+<line x1="602" x2="630" y1="50" y2="50" stroke="#1f77b4" stroke-width="2"/><text x="636" y="54">static</text>
+<circle cx="64.0" cy="110.9" r="3" fill="#d62728"/>
+<circle cx="122.4" cy="71.4" r="3" fill="#d62728"/>
+<circle cx="180.9" cy="171.4" r="3" fill="#d62728"/>
+<circle cx="239.3" cy="222.0" r="3" fill="#d62728"/>
+<circle cx="297.8" cy="180.9" r="3" fill="#d62728"/>
+<circle cx="356.2" cy="95.3" r="3" fill="#d62728"/>
+<circle cx="414.7" cy="218.8" r="3" fill="#d62728"/>
+<circle cx="473.1" cy="248.8" r="3" fill="#d62728"/>
+<circle cx="531.6" cy="280.6" r="3" fill="#d62728"/>
+<circle cx="590.0" cy="227.8" r="3" fill="#d62728"/>
+<polyline points="64.0,110.9 122.4,71.4 180.9,171.4 239.3,222.0 297.8,180.9 356.2,95.3 414.7,218.8 473.1,248.8 531.6,280.6 590.0,227.8" fill="none" stroke="#d62728" stroke-width="2" stroke-dasharray="6 3"/>
+<line x1="602" x2="630" y1="70" y2="70" stroke="#d62728" stroke-width="2" stroke-dasharray="6 3"/><text x="636" y="74">scheduled</text>
+<circle cx="64.0" cy="110.9" r="3" fill="#2ca02c"/>
+<circle cx="122.4" cy="71.4" r="3" fill="#2ca02c"/>
+<circle cx="180.9" cy="171.4" r="3" fill="#2ca02c"/>
+<circle cx="239.3" cy="222.0" r="3" fill="#2ca02c"/>
+<circle cx="297.8" cy="180.9" r="3" fill="#2ca02c"/>
+<circle cx="356.2" cy="95.3" r="3" fill="#2ca02c"/>
+<circle cx="414.7" cy="218.8" r="3" fill="#2ca02c"/>
+<circle cx="473.1" cy="248.8" r="3" fill="#2ca02c"/>
+<circle cx="531.6" cy="280.6" r="3" fill="#2ca02c"/>
+<circle cx="590.0" cy="227.8" r="3" fill="#2ca02c"/>
+<polyline points="64.0,110.9 122.4,71.4 180.9,171.4 239.3,222.0 297.8,180.9 356.2,95.3 414.7,218.8 473.1,248.8 531.6,280.6 590.0,227.8" fill="none" stroke="#2ca02c" stroke-width="2" stroke-dasharray="2 3"/>
+<line x1="602" x2="630" y1="90" y2="90" stroke="#2ca02c" stroke-width="2" stroke-dasharray="2 3"/><text x="636" y="94">triggered</text>
+<text x="327.0" y="350" text-anchor="middle">week starting day</text>
+<text transform="translate(16,176.0) rotate(-90)" text-anchor="middle">review fpr</text>
+</svg>

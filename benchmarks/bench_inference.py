@@ -114,7 +114,7 @@ def _compiler() -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--features", type=Path, default=Path("data/features/default"))
-    ap.add_argument("--registry", type=Path, default=Path("models/registry"))
+    ap.add_argument("--registry", type=Path, default=Path("models/registry-v3"))
     ap.add_argument("--bundles", default="champion,degraded", help="ids, or champion/degraded")
     ap.add_argument("--rows", type=int, default=8192, help="validation rows sampled")
     ap.add_argument("--calls", type=int, default=20_000, help="single-row calls per repeat")

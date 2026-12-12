@@ -1,0 +1,17 @@
+# Phase 6b drift experiment, control arm (ADR-0027). Pre-registered before generation.
+# Identical to exp6b-drift.yaml (same seed; per-day, per-stream RNG) except that nothing
+# changes: no holiday season, and the mimicry scenario never starts (active_from_day is the
+# day the dataset ends). 161 days: 35 burn-in (ADR-0026), 56 to the first decision at day
+# 91, and 70 days of serving.
+name: exp6b-control
+seed: 20261213
+start_date: 2026-01-05
+days: 161
+population:
+  n_customers: 50000
+  n_merchants: 8000
+scenarios:
+  mimicry:
+    rate_per_10k: 2.4  # 3x the default 0.8, as in the drift arm
+    report_prob: 0.85
+    active_from_day: 161

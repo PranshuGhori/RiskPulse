@@ -210,7 +210,7 @@ services:
       RISKPULSE_OBSERVABILITY__METRICS_PORT: "9110"
       RISKPULSE_SCORING__ENGINE: ${RISKPULSE_SCORING_ENGINE:-auto}  # ADR-0019 §5
     # Read-only: serving never writes to the registry. `make demo` points this at its own.
-    volumes: ["${RISKPULSE_REGISTRY:-../models/registry}:/app/registry:ro"]
+    volumes: ["${RISKPULSE_REGISTRY:-../models/registry-v3}:/app/registry:ro"]  # per spec (ADR-0026)
     depends_on:
       bootstrap: { condition: service_completed_successfully }
       redis: { condition: service_healthy }

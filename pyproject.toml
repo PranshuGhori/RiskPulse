@@ -89,6 +89,7 @@ ignore = [
 "src/riskpulse/ml/**" = ["N803", "N806"]
 "src/riskpulse/external/**" = ["N803", "N806"]
 "src/riskpulse/monitoring/**" = ["N803", "N806"]
+"src/riskpulse/retraining/**" = ["N803", "N806"]
 "src/riskpulse/online/scoring.py" = ["N803", "N806"]
 
 [tool.ruff.lint.flake8-tidy-imports]

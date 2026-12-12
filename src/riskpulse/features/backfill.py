@@ -195,8 +195,26 @@ def iter_feature_batches(
         yield pa.RecordBatch.from_arrays(cols, schema=OUTPUT_SCHEMA), elapsed
 
 
+def refuse_other_spec(out_dir: Path) -> None:
+    """Raise if ``out_dir`` holds a backfill built under another feature spec."""
+    old = out_dir / MANIFEST_FILE
+    if not old.exists():
+        return
+    built = json.loads(old.read_text("utf-8")).get("feature_spec_version")
+    if built != FEATURE_SPEC_VERSION:
+        raise FileExistsError(
+            f"{out_dir} holds a spec {built} backfill; the code is {FEATURE_SPEC_VERSION}. "
+            "Write the new backfill to another directory (it is not replaced)."
+        )
+
+
 def backfill(dataset: Path, out_dir: Path, params: FeatureParams = PARAMS) -> dict[str, Any]:
-    """Write ``features.parquet`` and its manifest; return the manifest."""
+    """Write ``features.parquet`` and its manifest; return the manifest.
+
+    Refuses to replace a backfill built under another feature spec: that is someone's
+    data from an earlier spec, not a stale copy of this one (write it elsewhere).
+    """
+    refuse_other_spec(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     src = load_manifest(dataset)
     wall0 = time.perf_counter()

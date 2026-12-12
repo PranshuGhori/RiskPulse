@@ -43,6 +43,24 @@ SCORER_ENGINE = Gauge(
     "1 for the inference engine serving each model role (ADR-0019 §5)",
     ["role", "engine", "model_id"],  # role: champion | degraded; engine: native | python
 )
+SCORER_MODEL_RELOADS = Counter(
+    "riskpulse_scorer_model_reloads_total",
+    "Hot reloads after the registry pointer moved (ADR-0026); failed ones keep the old models",
+    ["outcome"],  # ok | failed
+)
+SCORER_MODEL_RELOAD_SECONDS = Histogram(
+    "riskpulse_scorer_model_reload_seconds", "Time to load and self-check the new models",
+    buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10),
+)  # fmt: skip
+GUARD_ROWS = Gauge("riskpulse_guard_rows", "Paired rows seen in the current bake (ADR-0026)")
+GUARD_RATIO = Gauge(
+    "riskpulse_guard_flag_rate_ratio",
+    "Baking champion's flag rate over the previous champion's, same rows", ["level"],
+)  # fmt: skip
+GUARD_OUTCOMES = Counter(
+    "riskpulse_guard_outcomes_total", "Bakes closed by the guard",
+    ["outcome"],  # passed | rolled_back | rollback_refused | superseded
+)  # fmt: skip
 SCORER_NATIVE_PARITY = Gauge(
     "riskpulse_scorer_native_parity_max_abs_diff",
     "Largest calibrated-probability difference, native vs Python, in the load-time self-check",
