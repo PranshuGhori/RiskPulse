@@ -321,3 +321,18 @@ def test_drift_monitor_sees_champion_rows_only(raw_events: list[tuple[bytes, byt
     assert mon.window.filled == 0  # nothing is applied on the scoring path
     assert mon.flush(force=True)
     assert mon.window.filled == len(txns)  # degraded rows (T0 defaults) were not kept
+
+
+def test_dedupe_window_reaches_the_lua_arguments_and_defaults_to_adr_0006() -> None:
+    """ADR-0031: the de-dup snapshot TTL is configurable; the default stays 24 h."""
+    from riskpulse.config.settings import Settings
+    from riskpulse.features.engine import TxnIn
+    from riskpulse.online import t1
+
+    t = TxnIn(txn_id="t", ts=1_700_000_000_000, card="c", merchant="m", mcc=5411,
+              amount_cents=1234, ecom=False, lat=1.0, lon=2.0, issuer_country="US",
+              merchant_country="US", device=None, ip=None)  # fmt: skip
+    assert t1.script_args(t)[-2] == t1.SEEN_TTL_MS == 86_400_000
+    assert t1.script_args(t, 300_000)[-2] == 300_000
+    assert t1.script_args(t, 300_000)[-1] == t1.STATE_TTL_MS  # card state TTL unchanged
+    assert Settings().redis.dedupe_window_s == 86_400.0

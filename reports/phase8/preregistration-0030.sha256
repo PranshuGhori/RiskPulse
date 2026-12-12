@@ -1,0 +1,17 @@
+# ADR-0030 pre-registration. Recorded 2026-12-12T15:56:09Z, before any exp8 data was generated.
+# The ADR's first 5268 bytes are the pre-registered text; results are appended after them:
+#   head -c 5268 docs/adr/0030-policy-v4-independent-validation.md | shasum -a 256
+# Every other file is hashed whole:  grep -v '^#' reports/phase8/preregistration-0030.sha256 | shasum -a 256 -c
+# The ADR line below therefore fails that whole-file check once results are appended (by design).
+b5e9213ae2e0f46e213e7c3f79b87c154839de63cfd324dbca91ed8f08362033  docs/adr/0030-policy-v4-independent-validation.md
+4ff3d57ed6e513a5975877d501f87631cd8a629f8a94f60770179f6b85717493  configs/simulator/exp8-control.yaml
+7d95277eb7e904fc0e6db5fc2edab980cf5458b723887c7f6b75b115d74a7086  configs/simulator/exp8-drift.yaml
+63527a80c91331cdd538f102a8014957077ffe99f7cbb0225e05f74930d29760  src/riskpulse/retraining/v4_validation.py
+cda699ae42f736aa48694d12600703eb29925526169d431ffe04b1e3b7036343  src/riskpulse/retraining/drift_experiment.py
+011fc9bd03124d0caeca9afdb2c9219f14429b7be26a5a610b18f103092835d3  src/riskpulse/retraining/controller.py
+4270d284e5fc49396bb38ea2c1fc50b0613198b1e4dc352106892b547f40412e  src/riskpulse/retraining/canary.py
+5a0b154b0b826c724358b212f3c0b2f153aa147e31ef27cd523f76f8796a7c29  src/riskpulse/retraining/anchored.py
+4f9bd9b643cb5d5b4fb0fb4df7b2f02974ccf6787317e9c26f7c07b442d1385c  src/riskpulse/retraining/faults.py
+0b5aa25d3561f09f9a28a8262dde73a85af1851e2ac854a13c3cd58cfdf261bb  src/riskpulse/ml/promotion.py
+180c56e4457b2b370c1e035824c6f8150afe96f97420988b9a8897d4c323084a  src/riskpulse/ml/decision.py
+7700d5b1c24dd4806f6c65c1e525e16969321dfe0d96e5babd092ba7706ea790  src/riskpulse/ml/metrics.py

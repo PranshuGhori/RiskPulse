@@ -601,6 +601,7 @@ def stream_score(
         offset_reset=offset_reset, redis_timeout_s=s.redis.socket_timeout_s,
         max_events=max_events, idle_exit_s=idle_exit, engine=s.scoring.engine,
         drift_window=drift_window, reload_every_s=reload_every,
+        dedupe_window_s=s.redis.dedupe_window_s,
     )  # fmt: skip
     worker.install_signal_handlers()
     typer.echo(json.dumps({"handled": worker.run()}))
@@ -807,6 +808,33 @@ def experiment_drift(
         raise typer.BadParameter(f"{rd} exists: every run gets fresh registries")
     r = run(ExperimentPlan(), data_root, rd, out)
     typer.echo(json.dumps({"report": str(out / "REPORT.md"), "wall_seconds": r["wall_seconds"]}))
+
+
+@experiment_app.command("v4-validation")
+def experiment_v4_validation(
+    data_root: Annotated[Path, typer.Option(help="Where the arms' datasets live")] = Path("data"),
+    run_dir: Annotated[
+        Path | None, typer.Option(help="Registries of this run (default: models/exp8/<UTC>)")
+    ] = None,
+    out: Annotated[Path, typer.Option("--out", "-o", help="Report directory")] = Path(
+        "reports/phase8/v4-validation"
+    ),
+    ledger: Annotated[Path, typer.Option(help="Evaluation ledger (append-only)")] = Path(
+        "reports/evaluation_ledger.jsonl"
+    ),
+) -> None:
+    """The pre-registered validation of policy v4 and guard v2 (ADR-0030)."""
+    from datetime import UTC, datetime
+
+    from riskpulse.retraining.v4_validation import ValidationPlan, run
+
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    rd = run_dir or Path("models/exp8") / stamp
+    if rd.exists():
+        raise typer.BadParameter(f"{rd} exists: every run gets fresh registries")
+    r = run(ValidationPlan(), data_root, rd, out, ledger)
+    typer.echo(json.dumps({"report": str(out / "REPORT.md"), "decision": r["criteria"]["decision"],
+                           "wall_seconds": r["wall_seconds"]}))  # fmt: skip
 
 
 demo_app = typer.Typer(no_args_is_help=True, help="`make demo`: the running stack at a glance")

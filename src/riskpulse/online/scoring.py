@@ -342,6 +342,7 @@ class ScoringWorker:
         engine: EngineMode = "auto",
         drift_window: int = 50_000,
         reload_every_s: float = 2.0,
+        dedupe_window_s: float = 86_400.0,
     ) -> None:
         if not namespace.startswith(FEATURE_SPEC_VERSION):
             raise ValueError(f"namespace {namespace!r} must start with {FEATURE_SPEC_VERSION}")
@@ -350,7 +351,9 @@ class ScoringWorker:
             redis_url, socket_timeout=redis_timeout_s, socket_connect_timeout=redis_timeout_s
         )
         try:
-            store: OnlineFeatureStore | None = OnlineFeatureStore(client, spec=namespace)
+            store: OnlineFeatureStore | None = OnlineFeatureStore(
+                client, spec=namespace, seen_ttl_ms=round(dedupe_window_s * 1000)
+            )
         except redis.RedisError as exc:  # start degraded rather than not at all
             log.warning("redis_unavailable_at_start", error=str(exc)[:200])
             store = None

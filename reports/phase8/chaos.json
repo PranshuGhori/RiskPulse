@@ -1,0 +1,92 @@
+{
+  "rate_events_per_s": 1500,
+  "scenarios": {
+    "scorer_sigkill": {
+      "transactions": 15780,
+      "lost": 0,
+      "redelivered": 16,
+      "degraded": 0,
+      "feature_mismatches": 0,
+      "over_reference": 0,
+      "inconsistent_redeliveries": 0,
+      "redeliveries_with_newer_t2": 16,
+      "redeliveries_with_changed_decision": 0,
+      "redelivered_t2_equal_to_reference": {
+        "first": 13,
+        "last": 0
+      },
+      "replay_event_time_lag_s": {
+        "min": 88897.0,
+        "max": 284996.3
+      },
+      "replays_beyond_t2_retention": 16,
+      "fault_action_seconds": 0.02,
+      "first_record_after_fault_s": 0.22,
+      "longest_gap_s": 11.3,
+      "wall_s": 26.0
+    },
+    "t2_sigkill": {
+      "transactions": 15780,
+      "lost": 0,
+      "redelivered": 0,
+      "degraded": 0,
+      "feature_mismatches": 0,
+      "over_reference": 0,
+      "inconsistent_redeliveries": 0,
+      "redeliveries_with_newer_t2": 0,
+      "redeliveries_with_changed_decision": 0,
+      "redelivered_t2_equal_to_reference": {
+        "first": 0,
+        "last": 0
+      },
+      "replay_event_time_lag_s": null,
+      "replays_beyond_t2_retention": 0,
+      "fault_action_seconds": 3.01,
+      "first_record_after_fault_s": 3.01,
+      "longest_gap_s": 3.01,
+      "wall_s": 10.4
+    },
+    "broker_restart": {
+      "transactions": 15780,
+      "lost": 0,
+      "redelivered": 0,
+      "degraded": 0,
+      "feature_mismatches": 0,
+      "over_reference": 0,
+      "inconsistent_redeliveries": 0,
+      "redeliveries_with_newer_t2": 0,
+      "redeliveries_with_changed_decision": 0,
+      "redelivered_t2_equal_to_reference": {
+        "first": 0,
+        "last": 0
+      },
+      "replay_event_time_lag_s": null,
+      "replays_beyond_t2_retention": 0,
+      "fault_action_seconds": 1.7,
+      "first_record_after_fault_s": 1.7,
+      "longest_gap_s": 2.44,
+      "wall_s": 10.5
+    },
+    "redis_restart": {
+      "transactions": 15780,
+      "lost": 0,
+      "redelivered": 0,
+      "degraded": 7707,
+      "feature_mismatches": 0,
+      "over_reference": 0,
+      "inconsistent_redeliveries": 0,
+      "redeliveries_with_newer_t2": 0,
+      "redeliveries_with_changed_decision": 0,
+      "redelivered_t2_equal_to_reference": {
+        "first": 0,
+        "last": 0
+      },
+      "replay_event_time_lag_s": null,
+      "replays_beyond_t2_retention": 0,
+      "fault_action_seconds": 1.1,
+      "first_record_after_fault_s": 1.1,
+      "longest_gap_s": 1.1,
+      "wall_s": 10.5
+    }
+  }
+}

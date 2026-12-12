@@ -70,6 +70,16 @@ flowchart LR
     REG -.->|optional backend| SM[AWS SageMaker<br/>training jobs + endpoint]
 ```
 
+**This diagram is the target design.** Five parts differ as built:
+- T2 is a Python aggregator, not Spark streaming;
+- C++ runs the model only, not feature assembly;
+- `/v1/score` is not built;
+- retraining runs per decision day, not on monitor triggers;
+- training reads Parquet, not Cassandra.
+
+[WALKTHROUGH §1](WALKTHROUGH.md#built-vs-designed) has the as-built diagram, with the ADR or
+open issue for each difference.
+
 ### Event flow for a single transaction
 
 1. The simulator produces a `TransactionEvent` to `txn.raw`, keyed by `card_id`.
@@ -302,24 +312,24 @@ through the binding, against the standalone C++ harness).
 
 ### Redis (online features and serving state)
 
-| Key | Type | Contents | TTL |
-|---|---|---|---|
 All keys are prefixed `rp:<feature-spec-version>:`, so two spec versions never share state
 (as implemented in Phase 3, [ADR-0016](adr/0016-online-feature-path.md)).
 
 | Key | Type | Contents | TTL |
 |---|---|---|---|
-| `t1:{c:<card>}` | string (msgpack) | The card's complete T1 state: windowed events, last transaction and location, Welford moments, hour histogram, seen devices / merchants / countries. Exact doubles. About 1 KB per card | 30 days idle |
-| `seen:{c:<card>}:<txn_id>` | string | De-duplication marker **holding the snapshot returned to the first delivery**, written in the same Lua call | 24 h |
+| `t1:{c:<card>}` | string (msgpack) | The card's complete T1 state: windowed events, last transaction and location, Welford moments, hour histogram, seen devices / merchants / countries. Exact doubles. 413 B mean measured (Phase 8, simulator cards) | 30 days idle |
+| `seen:{c:<card>}:<txn_id>` | string | De-duplication marker **holding the snapshot returned to the first delivery**, written in the same Lua call. 297 B mean measured | 24 h by default (`redis.dedupe_window_s`, [ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md)) |
 | `t2:d:<id>`, `t2:i:<id>`, `t2:m:<id>`, `t2:c7:{c:<card>}` | string (JSON) | Versions `[(snapshot, values)]` of the entity's T2 values, a new one only when the value changes | 35 days |
 | `t2:_wm` | string | The aggregator's published watermark (event-time ms); read first, so a read knows whether its snapshot was complete | — |
-| `model:champion` | string | Pointer to the active model version; pub/sub on `model.events` for hot reload | — |
+| ~~`model:champion`~~ | — | *Not built.* Hot reload instead polls the file registry's champion pointer every 2 s (`reload_every_s`, [ADR-0026](adr/0026-retraining-controller-and-automatic-rollback.md)) | — |
 
 *As built:* T1 keeps the per-event window lists of the reference engine (exact windows, not
 buckets). That bounds memory by the card's 24 h activity (a few dozen entries for real cards)
 and avoids an approximation that would have needed its own parity story. Memory is
 noeviction-capped: a full Redis fails writes, which opens the scorer's breaker, instead of
-silently dropping state. Persistence: AOF `everysec` (at
+silently dropping state. Until Phase 8 nothing alerted on it, so the "loud" failure was only
+visible in logs and in a recall drop. `infra/prometheus/rules/capacity.yml` now alerts on
+memory and on the degraded share (ADR-0031). Persistence: AOF `everysec` (at
 most about 1 s of state lost on a crash). That state can be rebuilt by replaying Kafka.
 
 ### Cassandra (history)
@@ -515,13 +525,23 @@ byte-identical, so its Redis writes are idempotent. Scorer details are in
 See [ADR-0006](adr/0006-replay-safety.md). Every event has a stable `txn_id` (the simulator
 generates deterministic ids, so a restarted producer re-sends identical events). Features use
 **event time**, never wall-clock time. The T1 Lua script de-duplicates on `txn_id` *and
-stores the feature vector it computed*, so a replayed event gets back the same features and
-the same score instead of double-counting. T2 writes are idempotent (versioned by
-snapshot), and every sink upserts by `txn_id`. Replays longer than the 24 h de-dup window are
-treated as a documented state rebuild.
+stores the card-state snapshot it returned* (the state before the transaction), so a
+replayed event gets back the same snapshot, hence the same T0 and T1 features, instead of
+double-counting. **T2 is re-read on a redelivery**, so its value, and therefore the score,
+can differ from the first delivery's: within T2's version retention it can only move from
+stale to exact ([ADR-0006 amendment](adr/0006-replay-safety.md#amendment-2026-12-12-phase-8-chaos-finding-what-a-replay-returns)).
+The first `txn.scored` record per `txn_id` is the decision of record. T2 writes are
+idempotent (versioned by snapshot), and every sink upserts by `txn_id` (so Cassandra keeps
+the *last* record, an audit gap in LIMITATIONS). Replays older than the de-dup window
+(24 h by default, `redis.dedupe_window_s`, [ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md))
+are treated as a documented state rebuild.
 
-Chaos tests (Phase 8) exercise each row of this table: kill the container, check the
-invariants (no transaction lost, no double-counted velocity state).
+Chaos tests (`make chaos`, Phase 8) kill a scorer or the T2 aggregator, or restart the
+broker or Redis, mid-stream, and check the invariants: no transaction lost, T0+T1 equal the
+reference, nothing over-counted. All four pass ([chaos.json](../reports/phase8/chaos.json)).
+Spark and Cassandra faults are **not exercised**. Spark is not on the online path. The
+persistence writer's retry and backpressure on a Cassandra outage are implemented but
+untested (LIMITATIONS); its idempotent upserts are integration-tested.
 
 ---
 
@@ -537,8 +557,9 @@ These are *targets to be validated*, not results. Measured numbers go into
 | FPR at the decline threshold | ≤ 0.5% | Evaluation harness | ✅ Phase 4 ensemble: 0.073 % realised at the 0.1 % decline threshold (recall 0.843; Phase 2 HGB 0.079 %, recall 0.816) |
 | `rp_native` inference, one transaction (feature assembly re-scoped out, ADR-0019) | p99 ≤ 50 µs | `benchmarks/bench_inference.py` (`rp_bench`) | ✅ Phase 5, ensemble champion: **13.6 µs** p99, 11.0 µs p50 (C++, median of 3 runs); serving call from Python 17.3 µs p99, 104× the Python reference |
 | In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/bench_scoring.py` | ✅ Phase 5, ensemble champion on the native engine: p50 **0.386 ms**, p99 **1.29 ms** (median of 3 runs; OI-7 closed). Python path: p50 2.25 ms in Phase 4 (missed) |
-| `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test | Phase 5b (OI-8) |
-| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/bench_stream.py` | ✅ Phase 3: 5,029/s with 2 scorers, 0 lost, end-to-end p50 35 ms / p99 842 ms (contended, swapping host); at 2,000/s p99 63 ms. Measured with the logreg champion; not re-run with the ensemble (OI-1, OI-7) |
+| `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test | **Not built**. Phase 5b (OI-8) stays deferred, because the Phase 8 brief rules out new scope. Nearest evidence: the Phase 7 model container's `/invocations`, batch 1, precomputed features, sequential: p99 0.79–1.47 ms ([backends.json](../reports/phase7/backends.json)). That covers neither feature assembly nor 500 requests/s |
+| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/bench_stream.py` | ⚠️ Phase 8: 3 runs, 2 scorers, the v3 HGB champion on the native engine, 300k events each. Every run scored all 299,935 transactions with 0 lost and 0 degraded. Throughput **4,985 / 4,808 / 4,991** per second: the middle run fell behind, so lag was not bounded there. End-to-end p99 **795 / 5,756 / 1,199 ms** (median 1.2 s), p50 37 / 1,660 / 146 ms. Host about 5.3 GB into swap (OI-1). Phase 3 (logreg, Python): 5,029/s, p99 842 ms |
+| No transaction lost and nothing double counted under faults (§10) | 0 lost; T0+T1 equal the reference; no over-count | `make chaos` | ✅ Phase 8: scorer SIGKILL, T2 SIGKILL, broker restart and Redis restart mid-stream, 15,780 transactions each. 0 lost, 0 T0/T1 mismatches, 0 over-counted. Redeliveries return identical T0+T1; T2 is re-read ([ADR-0006 amendment](adr/0006-replay-safety.md)). [chaos.json](../reports/phase8/chaos.json) |
 
 ---
 
@@ -552,10 +573,10 @@ first budget (about 5.5 GB) didn't fit, so the stack was re-budgeted:
 | Service | Limit | Measured idle | Measured under load | Profile |
 |---|---|---|---|---|
 | Kafka 4.4 (KRaft, 384 MB heap) | 768 MB | 370 MB | 600 MB (300k-event burst) | `core` |
-| Redis 8.2 (`maxmemory 192mb`) | 256 MB | 18 MB | 62 MB | `core` |
+| Redis 8.2 (`maxmemory 192mb`) | 256 MB | 18 MB | 157 MB after 300k transactions; **full at 192 MB** within a run when earlier runs' de-dup keys are still live ([ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md)) | `core` |
 | Cassandra 5.0 (512 MB heap) | 1.5 GB | 1.07 GB | 1.14 GB | `core` |
 | Prometheus, Grafana, 2 exporters | 576 MB | 145 MB | — | `observability` |
-| Simulator, T2 aggregator, scorer, persistence writer (containers; Phase 5 `make demo`) | 384 + 512 + 384 + 384 MB | — | 235, 66, 180, 149 MB (demo, ~350/s, clean stack) | `app` |
+| Simulator, T2 aggregator, scorer, persistence writer (containers; Phase 5 `make demo`) | 384 + **768** + 384 + 384 MB | — | 235, 66, 180, 149 MB (demo, ~350/s, clean stack). Phase 8 at 5,000/s: T2 375–417 MB, scorers 153–182 MB. T2 replaying a 2.26M-event backlog: at least 481 MB (OI-9; the limit was raised from 512 MB) | `app` |
 | Spark (local[2]) | 1.5 GB | — | — | `stream` (deferred, [ADR-0016](adr/0016-online-feature-path.md)) |
 
 `core` uses about **1.45 GB** when idle. The full integration suite runs on GitHub's hosted
@@ -632,28 +653,34 @@ model whose feature-spec version doesn't match their own.
 ## 16. Repository layout
 
 ```
-RiskPulse/
-├── pyproject.toml / uv.lock
+RiskPulse/                    # as built (Phase 8); docs/WALKTHROUGH.md tours it file by file
+├── pyproject.toml / uv.lock  # extras: ml, deep, native, spark, aws
 ├── src/riskpulse/
-│   ├── config/        # typed settings (pydantic-settings), one per environment
-│   ├── schemas/       # event contracts (Pydantic), versioned
-│   ├── simulator/     # agent-based generator, fraud scenarios, drift schedule
-│   ├── features/      # feature spec, reference engine (executable spec), backfill,
-│   │                  #   entity-partitioned plan and its Spark backfill (ADR-0023)
-│   ├── streaming/     # (planned) Spark streaming jobs; the batch backfill is in features/
-│   ├── storage/       # Redis and Cassandra clients, CQL migrations
-│   ├── ml/            # splits, metrics, calibration, model zoo, experiment, registry
-│   ├── external/      # public-dataset registry and adapters (Phase 2b)
-│   ├── scoring/       # scoring core, decision policy, Kafka worker
-│   ├── api/           # FastAPI app
-│   ├── monitoring/    # reference profiles, PSI/KS, sliding drift window (ADR-0021);
-│   │                  #   label-based metrics planned
-│   ├── retraining/    # controller, paired canary, bake guard, drift experiment (Phase 6b)
-│   └── serving/       # model-tier HTTP contract, backends, SageMaker serve/train
-│                      #   entry points and planned AWS calls (Phase 7, ADR-0029)
-├── native/            # rp_native: C++ engine, pybind11 binding, CMake, C++ tests and bench
-├── infra/             # docker-compose, Grafana, Prometheus; terraform/sagemaker (Phase 7)
-├── benchmarks/
-├── tests/{unit,integration,e2e,chaos}
-└── docs/{ARCHITECTURE.md, PLAN.md, BENCHMARKS.md, adr/}
+│   ├── cli.py                # every command (`riskpulse --help`)
+│   ├── config/               # typed settings (pydantic-settings, RISKPULSE_* env vars)
+│   ├── schemas/              # event contracts (Pydantic), versioned
+│   ├── simulator/            # agent-based generator, fraud scenarios, drift, pacing, sinks
+│   ├── features/             # feature spec, reference engine (executable spec), backfill,
+│   │                         #   entity-partitioned plan and its Spark backfill (ADR-0023)
+│   ├── online/               # T1 Lua + client, T2 aggregator, Kafka scorer, persistence writer
+│   ├── storage/migrations/   # Cassandra CQL migrations
+│   ├── infra/                # topic and keyspace bootstrap
+│   ├── ml/                   # data, metrics, calibration, model zoo, ensemble, native
+│   │                         #   engine bridge, decision policy, promotion gates, registry
+│   ├── external/             # public-dataset registry and adapters (Phase 2b)
+│   ├── monitoring/           # reference profiles, PSI/KS, sliding drift window (ADR-0021)
+│   ├── observability/        # structured logging, Prometheus metrics
+│   ├── retraining/           # controller, canary, bake guard (v1, anchored v2), faults,
+│   │                         #   drift experiment, v4 validation (ADR-0026..0030)
+│   └── serving/              # model-tier HTTP contract and backends; SageMaker entry points
+│                             #   and planned AWS calls (Phase 7, ADR-0029). No /v1/score (OI-8)
+├── native/                   # rp_native: C++ engine, pybind11 binding, CMake, tests, bench
+├── infra/                    # docker-compose, Redis/Kafka config, Prometheus rules + promtool
+│                             #   tests, Grafana; terraform/sagemaker (validated, never applied)
+├── configs/simulator/        # dataset and experiment configs (exp* are hash-locked)
+├── benchmarks/               # bench_* scripts; results/ holds every raw run
+├── scripts/                  # verify_records.py (pre-registration hashes, ledger), replays
+├── reports/                  # committed results per phase; evaluation_ledger.jsonl (append-only)
+├── tests/{unit,integration,chaos}  # integration: RISKPULSE_INTEGRATION=1; chaos: RISKPULSE_CHAOS=1
+└── docs/                     # ARCHITECTURE, PLAN, BENCHMARKS, LIMITATIONS, WALKTHROUGH, adr/
 ```

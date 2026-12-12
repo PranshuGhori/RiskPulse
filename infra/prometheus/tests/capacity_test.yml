@@ -1,0 +1,46 @@
+# promtool test rules (make alerts-test): ADR-0031 capacity alerts.
+rule_files: [../rules/capacity.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: "redis_memory_max_bytes"
+        values: "200x30"
+      # 70 % for 10 minutes, then 90 %, then 97 %
+      - series: "redis_memory_used_bytes"
+        values: "140x10 180x10 194x10"
+      # 0.5 % degraded for 10 minutes (below the bar), then 5 %
+      - series: 'riskpulse_scorer_events_total{outcome="scored"}'
+        values: "0+995x10 9950+950x20"
+      - series: 'riskpulse_scorer_events_total{outcome="degraded"}'
+        values: "0+5x10 50+50x20"
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: RiskPulseRedisMemoryHigh
+        exp_alerts: []
+      - eval_time: 17m
+        alertname: RiskPulseRedisMemoryHigh
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: "Redis at 90% of maxmemory"
+              description: "At maxmemory every T1 update is refused and scoring degrades. De-dup snapshots grow as rate x redis.dedupe_window_s (ADR-0031): raise maxmemory or shorten the window before the critical alert."
+      - eval_time: 17m
+        alertname: RiskPulseRedisMemoryCritical
+        exp_alerts: []
+      - eval_time: 23m
+        alertname: RiskPulseRedisMemoryCritical
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "Redis at 97% of maxmemory: degraded scoring imminent"
+      - eval_time: 9m
+        alertname: RiskPulseScoringDegraded
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: RiskPulseScoringDegraded
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: "5% of transactions scored by the degraded model"
+              description: "The T0-only model is serving (Redis errors or timeouts, ADR-0017); its recall is far below the champion's. Check Redis health and memory first."

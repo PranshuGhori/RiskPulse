@@ -29,7 +29,9 @@
 | [0025](0025-operator-observable-labels-and-label-maturity.md) | Operator-observable labels stay primary; label maturity and incomplete labels measured (OI-13) | accepted |
 | [0026](0026-retraining-controller-and-automatic-rollback.md) | Retraining controller, bake guard and automatic rollback | accepted |
 | [0027](0027-controlled-drift-experiment.md) | Controlled drift experiment for the retraining controller (pre-registration and results) | accepted |
-| [0028](0028-promotion-policy-v4-proposal.md) | Promotion policy v4 and guard v2 (proposal, hashed before a counterfactual replay on burned data) | **proposed** |
+| [0028](0028-promotion-policy-v4-proposal.md) | Promotion policy v4 and guard v2 (proposal, hashed before a counterfactual replay on burned data) | not adopted (ADR-0030) |
 | [0029](0029-sagemaker-model-tier.md) | SageMaker model tier: BYOC contract, governance mapping, no deployment by default | accepted (local) |
+| [0030](0030-policy-v4-independent-validation.md) | Independent validation of policy v4 and guard v2 on a fresh seed (pre-registration and results): not adopted | accepted |
+| [0031](0031-dedupe-window-and-redis-capacity.md) | De-dup window becomes configurable (default 24 h kept); Redis sizing; capacity and degraded-mode alerts | accepted (local) |
 
 New ADRs: copy [0000-template.md](0000-template.md).

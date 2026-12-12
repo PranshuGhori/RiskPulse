@@ -33,6 +33,10 @@ class KafkaSettings(BaseModel):
 class RedisSettings(BaseModel):
     url: str = "redis://localhost:6379/0"
     socket_timeout_s: float = Field(default=0.25, gt=0)
+    # How long a transaction's de-dup snapshot is kept (wall clock). ADR-0006's 24 h replay
+    # window by default. Redis memory grows as rate x window (ADR-0031): size Redis for it,
+    # or shorten it where redelivery is bounded by consumer restarts.
+    dedupe_window_s: float = Field(default=86_400.0, gt=0)
 
 
 class CassandraSettings(BaseModel):

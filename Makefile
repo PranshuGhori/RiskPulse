@@ -42,6 +42,14 @@ lint: ## Format check, lint, strict type check
 test: ## Unit tests with coverage gate
 	uv run pytest tests/unit --cov --cov-report=term --cov-fail-under=85
 
+.PHONY: verify-records
+verify-records: ## Pre-registration hashes and the append-only evaluation ledger
+	uv run python scripts/verify_records.py
+
+.PHONY: chaos
+chaos: ## Phase 8 chaos suite: kill/restart scorer, T2, broker, Redis mid-stream (make up first)
+	RISKPULSE_CHAOS=1 uv run --extra ml pytest tests/chaos -v
+
 .PHONY: test-integration
 test-integration: ## Integration tests against the running stack (make up first)
 	RISKPULSE_INTEGRATION=1 uv run pytest tests/integration
@@ -163,7 +171,7 @@ spark-test: ## Spark backfill of the small dataset, checked bit for bit against 
 .PHONY: alerts-test
 alerts-test: ## Validate the Prometheus config and unit-test the alert rules (ADR-0021)
 	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/prometheus:/etc/prometheus:ro" prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
-	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/prometheus:/etc/prometheus:ro" -w /etc/prometheus/tests prom/prometheus:v3.5.0 test rules drift_test.yml
+	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/prometheus:/etc/prometheus:ro" -w /etc/prometheus/tests prom/prometheus:v3.5.0 test rules drift_test.yml capacity_test.yml
 
 .PHONY: drift-report
 drift-report: ## Offline drift report: make drift-report FEATURES=... DAYS=a:b REFERENCE=c:d [BY=7]
@@ -172,6 +180,10 @@ drift-report: ## Offline drift report: make drift-report FEATURES=... DAYS=a:b R
 .PHONY: drift-experiment
 drift-experiment: ## Phase 6b: the pre-registered drift experiment (ADR-0027), data to report (~1 h)
 	uv run --extra ml riskpulse experiment drift
+
+.PHONY: v4-validation
+v4-validation: ## Phase 8: pre-registered validation of policy v4 + guard v2 (ADR-0030), ~1 h
+	uv run --extra ml riskpulse experiment v4-validation
 
 .PHONY: label-audit
 label-audit: ## OI-13: label maturity and incomplete-label bias of the fresh-v3 run (ADR-0025)

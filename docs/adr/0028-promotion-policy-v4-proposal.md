@@ -274,3 +274,30 @@ Until then the default policy stays v3 and the guard default stays v1.
 **Not addressed by v4:**
 - G7's blocks (OI-13, owner-decided);
 - the layout lag, OI-18(2).
+
+### Owner's decision (2026-12-12)
+
+> "Approve policy v4 for a fresh pre-registered experiment, retaining the existing
+> false-positive budgets and stability requirements. Only adopt it as the default if
+> independent validation supports the change."
+
+**Status:** **accepted for independent validation**, not adopted.
+- The defaults stay policy v3 and guard v1.
+- The validation is [ADR-0030](0030-policy-v4-independent-validation.md): a new seed,
+  criteria A1–A4 and the decision rule fixed and hashed before generation.
+- The FPR budgets and G7 are unchanged, as v4 already proposed.
+
+### Outcome of the independent validation (2026-12-12)
+
+[ADR-0030](0030-policy-v4-independent-validation.md), run on fresh seed 20261214:
+**not adopted.**
+- **A1 (recovery) failed:** v4 promoted nothing on the drift arm. Its G1 change worked: the
+  day-147 challenger passed G1 through the review route, +0.098 review recall. It then
+  failed G2b (decline non-inferiority, p05 −0.025) and G3 (PR-AUC, p05 −0.025), and at day
+  154 G7 blocked every candidate.
+- **A4 held:** guard v2 caught ×2 and ×4.
+- **A2 and A3 held vacuously:** there were no promotions.
+
+v4 stays in `POLICIES[4]` and guard v2 behind `--anchored`. Neither is a default.
+
+**Status:** Proposed → **Rejected as default** (validated; criteria not met).

@@ -45,3 +45,19 @@ def scratch_keyspace(settings: Settings) -> Iterator[Settings]:
         cluster.connect().execute(f"DROP KEYSPACE IF EXISTS {name}")
     finally:
         cluster.shutdown()
+
+
+@pytest.fixture
+def redis_namespace(settings: Settings) -> Iterator[str]:
+    """A throwaway feature namespace; its keys are deleted afterwards (they would otherwise
+    hold de-dup snapshots for 24 h and card state for 30 days, ADR-0031)."""
+    import redis
+
+    from riskpulse.features.spec import FEATURE_SPEC_VERSION
+    from riskpulse.online import keys
+
+    ns = f"{FEATURE_SPEC_VERSION}/it-{uuid.uuid4().hex[:8]}"
+    yield ns
+    r = redis.Redis.from_url(settings.redis.url)
+    for k in r.scan_iter(match=f"{keys.prefix(ns)}*", count=5_000):
+        r.delete(k)

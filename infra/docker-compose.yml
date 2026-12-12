@@ -198,7 +198,7 @@ services:
     depends_on:
       bootstrap: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-    mem_limit: 512m  # Phase 3 measured peak RSS 320-394 MB (BENCHMARKS, streaming path)
+    mem_limit: 768m  # peak RSS: 375-417 MB at 5,000/s; >= 481 MB replaying a 2.26M-event backlog (Phase 8, OI-9)
 
   scorer:
     <<: *defaults

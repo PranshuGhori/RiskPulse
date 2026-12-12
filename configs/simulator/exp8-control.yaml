@@ -1,0 +1,15 @@
+# Policy v4 independent validation, control arm (ADR-0030). Pre-registered before generation.
+# Identical to exp6b-control.yaml (ADR-0027) except the name and the seed: seed 20261214 has
+# never been generated, evaluated or looked at. The scenario and drift schedule are ADR-0027's.
+name: exp8-control
+seed: 20261214
+start_date: 2026-01-05
+days: 161
+population:
+  n_customers: 50000
+  n_merchants: 8000
+scenarios:
+  mimicry:
+    rate_per_10k: 2.4  # 3x the default 0.8, as in the drift arm
+    report_prob: 0.85
+    active_from_day: 161

@@ -36,8 +36,10 @@ class OnlineFeatureStore:
         client: redis.Redis,
         params: FeatureParams = PARAMS,
         spec: str = FEATURE_SPEC_VERSION,
+        seen_ttl_ms: int = t1.SEEN_TTL_MS,
     ) -> None:
         self.r = client
+        self.seen_ttl_ms = seen_ttl_ms
         self.p = params
         self.spec = spec
         self._src = t1.render_script(params)
@@ -72,7 +74,8 @@ class OnlineFeatureStore:
         pipe = self.r.pipeline(transaction=False)
         pipe.get(keys.t2_watermark(self.spec))
         for t in txns:
-            pipe.evalsha(self.sha, 2, *t1.script_keys(t, self.spec), *t1.script_args(t))
+            args = t1.script_args(t, self.seen_ttl_ms)
+            pipe.evalsha(self.sha, 2, *t1.script_keys(t, self.spec), *args)
         for t in txns:
             for k in t2.entity_keys(t, self.spec):
                 if k:

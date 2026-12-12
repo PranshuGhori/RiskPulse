@@ -33,6 +33,7 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check --output-format=github .
       - run: uv run mypy
+      - run: uv run python scripts/verify_records.py  # pre-registrations, append-only ledger
 
   unit:
     name: Unit tests

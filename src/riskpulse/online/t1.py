@@ -44,7 +44,7 @@ def render_script(p: FeatureParams = PARAMS) -> str:
     return src
 
 
-def script_args(t: TxnIn) -> list[Any]:
+def script_args(t: TxnIn, seen_ttl_ms: int = SEEN_TTL_MS) -> list[Any]:
     """ARGV for one transaction. Floats go as ``repr`` (shortest exact round trip)."""
     angle = hour_angle(t.ts)
     return [
@@ -59,7 +59,7 @@ def script_args(t: TxnIn) -> list[Any]:
         t.merchant_country,
         t.device or "",
         "1" if t.ecom else "0",
-        SEEN_TTL_MS,
+        seen_ttl_ms,
         STATE_TTL_MS,
     ]
 

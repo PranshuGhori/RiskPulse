@@ -57,6 +57,29 @@ def _rss_mb(pids: list[int]) -> dict[int, float]:
     return out
 
 
+def _slope(series: list[tuple[float, float]]) -> float | None:
+    """Least-squares RSS slope in MB/hour over the last 80 % of the samples."""
+    pts = series[len(series) // 5 :]
+    if len(pts) < 3:
+        return None
+    t, mb = np.asarray(pts, dtype=np.float64).T
+    return round(float(np.polyfit(t / 3600.0, mb, 1)[0]), 2)
+
+
+def _per_minute(recv: np.ndarray, lat_us: np.ndarray) -> list[dict[str, float]]:
+    """p50/p99 end-to-end latency per wall-clock minute: lag growth shows as a rising p99."""
+    if not len(recv):
+        return []
+    minute = ((recv - recv.min()) // 60).astype(int)
+    out = []
+    for m in range(int(minute.max()) + 1):
+        x = lat_us[minute == m] / 1e3
+        if len(x):
+            out.append({"minute": m, "n": len(x), "p50": round(float(np.percentile(x, 50)), 2),
+                        "p99": round(float(np.percentile(x, 99)), 2)})  # fmt: skip
+    return out
+
+
 def _cli(*args: str, env: dict[str, str], log: Path) -> subprocess.Popen[bytes]:
     fh = log.open("wb")
     exe = Path(sys.executable).parent / "riskpulse"  # the project's console script
@@ -76,6 +99,8 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - a linear benchmark script
     # T2 version retention in event time; time-compressed replays need more than live does
     ap.add_argument("--retention-s", type=float, default=6 * 3600)
     ap.add_argument("--name", default="stream")
+    ap.add_argument("--series-every-s", type=float, default=30.0,
+                    help="soak: RSS and Redis-memory sample interval")  # fmt: skip
     args = ap.parse_args()
 
     s = get_settings()
@@ -134,13 +159,28 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - a linear benchmark script
     degraded = replayed = 0
     ev_lo, ev_hi = 1 << 62, 0
     rss_peak: dict[str, float] = {}
+    rss_series: dict[str, list[tuple[float, float]]] = {}
+    redis_series: list[tuple[float, float]] = []
     pid_names = {p.pid: n for n, p in {**procs, "producer": prod}.items()}
+    rcli = redis.Redis.from_url(s.redis.url)
 
     def sample_rss() -> None:
+        last = 0.0
         while prod.poll() is None or not done.is_set():
+            now = time.time()
+            keep = now - last >= args.series_every_s
             for pid, mb in _rss_mb(list(pid_names)).items():
                 n = pid_names[pid]
                 rss_peak[n] = max(rss_peak.get(n, 0.0), mb)
+                if keep:
+                    rss_series.setdefault(n, []).append((round(now - t_prod0, 1), round(mb, 1)))
+            if keep:
+                last = now
+                try:
+                    used = rcli.info("memory")["used_memory"] / 2**20
+                    redis_series.append((round(now - t_prod0, 1), round(used, 1)))
+                except redis.RedisError:
+                    redis_series.append((round(now - t_prod0, 1), float("nan")))
             if done.wait(1.0):
                 return
 
@@ -245,6 +285,12 @@ def main() -> None:  # noqa: PLR0912, PLR0915 - a linear benchmark script
         "degraded": degraded,
         "replayed": replayed,
         "peak_rss_mb": {k: round(v, 1) for k, v in rss_peak.items()},
+        # soak: RSS trend per process after the first 20 % of the run (MB per hour of wall
+        # time; a leak shows as a steady positive slope), and the sampled series
+        "rss_slope_mb_per_h": {n: _slope(v) for n, v in rss_series.items()},
+        "rss_series_mb": rss_series,
+        "redis_used_memory_series_mb": redis_series,
+        "e2e_latency_ms_per_minute": _per_minute(recv[keep] if len(recv) else recv, steady),
         "redis_used_memory_mb": round(redis_mem, 1),
         "redis_keys_deleted": deleted,
     }  # fmt: skip

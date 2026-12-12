@@ -5,7 +5,7 @@ production system would be: streaming ingestion, online feature computation, sup
 anomaly models, low-latency scoring, historical storage, drift monitoring, and automated
 retraining with rollback.
 
-> **Status:** Phases 0–6b are complete:
+> **Status:** Phases 0–8 are complete locally (nothing deployed; CI not yet run):
 > - foundations and the transaction simulator;
 > - point-in-time features and calibrated baselines under a pre-registered promotion policy;
 > - the streaming path (Kafka → Redis online features → scoring → Kafka → Cassandra), with
@@ -31,14 +31,26 @@ retraining with rollback.
 >   trigger fired at the first cohort with the new fraud type, and never on holiday or
 >   control traffic. **Recovery did not**: policy v3 promoted none of 23 retrains, and the
 >   guard missed under-flagging faults
->   ([ADR-0027](docs/adr/0027-controlled-drift-experiment.md), OI-15, OI-16).
+>   ([ADR-0027](docs/adr/0027-controlled-drift-experiment.md), OI-15, OI-16);
+> - a SageMaker model tier, built and contract-tested locally; never deployed
+>   ([ADR-0029](docs/adr/0029-sagemaker-model-tier.md));
+> - policy v4, which fixes the gate that blocked recovery, validated on a fresh
+>   pre-registered seed. **It promoted nothing, so it was not adopted**
+>   ([ADR-0030](docs/adr/0030-policy-v4-independent-validation.md));
+> - Phase 8 hardening:
+>   - a chaos suite: 0 lost and nothing double counted under scorer, aggregator, broker and
+>     Redis faults;
+>   - Redis capacity limits and alerts
+>     ([ADR-0031](docs/adr/0031-dedupe-window-and-redis-capacity.md));
+>   - 5,000/s stream benchmarks;
+>   - [LIMITATIONS](docs/LIMITATIONS.md) and a study [WALKTHROUGH](docs/WALKTHROUGH.md).
 >
 > Known gaps are tracked as
 > [open issues before final completion](docs/PLAN.md#open-issues-before-final-completion):
-> - budgets hold FPR as the operator sees it (owner's decision, OI-13). Policy v4
->   candidates, including one that lets retraining recover from review-band fraud
->   (OI-15), are recorded and not adopted;
-> - the HTTP serving API is Phase 5b;
+> - budgets hold FPR as the operator sees it (owner's decision, OI-13);
+> - retraining still cannot recover from review-band fraud under the kept margins (OI-15);
+> - the HTTP serving API (`/v1/score`) is not built (OI-8);
+> - the end-to-end latency tail at 5,000/s is unsettled on this laptop (OI-1);
 > - TabFormer and IEEE-CIS are not yet evaluated;
 > - CI has not run yet.
 >
@@ -66,7 +78,9 @@ flowchart LR
 ```
 
 The full design, with trade-offs: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The decision
-records: [docs/adr/](docs/adr/README.md).
+records: [docs/adr/](docs/adr/README.md). **To study the system:** start with
+[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md), a guided tour of the architecture as built and of
+the repository. **What it does not do:** [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 
 ## Quick start
 

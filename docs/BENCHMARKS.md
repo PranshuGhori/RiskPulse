@@ -545,3 +545,107 @@ which of the two differences changes the bytes is not investigated.
 - 7 fault bakes under two guards;
 - 2,203 s (36.7 min) wall time;
 - 97–145 s a decision.
+
+## Phase 8: hardening (2026-12-12, commit `8396593` plus working tree)
+
+**Host:** M3, 8 GB.
+- **Swap:** 5.2–5.8 GB in use throughout. The Phase 8 numbers inherit every caveat about
+  swapping in this file.
+- **Other load:** another project's test containers (Postgres via Testcontainers) started
+  at 17:21:54Z, after the stream benchmarks and during the T2 replay.
+
+### Policy v4 independent validation ([ADR-0030](adr/0030-policy-v4-independent-validation.md))
+
+`make v4-validation`:
+- 2 arms × 2 policies × 3 strategies, plus 7 fault bakes;
+- **3,587 s** wall time, with nothing else heavy running.
+
+| stage | time |
+|---|---|
+| generate + backfill, per arm | 47 s + about 9 min |
+| `scheduled` | 416–482 s |
+| `static` | 78–98 s |
+| `triggered` | 38–105 s (it reuses the scheduled training cache) |
+
+### Chaos suite (`make chaos`, [chaos.json](../reports/phase8/chaos.json))
+
+**Setup:** 15,780 transactions (5 simulated days) at 1,500/s, through T2 and 2 scorers. The
+fault fires at one third of the records received.
+
+| fault | lost | T0+T1 mismatches | over-counted | redelivered | degraded | first record after the fault | longest gap |
+|---|---|---|---|---|---|---|---|
+| scorer SIGKILL, replacement joins | 0 | 0 | 0 | 16 | 0 | 0.22 s | **11.3 s** |
+| T2 SIGKILL, restart from checkpoint | 0 | 0 | 0 | 0 | 0 | 3.0 s | 3.0 s |
+| `docker compose restart kafka` | 0 | 0 | 0 | 0 | 0 | 1.7 s | 2.4 s |
+| `docker compose restart redis` | 0 | 0 | 0 | 0 | 7,707 | 1.1 s | 1.1 s |
+
+- **Scorer kill:** the 11.3 s gap is `session.timeout.ms` (10 s). The killed member's
+  partitions wait for it before they are reassigned.
+- **Redis restart:** 7,707 degraded transactions is about 5 s of traffic. That is the
+  circuit breaker's cooldown at 1,500/s.
+- **Redeliveries:**
+  - T0+T1 identical in all 39 measured over four runs;
+  - T2 re-read: [ADR-0006 amendment](adr/0006-replay-safety.md#amendment-2026-12-12-phase-8-chaos-finding-what-a-replay-returns);
+  - 0 decision changes.
+- **One run per fault.** The redelivery counts vary from run to run: 5, 11, 16 and 23 for
+  the scorer kill; 0 and 7 for the broker restart.
+
+### Streaming, 5,000/s with 2 scorers (OI-1)
+
+`benchmarks/bench_stream.py --events 300000 --rate 5000 --scorers 2`.
+- **Champion:** the v3 HGB `094039e81676d58c` on the native engine.
+- **Redis:** a dedicated instance with `maxmemory 768mb`, the same config otherwise. The
+  development Redis was already full of earlier runs' keys (ADR-0031).
+
+| run | scored (of 299,935) | lost | degraded | tx/s | e2e p50 | e2e p99 | e2e p99.9 | batch p99 | peak RSS T2 / scorers |
+|---|---|---|---|---|---|---|---|---|---|
+| [1](../benchmarks/results/phase8-5k-2scorer-20261212T171548Z.json) | 299,935 | 0 | 0 | 4,985 | 37 ms | 795 ms | 958 ms | 211 ms | 391 / 155, 181 MB |
+| [2](../benchmarks/results/phase8-5k-2scorer-20261212T171848Z.json) | 299,935 | 0 | 0 | **4,808** | 1,660 ms | **5,756 ms** | 6,005 ms | 491 ms | 375 / 171, 169 MB |
+| [3](../benchmarks/results/phase8-5k-2scorer-20261212T172154Z.json) | 299,935 | 0 | 0 | 4,991 | 146 ms | 1,199 ms | 1,330 ms | 386 ms | 417 / 178, 153 MB |
+
+- **Correctness held in every run.** Latency did not.
+  - Run 2 scored 4,808/s against a 5,000/s producer, with a median end-to-end latency of
+    1.7 s: it was behind for most of the run.
+  - The median p99 is 1.2 s.
+- **The spread** (795 ms to 5.8 s) is larger than any effect worth measuring, and it
+  coincides with the host's swap. OI-1 stays open: it needs a host that is not swapping.
+- **Redis:** 155–157 MB per run, released afterwards.
+- **Invalid run, kept for the record:**
+  [`phase8-5k-2scorer-INVALID-redis-saturated-…`](../benchmarks/results/phase8-5k-2scorer-INVALID-redis-saturated-20261212T171224Z.json).
+  It ran on the development Redis at 135 MB: full at about 15 s, then 55,882 degraded.
+
+### T2 replaying a backlog (OI-9, [t2-replay-memory.json](../reports/phase8/t2-replay-memory.json))
+
+**Setup:** T2 from the earliest offset of the development `txn.raw`: 2,256,553 events from
+several interleaved simulator runs. Fresh group and namespace, dedicated Redis.
+
+**Result:**
+- **Process:** finished in 145 s, exit 0.
+- **Memory:** peak RSS **481 MB**. Redis reached 31.7 MB.
+- **Caveat 1, dropped events:** 1,748,520 events were dropped as **late**, because the
+  runs' event times overlap. State was built from about 508k events, so this is not the
+  full single-population replay OI-9 asks for.
+- **Caveat 2, RSS is a lower bound:** RSS under swap undercounts the working set. The series
+  dips to 13 MB while idle.
+- **Action:** the T2 container limit is raised from 512 MB to 768 MB. 481 MB was within 6 %
+  of the old limit.
+
+### Redis cost per transaction (ADR-0031)
+
+| item | size |
+|---|---|
+| seen key | 297 B mean |
+| card-state key | 413 B mean |
+| `used_memory` growth, T1 only | 433 B per transaction |
+| `used_memory` growth, full pipeline with T2 versions | about 530 B per transaction |
+
+**At `maxmemory`,** every T1 call fails with `OutOfMemoryError`. Shown directly: with 1 MB
+of headroom, 21 batches succeeded and 69 failed.
+
+### Not run
+
+**A 1-hour memory-leak soak.**
+- RSS series and slopes are now recorded by `bench_stream.py`.
+- On this host RSS swings with swap: T2 went from 424 MB to 13 MB to 420 MB within one
+  replay. A leak slope measured here would not mean anything.
+- Recorded in LIMITATIONS.

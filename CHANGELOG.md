@@ -7,6 +7,52 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 8: policy v4 independent validation** (ADR-0030).
+  - Pre-registered and hash-locked before generation, on fresh seed 20261214: the
+    `exp8-*` configs and `riskpulse experiment v4-validation` (`make v4-validation`).
+  - Results in `reports/phase8/v4-validation/`. **v4 is not adopted:** A1 failed, with no
+    promotion on the drift arm. A4 held: guard v2 caught ×2 and ×4.
+- **Phase 8: chaos suite** (`make chaos`, `tests/chaos/`): scorer SIGKILL, T2 SIGKILL, broker
+  restart and Redis restart, mid-stream.
+  - Checks: no transaction lost; T0+T1 equal the reference bit for bit; nothing
+    over-counted.
+  - Reports replay-consistency per tier to `reports/phase8/chaos.json`.
+- **Phase 8: Redis capacity** (ADR-0031).
+  - `redis.dedupe_window_s` (`RISKPULSE_REDIS__DEDUPE_WINDOW_S`), default 24 h, unchanged.
+  - `infra/prometheus/rules/capacity.yml`: Redis memory at 80 % and 95 % of maxmemory; more
+    than 1 % of transactions degraded. promtool-tested.
+- **Phase 8: records verification** (`scripts/verify_records.py`, `make verify-records`, CI
+  lint job): every pre-registration manifest, and an append-only evaluation ledger.
+- **`bench_stream.py`:** RSS and Redis memory series, RSS slope per process, and end-to-end
+  latency per minute.
+- **Docs:**
+  - `docs/LIMITATIONS.md`, `docs/WALKTHROUGH.md`;
+  - ADR-0006 amendment: what a replay returns;
+  - BENCHMARKS Phase 8.
+
+### Changed
+- **T2 container memory limit:** 512 MB → 768 MB. Measured peak at least 481 MB replaying a
+  backlog (OI-9).
+- **ARCHITECTURE, as built:**
+  - §2 note;
+  - §7 Redis table: measured key sizes; the unbuilt `model:champion` key marked as such;
+  - §10 replay semantics;
+  - §11 and §12 Phase 8 measurements;
+  - §16 repository layout, which listed packages that do not exist.
+- **ADR-0028:** the outcome is recorded. Status: rejected as default.
+
+### Fixed
+- **Integration rollback test:** no longer leaks about 8k Redis keys a run (de-dup snapshots
+  for 24 h, card state for 30 days). New `redis_namespace` fixture.
+- **Chaos harness:** closes its log files.
+- **Replay consistency was over-asserted:** a redelivery was required to match the whole
+  feature vector. It now checks the T0+T1 guarantee and reports T2 and decision changes
+  separately.
+- **`bench_scoring.py`** defaulted to the retired spec-v2 registry, which the loader refuses.
+  It now defaults to `models/registry-v3`.
+- **Docs:** ARCHITECTURE §10 and the walkthrough described the de-dup key as storing the
+  feature vector; it stores the card-state snapshot.
+
 - **Phase 7, SageMaker model tier, built and tested locally; nothing deployed** (ADR-0029).
   - The `sagemaker` image target: `serve` answers `/ping` and `/invocations` from a
     packaged registry, hash-checked before unpickling; `train` runs the controller's

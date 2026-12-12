@@ -46,7 +46,7 @@ def _produce(settings: Settings, seed: int) -> int:
 
 
 def test_broken_promotion_is_rolled_back_and_the_scorer_follows(
-    settings: Settings, tmp_path: Path
+    settings: Settings, tmp_path: Path, redis_namespace: str
 ) -> None:
     boot = settings.kafka.bootstrap_servers
     reg = Registry(tmp_path / "registry")
@@ -75,7 +75,7 @@ def test_broken_promotion_is_rolled_back_and_the_scorer_follows(
 
     worker = ScoringWorker(
         bootstrap=boot, redis_url=settings.redis.url, registry=reg.root, group=group,
-        namespace=f"{FEATURE_SPEC_VERSION}/it-rb-{tag}", idle_exit_s=20.0, reload_every_s=0.2,
+        namespace=redis_namespace, idle_exit_s=20.0, reload_every_s=0.2,
     )  # fmt: skip
     assert worker.models.champion_id == bad
     guard = BakeGuard(

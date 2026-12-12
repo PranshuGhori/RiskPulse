@@ -61,3 +61,50 @@ This is a documented runbook procedure (Phase 8), and the chaos tests cover it.
     restarts it. Nothing is lost, re-delivered transactions keep identical features
     (`replayed=true`), and every T0+T1 feature equals the reference (nothing double counted);
   - the T2 aggregator restarted from a checkpoint re-publishes byte-identical versions.
+
+## Amendment (2026-12-12, Phase 8 chaos finding): what a replay returns
+
+Invariant 4 is **narrower in the implementation than as written above.** The Phase 8 chaos
+suite (`make chaos`, `reports/phase8/chaos.json`) sorted every redelivered transaction by
+tier.
+
+### Exact: T0 and T1
+
+A redelivery returns the stored T1 snapshot, so T0 and T1 are **bit-for-bit identical** to
+the first delivery. Across four chaos runs, 0 of 39 redeliveries were inconsistent (the last run is in the
+report), and T0+T1 equalled the reference engine every time.
+
+### Not frozen: T2 and therefore the score
+
+T2 is read again on every delivery from the point-in-time version store (ADR-0016).
+- **Within T2's version retention** (15 min of event time): the value for the transaction's
+  snapshot `B(t)` is immutable once published. A replay can only go from *stale* (not yet
+  published at first delivery) to *exact*. Broker-restart run: the first delivery equalled
+  the reference for 4 of 7 replays, the redelivery for **7 of 7**.
+- **Beyond retention:** the read is an approximation (`overrun`). Scorer-SIGKILL run: 16
+  replays arrived 1.0–3.3 simulated days late. That is an artefact of streaming 5 days in
+  about 10 s, with a 10 s rebalance in between: 0 of 16 matched the reference, against 13 of
+  16 first deliveries. In real time a crashed consumer's partitions move after
+  `session.timeout.ms` (10 s), far inside 15 minutes.
+
+So the score of a redelivery **can differ** from the first delivery's. No decision changed in
+any of the 39 observed redeliveries, but nothing guarantees it.
+
+### Consequences, stated as the contract
+
+- `txn.scored` can carry two records for a transaction after a crash. The later one has
+  `replayed: true`. **The first record per `txn_id` is the decision of record.** Consumers
+  must de-duplicate on `txn_id`, keeping the first.
+- Cassandra `scores_by_txn` is a plain upsert, so it keeps the **last** record. After a crash
+  it can show the replay's score rather than the first decision. This is an audit gap,
+  recorded in `docs/LIMITATIONS.md`.
+
+### Options, not taken (owner's decision)
+
+| option | cost |
+|---|---|
+| (a) Store T2 in the T1 snapshot and return it on replay (restores invariant 4 exactly) | T2 must then be read *before* the Lua call: a second Redis round trip on every batch, on the hot path, plus about 55 B per transaction more de-dup memory (6 T2 values; ADR-0031) |
+| (b) First-write-wins in Cassandra for `replayed` records | Lightweight transactions mixed with plain upserts on the same row are unsafe under Cassandra's timestamp rules. A replay-audit table needs a schema migration |
+
+Neither is adopted without the owner's approval. The text of invariant 4 above stays as
+written, and this amendment governs.

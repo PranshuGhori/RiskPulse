@@ -1,0 +1,35 @@
+# Capacity and degraded-mode alerting (ADR-0031). Redis is the scoring path's only state:
+# when it fills (maxmemory, noeviction) every T1 Lua call is refused, the circuit breaker
+# opens, and all traffic is scored by the T0-only degraded model (ADR-0017). De-dup
+# snapshots are its main growth (rate x de-dup window), so memory is alerted on before
+# that point, and the degraded share itself pages.
+groups:
+  - name: riskpulse-capacity
+    rules:
+      - alert: RiskPulseRedisMemoryHigh
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.8 and redis_memory_max_bytes > 0
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Redis at {{ $value | humanizePercentage }} of maxmemory"
+          description: >-
+            At maxmemory every T1 update is refused and scoring degrades. De-dup snapshots
+            grow as rate x redis.dedupe_window_s (ADR-0031): raise maxmemory or shorten the
+            window before the critical alert.
+      - alert: RiskPulseRedisMemoryCritical
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.95 and redis_memory_max_bytes > 0
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "Redis at {{ $value | humanizePercentage }} of maxmemory: degraded scoring imminent"
+      - alert: RiskPulseScoringDegraded
+        expr: |
+          sum(rate(riskpulse_scorer_events_total{outcome="degraded"}[5m]))
+            / sum(rate(riskpulse_scorer_events_total{outcome=~"scored|degraded"}[5m])) > 0.01
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of transactions scored by the degraded model"
+          description: >-
+            The T0-only model is serving (Redis errors or timeouts, ADR-0017); its recall is
+            far below the champion's. Check Redis health and memory first.

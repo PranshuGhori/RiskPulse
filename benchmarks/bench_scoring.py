@@ -57,7 +57,7 @@ def load_txns(dataset: Path, days: int) -> list[TxnIn]:
 def main() -> None:  # noqa: PLR0915 - a linear benchmark script
     ap = argparse.ArgumentParser()
     ap.add_argument("--dataset", type=Path, default=Path("data/sim/default"))
-    ap.add_argument("--registry", type=Path, default=Path("models/registry"))
+    ap.add_argument("--registry", type=Path, default=Path("models/registry-v3"))
     ap.add_argument("--warm-days", type=int, default=2)
     ap.add_argument("--calls", type=int, default=2_000, help="timed calls per batch size")
     ap.add_argument(
