@@ -107,6 +107,29 @@ def threshold_for_fpr(y: NDArray[Any], scores: NDArray[Any], target: float) -> f
     return float(neg[min(k, len(neg) - 1)])
 
 
+def max_margin_threshold(threshold: float, values: NDArray[Any]) -> float:
+    """ADR-0028 V4-3: move a threshold off the calibrated value it was picked from.
+
+    ``threshold_for_fpr`` returns a score that occurs in ``values``; with ties (isotonic
+    plateaus) every tied row sits exactly on the threshold. Any threshold in
+    ``[threshold, next)`` makes the same decisions on ``values``, where ``next`` is the
+    smallest value above it. This returns the midpoint of that interval in logit space, the
+    one farthest from both. Unchanged when nothing lies above.
+    """
+    v = np.asarray(values, dtype=np.float64)
+    above = v[v > threshold]
+    if not np.isfinite(threshold) or len(above) == 0:
+        return float(threshold)
+    nxt = float(above.min())
+    eps = 1e-15
+    lo, hi = (min(max(x, eps), 1 - eps) for x in (threshold, nxt))
+    mid = (np.log(lo / (1 - lo)) + np.log(hi / (1 - hi))) / 2
+    out = float(1.0 / (1.0 + np.exp(-mid)))
+    if not threshold < out < nxt:  # degenerate spacing: keep the validated threshold
+        return float(threshold)
+    return out
+
+
 @dataclass(frozen=True, slots=True)
 class OperatingPoint:
     target_fpr: float

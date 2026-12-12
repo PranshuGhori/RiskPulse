@@ -19,7 +19,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from riskpulse.features.spec import FEATURE_INDEX
-from riskpulse.ml.metrics import threshold_for_fpr
+from riskpulse.ml.metrics import max_margin_threshold, threshold_for_fpr
 
 Array = NDArray[Any]
 
@@ -85,8 +85,44 @@ def fit_policy(
     *,
     decline_fpr: float = DECLINE_FPR,
     review_fpr: float = REVIEW_FPR,
+    placement: str | None = None,
 ) -> tuple[DecisionPolicy, dict[str, Any]]:
-    """Fix thresholds (and decide whether rules ship) on validation data."""
+    """Fix thresholds (and decide whether rules ship) on validation data.
+
+    ``placement="max_margin"`` (policy v4, ADR-0028 V4-3) moves each chosen threshold off
+    the validation value it was picked from; validation decisions are unchanged (asserted).
+    """
+    chosen, report = _fit_policy(y, p, X, rules, decline_fpr=decline_fpr, review_fpr=review_fpr)
+    if placement is None:
+        return chosen, report
+    if placement != "max_margin":
+        raise ValueError(f"unknown threshold placement {placement!r}")
+    pv = np.asarray(p, dtype=np.float64)
+    placed = DecisionPolicy(
+        max_margin_threshold(chosen.decline_threshold, pv),
+        max_margin_threshold(chosen.review_threshold, pv),
+        chosen.rules,
+    )
+    if not np.array_equal(placed.decide(pv, X), chosen.decide(pv, X)):
+        raise AssertionError("max-margin placement changed a validation decision")
+    report["placement"] = {
+        "method": placement,
+        "decline": [chosen.decline_threshold, placed.decline_threshold],
+        "review": [chosen.review_threshold, placed.review_threshold],
+    }
+    return placed, report
+
+
+def _fit_policy(
+    y: Array,
+    p: Array,
+    X: Array,
+    rules: tuple[EscalationRule, ...],
+    *,
+    decline_fpr: float,
+    review_fpr: float,
+) -> tuple[DecisionPolicy, dict[str, Any]]:
+    """The v1-v3 threshold rule: thresholds are validation scores (ADR-0018 §5)."""
     yv = np.asarray(y)
     pv = np.asarray(p, dtype=np.float64)
     neg = yv == 0

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -729,8 +729,12 @@ def models_guard(
     offset_reset: Annotated[str, typer.Option(help="earliest | latest")] = "latest",
     idle_exit: IdleExitOpt = None,
     max_outcomes: Annotated[int | None, typer.Option(help="Stop after N bake outcomes")] = None,
+    anchored: Annotated[
+        bool, typer.Option(help="Guard v2: add the card-anchored ratio (ADR-0028, proposed)")
+    ] = False,
 ) -> None:
     """Bake guard: roll back a new champion that breaches the paired canary (ADR-0026)."""
+    from riskpulse.retraining.anchored import AnchoredConfig
     from riskpulse.retraining.guard import BakeGuard
 
     s = get_settings()
@@ -738,6 +742,7 @@ def models_guard(
     guard = BakeGuard(
         bootstrap=s.kafka.bootstrap_servers, registry=registry, group=group,
         engine=s.scoring.engine, offset_reset=offset_reset, idle_exit_s=idle_exit,
+        anchored=AnchoredConfig() if anchored else None,
     )  # fmt: skip
     guard.install_signal_handlers()
     typer.echo(json.dumps({"outcomes": guard.run(max_outcomes=max_outcomes)}, default=str))
@@ -839,3 +844,138 @@ def demo_status(
             typer.echo(f"Prometheus is not reachable at {prometheus}: {e}", err=True)
             raise typer.Exit(1) from e
     typer.echo(json.dumps(s, indent=2, default=str) if as_json else render(s, prometheus, grafana))
+
+
+# --------------------------------------------------------------------------- sagemaker
+sagemaker_app = typer.Typer(
+    no_args_is_help=True,
+    help="SageMaker model tier (ADR-0029): package, serve locally, plan AWS calls",
+)
+app.add_typer(sagemaker_app, name="sagemaker")
+
+ExecuteOpt = Annotated[
+    bool, typer.Option(help="Send the planned calls to AWS (default: print the plan only)")
+]
+ChargesOpt = Annotated[
+    bool,
+    typer.Option(
+        "--i-accept-aws-charges",
+        help="Required with --execute: these calls start billable AWS resources",
+    ),
+]
+
+
+def _aws_target(region: str, role_arn: str, image_uri: str, bucket: str):  # type: ignore[no-untyped-def]
+    from riskpulse.serving.aws import AwsTarget
+
+    return AwsTarget(region=region, role_arn=role_arn, image_uri=image_uri, bucket=bucket)
+
+
+def _send(calls: list[Any], region: str, execute: bool, charges: bool, *, approved: bool) -> None:
+    from riskpulse.serving.aws import execute as run_calls
+    from riskpulse.serving.aws import plan_json
+
+    typer.echo(plan_json(calls))
+    if not execute:
+        typer.echo("plan only: nothing was sent (add --execute --i-accept-aws-charges)", err=True)
+        return
+    if not charges:
+        typer.echo("--execute needs --i-accept-aws-charges: these calls cost money", err=True)
+        raise typer.Exit(2)
+    import boto3
+
+    out = run_calls(calls, boto3.client("sagemaker", region_name=region), approved_check=approved)
+    typer.echo(json.dumps(out, indent=2, default=str))
+
+
+@sagemaker_app.command("package")
+def sagemaker_package(
+    out: Annotated[Path, typer.Argument(help="model.tar.gz to write")],
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+) -> None:
+    """Write the SageMaker model artifact: registry pointer + champion and degraded bundles."""
+    from riskpulse.serving.aws import package_registry
+
+    typer.echo(json.dumps(package_registry(registry, out), indent=2))
+
+
+@sagemaker_app.command("serve")
+def sagemaker_serve(
+    model_dir: Annotated[
+        Path, typer.Argument(help="A registry directory (the extracted artifact)")
+    ],
+    port: Annotated[int, typer.Option(help="Port")] = 8080,
+    host: Annotated[str, typer.Option(help="Bind address")] = "127.0.0.1",
+) -> None:
+    """Serve /ping and /invocations from a registry directory, as the container does."""
+    import uvicorn
+
+    from riskpulse.serving.app import create_app
+
+    uvicorn.run(create_app(model_dir, get_settings().scoring.engine), host=host, port=port,
+                workers=1, access_log=False)  # fmt: skip
+
+
+@sagemaker_app.command("plan-train")
+def sagemaker_plan_train(
+    name: Annotated[str, typer.Option(help="Training job name")],
+    features_s3: Annotated[str, typer.Option(help="s3:// prefix of a backfill directory")],
+    as_of_day: Annotated[int, typer.Option(help="The controller's decision day")],
+    region: Annotated[str, typer.Option(help="AWS region")],
+    role_arn: Annotated[str, typer.Option(help="SageMaker execution role (Terraform output)")],
+    image_uri: Annotated[str, typer.Option(help="ECR image URI with tag")],
+    bucket: Annotated[str, typer.Option(help="Artifact bucket (Terraform output)")],
+    policy_major: Annotated[int, typer.Option(help="Promotion policy major")] = 3,
+    incumbent_s3: Annotated[str | None, typer.Option(help="s3:// registry to challenge")] = None,
+    execute: ExecuteOpt = False,
+    charges: ChargesOpt = False,
+) -> None:
+    """Plan (or with --execute, start) a training job running the controller's decision."""
+    from riskpulse.serving.aws import training_job
+
+    t = _aws_target(region, role_arn, image_uri, bucket)
+    call = training_job(t, name, features_s3=features_s3, as_of_day=as_of_day,
+                        policy_major=policy_major, incumbent_s3=incumbent_s3)  # fmt: skip
+    _send([call], region, execute, charges, approved=False)
+
+
+@sagemaker_app.command("plan-deploy")
+def sagemaker_plan_deploy(
+    endpoint: Annotated[str, typer.Option(help="Endpoint name")],
+    champion_package: Annotated[str, typer.Option(help="Approved model package ARN")],
+    region: Annotated[str, typer.Option(help="AWS region")],
+    role_arn: Annotated[str, typer.Option(help="SageMaker execution role (Terraform output)")],
+    image_uri: Annotated[str, typer.Option(help="ECR image URI with tag")],
+    bucket: Annotated[str, typer.Option(help="Artifact bucket (Terraform output)")],
+    challenger_package: Annotated[str | None, typer.Option(help="Optional canary package")] = None,
+    challenger_weight: Annotated[float, typer.Option(help="Canary traffic weight")] = 0.05,
+    execute: ExecuteOpt = False,
+    charges: ChargesOpt = False,
+) -> None:
+    """Plan (or with --execute, create) an endpoint; refuses packages that are not Approved."""
+    from riskpulse.serving.aws import Variant, deploy
+
+    variants = [
+        Variant(
+            "champion", champion_package, 1.0 - (challenger_weight if challenger_package else 0.0)
+        )
+    ]
+    if challenger_package:
+        variants.append(Variant("challenger", challenger_package, challenger_weight))
+    t = _aws_target(region, role_arn, image_uri, bucket)
+    _send(deploy(t, endpoint, variants), region, execute, charges, approved=True)
+
+
+@sagemaker_app.command("plan-teardown")
+def sagemaker_plan_teardown(
+    endpoint: Annotated[str, typer.Option(help="Endpoint name")],
+    region: Annotated[str, typer.Option(help="AWS region")],
+    challenger: Annotated[bool, typer.Option(help="The endpoint had a challenger")] = False,
+    execute: ExecuteOpt = False,
+) -> None:
+    """Plan (or with --execute, run) the endpoint's deletion, in dependency order."""
+    from riskpulse.serving.aws import teardown
+
+    names = ["champion", "challenger"] if challenger else ["champion"]
+    # Deleting stops charges rather than starting them: --execute alone is enough.
+    _send(teardown(endpoint, names), region, execute, True, approved=False)

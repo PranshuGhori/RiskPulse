@@ -7,6 +7,36 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 7, SageMaker model tier, built and tested locally; nothing deployed** (ADR-0029).
+  - The `sagemaker` image target: `serve` answers `/ping` and `/invocations` from a
+    packaged registry, hash-checked before unpickling; `train` runs the controller's
+    decision step.
+  - A strict, spec-versioned JSON contract (`riskpulse.serving`).
+  - `ModelBackend`: in-process, HTTP and SageMaker.
+  - `riskpulse sagemaker package | serve | plan-train | plan-deploy | plan-teardown`. AWS
+    calls are printed as plans; they are sent only with `--execute --i-accept-aws-charges`.
+  - Model packages are created `PendingManualApproval`; deploying refuses unapproved
+    packages.
+  - Terraform for S3, ECR and IAM (`make tf-validate`; never applied).
+  - Container contract test (`make sagemaker-contract`), in CI.
+  - Backend latency benchmark, loopback only.
+- **Policy v4 and guard v2, proposed, not the default** (ADR-0028). Hashed before an
+  exploratory replay on burned data (`scripts/policy_v4_replay.py`).
+  - G1 passes at the decline *or* review level, and a decline non-inferiority gate is added.
+  - Maximum-margin thresholds, plus a G8 decision-robustness gate.
+  - `riskpulse models guard --anchored`: an anchored canary.
+  - `POLICIES[4]` exists. `POLICY` stays v3 and the guard default stays v1.
+
+### Fixed
+- The SageMaker entry point now configures logging from settings: INFO by default, JSON in
+  the image. Before, structlog's default printed a debug line on every request.
+
+### Changed
+- Every image build names its Dockerfile target (`runtime` or `sagemaker`).
+- The `serve` and `aws` extras are added; `httpx2` is a dev dependency, used as Starlette's
+  test client.
+
+### Added (Phase 6b)
 - **Phase 6b, retraining controller** (ADR-0026). `riskpulse retrain step --as-of-day D`
   makes one replayable decision and logs it to `<registry>/controller.jsonl`:
   - schedule, drift and performance triggers with a cooldown. Performance is measured at a

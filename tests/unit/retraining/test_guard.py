@@ -195,3 +195,31 @@ def test_reload_interval_is_respected(registry: Path) -> None:
     reg = Registry(registry)
     _promote(reg, scaled_thresholds(reg.load(w.models.champion_id), 1.0 + 1e-9), "twin")
     assert not w.maybe_reload()  # too soon: no registry read at all
+
+
+def test_guard_v2_uses_both_cards_and_falls_back_loudly(registry: Path) -> None:
+    from riskpulse.retraining.anchored import AnchoredCanary, AnchoredConfig
+    from riskpulse.retraining.canary import PairedCanary
+
+    reg = Registry(registry)
+    old = reg.champion()
+    assert old is not None
+    assert reg.get(old).card["reference_profile"]["flag_rates"]  # controller cards carry it
+    new = _promote(reg, scaled_thresholds(reg.load(old), 1.0 + 1e-9), "sound")
+    v2 = BakeGuard(bootstrap="127.0.0.1:9", registry=registry, cfg=GUARD, engine="python",
+                   anchored=AnchoredConfig())  # fmt: skip
+    v2.refresh()
+    assert v2.watching == new
+    assert isinstance(v2.canary, AnchoredCanary)
+    assert v2.canary.anchors["new"] == v2.canary.anchors["ref"]  # same card, same rates
+    v1 = _guard(registry)
+    v1.refresh()
+    assert type(v1.canary) is PairedCanary  # guard v2 is opt-in (ADR-0028 is proposed)
+    # a card without validation flag rates cannot anchor: paired band only, and it says so
+    bare = reg.register(scaled_thresholds(reg.load(old), 1.0 + 2e-9),
+                        {"model": "bare", "feature_spec_version": reg.get(old).card[
+                            "feature_spec_version"]})  # fmt: skip
+    reg.promote(bare.bundle_id, Stage.CHAMPION, reason="no profile")
+    v2.refresh()
+    assert v2.watching == bare.bundle_id
+    assert type(v2.canary) is PairedCanary

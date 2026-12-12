@@ -472,3 +472,76 @@ committed). 16 MB of registries under `models/exp6b/`.
 139 s to rebuild and verify the five fresh-v3 candidates and write the audit.
 
 **Spark:** not re-measured in Phase 6b. The Phase 6 numbers above stand (OI-14).
+
+## Phase 7: SageMaker model tier, locally (no AWS)
+
+**Nothing here was measured on AWS.** No SageMaker endpoint or training job has run, so no
+SageMaker latency or cost is claimed or estimated
+([ADR-0029](adr/0029-sagemaker-model-tier.md)).
+
+All measured on the 8 GB M3 laptop (macOS 26.6), Docker Desktop with a 4 GB VM. Another
+project's containers were running at the time, so these are not idle-machine numbers.
+
+### Model backends (`benchmarks/bench_backends.py`)
+
+- **Run:** dev champion `094039e81676d58c` (`models/registry-v3`), native engine; one day of
+  the experiment's control arm.
+- **Shape:** sequential, one client, client-side latency.
+- **Repetitions:** 3, each 2,000 single-row requests and 300 requests of 256 rows after
+  warm-up.
+- **Results:** [`reports/phase7/backends.json`](../reports/phase7/backends.json).
+- **Ranges:** p50 and p99 are given as ranges across the 3 repetitions.
+
+| backend | kind | 1 row p50 | 1 row p99 | 256 rows p50 | 256 rows p99 |
+|---|---|---|---|---|---|
+| in process (`InProcessBackend`) | component | 0.013 ms | 0.016–0.025 ms | 1.52–1.56 ms | 2.2–3.5 ms |
+| HTTP, uvicorn in a local process | end-to-end, loopback | 0.21–0.22 ms | 0.67–0.76 ms | 2.63–2.70 ms | 4.9–7.4 ms |
+| HTTP, the SageMaker image (`docker run … serve`) | end-to-end, loopback | 0.40–0.52 ms | 0.79–1.47 ms | 4.30–4.90 ms | 7.7–30.4 ms |
+
+- **Agreement:** the container's scores against in-process on 1,000 rows: max |Δp| = **0**,
+  identical decisions. This champion is isotonic, so its outputs are plateau values.
+  - The contract test also covers a Platt-calibrated HGB, scored on macOS (host) and Linux
+    (image); it holds ADR-0019's contract, |Δp| ≤ 1e-5.
+- **What it says:**
+  - The HTTP contract costs about 0.2 ms a request on loopback, and Docker Desktop's
+    port forwarding about 0.2 ms more. That is 15–40 times the in-process single-row
+    time.
+  - At 256 rows, serialisation and transport add about 1.1 ms (process) to 3.4 ms (container) to 1.5 ms of scoring.
+  - Keeping the Kafka scorer in-process (ARCHITECTURE §8) is the right default.
+  - A real endpoint adds network distance, TLS and SageMaker's front end, none of which is
+    measured here.
+- **Tails:** the container's 256-row p99 varied from 7.7 to 30.4 ms between repetitions on
+  this loaded machine. Treat its tail as unknown, not as 30 ms.
+- **First run kept:** [`backends-run1-debug-logging.json`](../reports/phase7/backends-run1-debug-logging.json)
+  ran before the entry point configured logging, so every request wrote a debug line. Its
+  p50s are within the same ranges, and its tails were lower. The logging fix made no
+  measurable difference.
+
+### The `train` entry point in the image
+
+`docker run … train`, capped at 2.5 GB, on the experiment's control backfill (1.1 GB,
+mounted read-only as the `features` channel), `n_jobs` 2.
+
+| as of day | outcome | wall time |
+|---|---|---|
+| 91 | promoted HGB: the same decision as the host's bootstrap | 57.9 s |
+| 98 | no champion (G7: decline ratios 1.4054 and 1.2708) | 59.8 s |
+
+**Cross-platform result.** The Linux image reproduced the macOS run's gate values exactly:
+- primary metric: 0.91594 and 0.8704;
+- G7 ratios: identical;
+- the champion's scores on day 95 (87,630 rows): max |Δp| = 0, identical thresholds and
+  decisions.
+
+**The pickled bytes differ**, so the bundle IDs differ (`e6834a0d72a0e5b3` from the image,
+`094039e81676d58c` from the host). A bundle ID identifies an artifact, not a model's
+behaviour across platforms. The configurations also differed in `n_jobs` (2 against 4);
+which of the two differences changes the bytes is not investigated.
+
+### Policy v4 counterfactual replay ([ADR-0028](adr/0028-promotion-policy-v4-proposal.md))
+
+`scripts/policy_v4_replay.py`, both burned arms, run with nothing else heavy:
+- 18 sequential decisions;
+- 7 fault bakes under two guards;
+- 2,203 s (36.7 min) wall time;
+- 97–145 s a decision.

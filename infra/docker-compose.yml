@@ -151,7 +151,7 @@ services:
   # ------------------------------------------------------------------ app
   bootstrap:
     image: ghcr.io/riskpulse/riskpulse:local
-    build: { context: .., dockerfile: Dockerfile }
+    build: { context: .., dockerfile: Dockerfile, target: runtime }
     profiles: [app]
     restart: "no"
     command: ["infra", "bootstrap"]

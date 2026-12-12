@@ -1,0 +1,204 @@
+{
+  "bundle": "094039e81676d58c",
+  "engine": "native",
+  "rows_available": 79474,
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.13"
+  },
+  "note": "loopback only; a SageMaker endpoint is not measured",
+  "backends": {
+    "in_process": [
+      [
+        {
+          "batch": 1,
+          "requests": 2000,
+          "p50_ms": 0.0125,
+          "p90_ms": 0.0143,
+          "p99_ms": 0.0162,
+          "mean_ms": 0.0127,
+          "rows_per_s": 78937
+        },
+        {
+          "batch": 256,
+          "requests": 300,
+          "p50_ms": 1.556,
+          "p90_ms": 2.0032,
+          "p99_ms": 3.4737,
+          "mean_ms": 1.6941,
+          "rows_per_s": 151112
+        }
+      ],
+      [
+        {
+          "batch": 1,
+          "requests": 2000,
+          "p50_ms": 0.0129,
+          "p90_ms": 0.015,
+          "p99_ms": 0.0251,
+          "mean_ms": 0.0135,
+          "rows_per_s": 74309
+        },
+        {
+          "batch": 256,
+          "requests": 300,
+          "p50_ms": 1.527,
+          "p90_ms": 1.6461,
+          "p99_ms": 2.1766,
+          "mean_ms": 1.5613,
+          "rows_per_s": 163961
+        }
+      ],
+      [
+        {
+          "batch": 1,
+          "requests": 2000,
+          "p50_ms": 0.0128,
+          "p90_ms": 0.0149,
+          "p99_ms": 0.0181,
+          "mean_ms": 0.0131,
+          "rows_per_s": 76408
+        },
+        {
+          "batch": 256,
+          "requests": 300,
+          "p50_ms": 1.5164,
+          "p90_ms": 1.6433,
+          "p99_ms": 3.0378,
+          "mean_ms": 1.5716,
+          "rows_per_s": 162889
+        }
+      ]
+    ],
+    "http_process": [
+      [
+        {
+          "batch": 1,
+          "requests": 2000,
+          "p50_ms": 0.2246,
+          "p90_ms": 0.3585,
+          "p99_ms": 0.6877,
+          "mean_ms": 0.2615,
+          "rows_per_s": 3824
+        },
+        {
+          "batch": 256,
+          "requests": 300,
+          "p50_ms": 2.6623,
+          "p90_ms": 3.2797,
+          "p99_ms": 7.3678,
+          "mean_ms": 2.8957,
+          "rows_per_s": 88406
+        }
+      ],
+      [
+        {
+          "batch": 1,
+          "requests": 2000,
+          "p50_ms": 0.2104,
+          "p90_ms": 0.319,
+          "p99_ms": 0.7554,
+          "mean_ms": 0.2457,
+          "rows_per_s": 4071
+        },
+        {
+          "batch": 256,
+          "requests": 300,
+          "p50_ms": 2.6296,
+          "p90_ms": 2.8746,
+          "p99_ms": 5.5368,
+          "mean_ms": 2.9889,
+          "rows_per_s": 85651
+        }
+      ],
+      [
+        {
+          "batch": 1,
+          "requests": 2000,
+          "p50_ms": 0.2196,
+          "p90_ms": 0.3517,
+          "p99_ms": 0.6724,
+          "mean_ms": 0.253,
+          "rows_per_s": 3953
+        },
+        {
+          "batch": 256,
+          "requests": 300,
+          "p50_ms": 2.6983,
+          "p90_ms": 3.292,
+          "p99_ms": 4.8984,
+          "mean_ms": 2.8409,
+          "rows_per_s": 90112
+        }
+      ]
+    ],
+    "http_container": [
+      [
+        {
+          "batch": 1,
+          "requests": 2000,
+          "p50_ms": 0.4039,
+          "p90_ms": 0.5695,
+          "p99_ms": 1.2135,
+          "mean_ms": 0.472,
+          "rows_per_s": 2119
+        },
+        {
+          "batch": 256,
+          "requests": 300,
+          "p50_ms": 4.3639,
+          "p90_ms": 5.1234,
+          "p99_ms": 7.7453,
+          "mean_ms": 4.4299,
+          "rows_per_s": 57789
+        }
+      ],
+      [
+        {
+          "batch": 1,
+          "requests": 2000,
+          "p50_ms": 0.522,
+          "p90_ms": 0.555,
+          "p99_ms": 0.7939,
+          "mean_ms": 0.5063,
+          "rows_per_s": 1975
+        },
+        {
+          "batch": 256,
+          "requests": 300,
+          "p50_ms": 4.9038,
+          "p90_ms": 5.1614,
+          "p99_ms": 8.9624,
+          "mean_ms": 5.1796,
+          "rows_per_s": 49425
+        }
+      ],
+      [
+        {
+          "batch": 1,
+          "requests": 2000,
+          "p50_ms": 0.398,
+          "p90_ms": 0.5439,
+          "p99_ms": 1.4677,
+          "mean_ms": 0.4503,
+          "rows_per_s": 2221
+        },
+        {
+          "batch": 256,
+          "requests": 300,
+          "p50_ms": 4.3025,
+          "p90_ms": 12.3349,
+          "p99_ms": 30.4024,
+          "mean_ms": 6.4727,
+          "rows_per_s": 39551
+        }
+      ]
+    ]
+  },
+  "container_agreement": {
+    "rows": 1000,
+    "max_abs_dp": 0.0,
+    "decisions_equal": true,
+    "model_version": "094039e81676d58c"
+  }
+}

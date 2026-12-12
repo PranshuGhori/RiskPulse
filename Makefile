@@ -19,7 +19,7 @@ help: ## Show this help
 # ---------------------------------------------------------------- setup
 .PHONY: install
 install: ## Install dev environment (core deps + dev tools) and git hooks
-	uv sync --extra ml
+	uv sync --extra ml --extra serve --extra aws
 	uv run pre-commit install
 
 .PHONY: install-all
@@ -220,4 +220,23 @@ demo-down: ## Remove the demo's containers and volumes (project riskpulse-demo; 
 # ---------------------------------------------------------------- image
 .PHONY: image
 image: ## Build the service image
-	docker build -t ghcr.io/riskpulse/riskpulse:local .
+	docker build --target runtime -t ghcr.io/riskpulse/riskpulse:local .
+
+# ---------------------------------------------------------------- Phase 7: SageMaker (ADR-0029)
+.PHONY: sagemaker-image
+sagemaker-image: ## Build the SageMaker BYOC image (serve / train), never pushed by make
+	docker build --target sagemaker -t riskpulse-sagemaker:local .
+
+.PHONY: sagemaker-contract
+sagemaker-contract: ## Container contract test: /ping, /invocations, refusals (no AWS)
+	RISKPULSE_INTEGRATION=1 uv run --extra ml --extra serve pytest tests/integration/test_sagemaker_container.py
+
+.PHONY: sagemaker-package
+sagemaker-package: ## model.tar.gz of $(REGISTRY) into build/sagemaker/
+	uv run --extra ml riskpulse sagemaker package build/sagemaker/model.tar.gz --registry $(REGISTRY)
+
+.PHONY: tf-validate
+tf-validate: ## terraform fmt + validate the SageMaker infrastructure (never plans or applies)
+	terraform -chdir=infra/terraform/sagemaker fmt -check -recursive
+	terraform -chdir=infra/terraform/sagemaker init -backend=false -input=false >/dev/null
+	terraform -chdir=infra/terraform/sagemaker validate

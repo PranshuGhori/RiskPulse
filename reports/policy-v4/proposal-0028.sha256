@@ -1,0 +1,2 @@
+78d6d4e4fad34689a4541111e278cd0078254c99cf3464c26e0247bddbc65ddc  docs/adr/0028-promotion-policy-v4-proposal.md
+# 7863 bytes; recorded 2026-12-12T04:38:51Z, before the counterfactual replay (scripts/policy_v4_replay.py) existed or ran. Results are appended after these bytes: check with head -c <bytes> docs/adr/0028-promotion-policy-v4-proposal.md | shasum -a 256

@@ -35,12 +35,18 @@ deep = ["tensorflow>=2.21"]  # Phase 4 deep models; large, so kept separate
 spark = ["pyspark>=4.0"]
 # Phase 5 native inference engine (ADR-0019); built from native/ with CMake and a C++20 compiler.
 native = ["riskpulse-native"]
+# Phase 7 (ADR-0029): the model-tier HTTP contract (SageMaker /ping and /invocations).
+serve = ["fastapi>=0.115", "uvicorn>=0.32"]
+# Phase 7: SageMaker and S3 calls. Only the plan/deploy commands need it; serving never does.
+aws = ["boto3>=1.35"]
 
 [project.scripts]
 riskpulse = "riskpulse.cli:app"
+riskpulse-sagemaker = "riskpulse.serving.sagemaker_entry:main"  # SageMaker's serve / train
 
 [dependency-groups]
 dev = [
+  "httpx2>=0.1",  # Starlette's test client (serving contract tests)
   "hypothesis>=6.120",
   "mypy>=1.13",
   "pandas-stubs>=2.2",
@@ -91,6 +97,9 @@ ignore = [
 "src/riskpulse/monitoring/**" = ["N803", "N806"]
 "src/riskpulse/retraining/**" = ["N803", "N806"]
 "src/riskpulse/online/scoring.py" = ["N803", "N806"]
+"src/riskpulse/serving/**" = ["N803", "N806"]
+# SageMaker's entry point reports on stdout, which SageMaker captures to CloudWatch
+"src/riskpulse/serving/sagemaker_entry.py" = ["N803", "N806", "T201"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -110,7 +119,7 @@ module = ["riskpulse_native", "riskpulse_native.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-module = ["cassandra.*", "pyarrow.*", "sklearn.*", "joblib.*", "threadpoolctl.*", "keras.*", "tensorflow.*"]  # no type stubs published
+module = ["cassandra.*", "pyarrow.*", "sklearn.*", "joblib.*", "threadpoolctl.*", "keras.*", "tensorflow.*", "boto3", "boto3.*", "botocore.*"]  # no type stubs published
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

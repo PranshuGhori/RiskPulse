@@ -21,17 +21,18 @@ ENV UV_COMPILE_BYTECODE=1 \
     UV_PROJECT_ENVIRONMENT=/opt/venv
 WORKDIR /src
 # Third-party dependencies first, for layer caching. The ml extra (scikit-learn) loads the
-# model bundles; native is the inference engine. Spark and TensorFlow stay out of the image.
+# model bundles; native is the inference engine; serve is the model-tier HTTP contract
+# (ADR-0029). Spark, TensorFlow and boto3 stay out of the image.
 RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=uv.lock,target=uv.lock \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
-    uv sync --frozen --no-dev --extra ml --extra native --no-install-project \
+    uv sync --frozen --no-dev --extra ml --extra native --extra serve --no-install-project \
         --no-install-package riskpulse-native
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY native ./native
 COPY src ./src
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --extra ml --extra native --no-editable \
+    uv sync --frozen --no-dev --extra ml --extra native --extra serve --no-editable \
  && /opt/venv/bin/python -c "import riskpulse_native, riskpulse.ml.native as n; assert n.available()"
 
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
@@ -53,3 +54,15 @@ WORKDIR /app
 USER riskpulse
 ENTRYPOINT ["riskpulse"]
 CMD ["--help"]
+
+# SageMaker bring-your-own-container target (ADR-0029): `docker run IMAGE serve` answers
+# /ping and /invocations on port 8080 from the artifact in /opt/ml/model; `train` runs the
+# retraining controller's decision step on /opt/ml/input/data/features.
+#   docker build --target sagemaker -t riskpulse-sagemaker .
+FROM runtime AS sagemaker
+# CloudWatch reads one JSON object per line; INFO keeps per-request debug lines out.
+ENV RISKPULSE_OBSERVABILITY__LOG_JSON=true \
+    RISKPULSE_OBSERVABILITY__LOG_LEVEL=INFO
+EXPOSE 8080
+ENTRYPOINT ["riskpulse-sagemaker"]
+CMD ["serve"]

@@ -28,6 +28,7 @@ from riskpulse.ml.native import EngineMode, select_engine
 from riskpulse.ml.registry import Registry, RegistryError
 from riskpulse.observability.logging import get_logger
 from riskpulse.online import metrics as m
+from riskpulse.retraining.anchored import AnchoredCanary, AnchoredConfig, card_flag_rates
 from riskpulse.retraining.canary import LEVELS, GuardrailConfig, PairedCanary, Verdict
 from riskpulse.schemas.events import Decision
 
@@ -48,9 +49,11 @@ class BakeGuard:
         offset_reset: str = "earliest",
         poll_registry_s: float = 1.0,
         idle_exit_s: float | None = None,
+        anchored: AnchoredConfig | None = None,
     ) -> None:
         self.registry = Registry(registry)
         self.cfg = cfg or GuardrailConfig()
+        self.anchored = anchored  # guard v2 (ADR-0028 V4-5, proposed); None = ADR-0026 only
         self.engine = engine
         self.poll_registry_s, self.idle_exit_s = poll_registry_s, idle_exit_s
         self.consumer = Consumer(
@@ -101,8 +104,22 @@ class BakeGuard:
             return
         self.reference, _ = select_engine(ref, self.engine)
         self.watching = bake["bundle_id"]
-        self.canary = PairedCanary(self.cfg)
-        log.info("guard_watching", bundle=self.watching, against=bake["against"])
+        self.canary = self._canary(bake["bundle_id"], bake["against"])
+        log.info(
+            "guard_watching", bundle=self.watching, against=bake["against"],
+            anchored=isinstance(self.canary, AnchoredCanary),
+        )  # fmt: skip
+
+    def _canary(self, bundle: str, against: str) -> PairedCanary:
+        if self.anchored is None:
+            return PairedCanary(self.cfg)
+        new = card_flag_rates(self.registry.get(bundle).card)
+        ref = card_flag_rates(self.registry.get(against).card)
+        if new is None or ref is None:
+            # Never silently weaker: say that only the paired band is guarding this bake.
+            log.warning("guard_anchor_unavailable", bundle=bundle, against=against)
+            return PairedCanary(self.cfg)
+        return AnchoredCanary({"new": new, "ref": ref}, self.cfg, self.anchored)
 
     # ------------------------------------------------------------------ rows
     def process(self, msgs: list[Message]) -> Verdict | None:
@@ -128,6 +145,8 @@ class BakeGuard:
         m.GUARD_ROWS.set(verdict.rows)
         for lv in LEVELS:
             m.GUARD_RATIO.labels(lv).set(self.canary.ratio(lv))
+            if isinstance(self.canary, AnchoredCanary):
+                m.GUARD_RATIO.labels(f"{lv}_anchored").set(self.canary.anchored(lv)[0])
         if verdict.status == "breach":
             self._rollback(verdict)
         elif verdict.status == "passed":

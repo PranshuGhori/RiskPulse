@@ -27,7 +27,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
-      - run: uv sync --extra ml
+      - run: uv sync --extra ml --extra serve --extra aws  # mypy reads every module
       - run: uv lock --check
         env: { UV_FROZEN: "false" }  # --check must compare against pyproject.toml
       - run: uv run ruff format --check .
@@ -46,7 +46,7 @@ jobs:
       # TensorFlow trains the Phase 4 networks (ADR-0018); its tests and their coverage run
       # here. Serving never needs it: bundles hold NumPy weights. The native extra builds
       # rp_native (ADR-0019) so the parity tests run against the C++ engine.
-      - run: uv sync --extra ml --extra deep --extra native
+      - run: uv sync --extra ml --extra deep --extra native --extra serve
       - name: pytest (coverage gate 85%)
         run: >-
           uv run pytest tests/unit
@@ -135,6 +135,7 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: .
+          target: runtime
           load: true
           tags: riskpulse:ci
           cache-from: type=gha
@@ -145,3 +146,28 @@ jobs:
           test "$(docker run --rm --entrypoint id riskpulse:ci -u)" = "10001"
           docker run --rm --entrypoint python riskpulse:ci -c \
             "import riskpulse.ml.native as n; assert n.available(), 'rp_native missing'"
+      # Phase 7 (ADR-0029): the SageMaker target and its contract, locally. AWS is never used.
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          target: sagemaker
+          load: true
+          tags: riskpulse-sagemaker:local
+          cache-from: type=gha
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --extra ml --extra serve
+      - name: SageMaker container contract (/ping, /invocations, refusals)
+        run: RISKPULSE_INTEGRATION=1 uv run pytest tests/integration/test_sagemaker_container.py
+
+  terraform:
+    name: Terraform validate (SageMaker infrastructure; never planned or applied)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - run: make tf-validate

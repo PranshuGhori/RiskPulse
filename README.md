@@ -123,7 +123,20 @@ make models-check                  # can this code serve $(REGISTRY)? (make scor
 make guard                         # bake guard: auto-rollback of a bad promotion (metrics :9113)
 make drift-experiment              # the pre-registered ADR-0027 experiment, ~38 min, ~3.4 GB under data/
 make label-audit                   # ADR-0025 label maturity / incomplete-label audit
+
+# Phase 7: SageMaker model tier, locally. Nothing here touches AWS.
+make sagemaker-image               # docker build --target sagemaker
+make sagemaker-contract            # /ping, /invocations and refusals against the container
+make sagemaker-package             # model.tar.gz of $(REGISTRY) into build/sagemaker/
+make tf-validate                   # terraform fmt + validate (never plan or apply)
+uv run --extra aws riskpulse sagemaker plan-train --help   # prints AWS calls; sends nothing without --execute
 ```
+
+**AWS is optional and costs money.** Every `riskpulse sagemaker plan-*` command prints the
+exact calls it would make. It sends them only with `--execute --i-accept-aws-charges`, and
+deploying refuses any model package that a human has not approved
+([ADR-0029](docs/adr/0029-sagemaker-model-tier.md)). This repository has created no AWS
+resources.
 
 The spec-v2 artifacts from earlier phases (`models/registry`, `data/features/default`,
 `data/demo`) are kept as they were. Spec v3 uses `-v3` locations.
@@ -186,6 +199,14 @@ friendly fraud). Against simulator ground truth, the ensemble reaches 0.945 and 
 measured end to end in Phase 3 with logreg (table above). Component numbers (feature engine,
 model inference) are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md) and are labelled as such
 ([ADR-0014](docs/adr/0014-benchmark-taxonomy.md)).
+
+**Phase 7 (loopback, not SageMaker):**
+- in-process scoring: 0.013 ms a row (p50, native engine);
+- the same bundle behind HTTP: 0.21 ms in a local process, 0.40–0.52 ms in the SageMaker
+  container;
+- container scores identical to in-process (BENCHMARKS, Phase 7).
+
+**Policy v4** is proposed, not adopted ([ADR-0028](docs/adr/0028-promotion-policy-v4-proposal.md)).
 
 ## Documentation
 

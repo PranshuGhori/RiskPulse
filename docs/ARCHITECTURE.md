@@ -385,6 +385,33 @@ in for SageMaker Model Registry when running locally.
   with no AWS account**. Real deployment needs credentials and costs money, so it runs only
   when explicitly requested.
 
+**As built (Phase 7, [ADR-0029](adr/0029-sagemaker-model-tier.md)); nothing is deployed:**
+
+- **The container serves the model tier.**
+  - Callers send spec-versioned feature rows to `POST /invocations` and get, per row, the
+    calibrated score, the bundle's decision and the bundle ID.
+  - T1/T2 feature computation stays with the caller, because an endpoint has no path to
+    Redis.
+  - The contract is strict: spec mismatch 409, more than 1,000 rows 413, malformed or
+    non-finite 400, wrong content type 415.
+- **The artifact is a registry.** `model.tar.gz` (`riskpulse sagemaker package`, with
+  deterministic bytes) is loaded through `Registry.load`, so the hash and spec checks run
+  before anything is unpickled. A tampered artifact never answers `/ping`.
+- **Training is the controller's decision step.** `riskpulse-sagemaker train` runs
+  `retraining.controller.step` on a backfill channel; the policy decides inside the job.
+- **Governance:**
+  - model packages are created `PendingManualApproval`;
+  - deploying refuses any package that is not `Approved`;
+  - a challenger is a second production variant at a small weight.
+- **Every AWS call is printed as a plan** (`riskpulse sagemaker plan-*`). It is sent only
+  with `--execute --i-accept-aws-charges`. The calls use boto3 rather than the SageMaker
+  SDK, so the planned calls stay literal and testable.
+- **Terraform** (`infra/terraform/sagemaker`) covers S3 (versioned, encrypted, private,
+  TLS-only), ECR (immutable tags, scan on push) and a least-privilege execution role. It is
+  validated in CI and never applied.
+- **`ModelBackend`:** `InProcessBackend`, `HttpBackend`, `SageMakerBackend`, all with one
+  `score(X)`. The Kafka scorer stays in-process; a remote model tier for it is OI-20.
+
 ---
 
 ## 9. Monitoring, drift, and retraining
@@ -622,9 +649,10 @@ RiskPulse/
 │   ├── monitoring/    # reference profiles, PSI/KS, sliding drift window (ADR-0021);
 │   │                  #   label-based metrics planned
 │   ├── retraining/    # controller, paired canary, bake guard, drift experiment (Phase 6b)
-│   └── sagemaker/     # BYOC entry points, deploy scripts
+│   └── serving/       # model-tier HTTP contract, backends, SageMaker serve/train
+│                      #   entry points and planned AWS calls (Phase 7, ADR-0029)
 ├── native/            # rp_native: C++ engine, pybind11 binding, CMake, C++ tests and bench
-├── infra/             # docker-compose, Dockerfiles, Terraform, Grafana dashboards
+├── infra/             # docker-compose, Grafana, Prometheus; terraform/sagemaker (Phase 7)
 ├── benchmarks/
 ├── tests/{unit,integration,e2e,chaos}
 └── docs/{ARCHITECTURE.md, PLAN.md, BENCHMARKS.md, adr/}

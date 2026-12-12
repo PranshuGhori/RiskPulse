@@ -14,9 +14,9 @@ refuses a bundle whose ``feature_spec_version`` differs from the running code's.
 **Pickle safety.** joblib/pickle executes code on load. Bundles are loaded only from this
 registry, which only our training jobs write, and only after the hash check. A bundle
 from anywhere else must never be loaded. Phase 4 networks are stored as plain NumPy weights
-inside the bundle (ADR-0018), so serving never needs TensorFlow; a non-executable weight
-format for the C++ engine (Phase 5) and a SavedModel for SageMaker (Phase 7) come with
-their consumers.
+inside the bundle (ADR-0018), so serving never needs TensorFlow. The C++ engine compiles
+from the loaded bundle (ADR-0019), and the SageMaker container loads the same bundles
+through this registry, hash check first (ADR-0029): one format, one parity contract.
 
 Promotion and rollback only rewrite ``registry.json`` (write to a temp file, then
 ``os.replace``, which is atomic on POSIX), so a crash cannot leave a half-updated pointer.

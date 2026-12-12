@@ -1,0 +1,5809 @@
+{
+ "kind": "exploratory counterfactual on burned data (ADR-0028); decides nothing",
+ "policy_v3": "PromotionPolicy",
+ "run_dir": "models/exp6b/20261212T032955Z",
+ "faults": [
+  {
+   "fault": "permuted",
+   "arg": 0,
+   "v1": {
+    "status": "breach",
+    "rows": 50000,
+    "ratios": {
+     "review": 108.7867,
+     "decline": 560.7091
+    },
+    "flags": {
+     "review": {
+      "new": 49987,
+      "ref": 459
+     },
+     "decline": {
+      "new": 46258,
+      "ref": 82
+     }
+    },
+    "reason": "review flag-rate ratio 108.787 outside [0.5, 2.0]; decline flag-rate ratio 560.709 outside [0.5, 2.0]"
+   },
+   "v2": {
+    "status": "breach",
+    "rows": 50000,
+    "ratios": {
+     "review": 108.7867,
+     "decline": 560.7091,
+     "review_anchored": 108.7867,
+     "review_anchored_lo": 96.4163,
+     "review_anchored_hi": 122.7443,
+     "decline_anchored": 560.7091,
+     "decline_anchored_lo": 422.1511,
+     "decline_anchored_hi": 744.7445
+    },
+    "flags": {
+     "review": {
+      "new": 49987,
+      "ref": 459
+     },
+     "decline": {
+      "new": 46258,
+      "ref": 82
+     }
+    },
+    "reason": "review flag-rate ratio 108.787 outside [0.5, 2.0]; decline flag-rate ratio 560.709 outside [0.5, 2.0]"
+   }
+  },
+  {
+   "fault": "thresholds",
+   "arg": 0.25,
+   "v1": {
+    "status": "breach",
+    "rows": 50000,
+    "ratios": {
+     "review": 34.21,
+     "decline": 1.2545
+    },
+    "flags": {
+     "review": {
+      "new": 15719,
+      "ref": 459
+     },
+     "decline": {
+      "new": 103,
+      "ref": 82
+     }
+    },
+    "reason": "review flag-rate ratio 34.210 outside [0.5, 2.0]"
+   },
+   "v2": {
+    "status": "breach",
+    "rows": 50000,
+    "ratios": {
+     "review": 34.21,
+     "decline": 1.2545,
+     "review_anchored": 34.21,
+     "review_anchored_lo": 30.2838,
+     "review_anchored_hi": 38.6453,
+     "decline_anchored": 1.2545,
+     "decline_anchored_lo": 0.8578,
+     "decline_anchored_hi": 1.8348
+    },
+    "flags": {
+     "review": {
+      "new": 15719,
+      "ref": 459
+     },
+     "decline": {
+      "new": 103,
+      "ref": 82
+     }
+    },
+    "reason": "review flag-rate ratio 34.210 outside [0.5, 2.0]"
+   }
+  },
+  {
+   "fault": "thresholds",
+   "arg": 0.5,
+   "v1": {
+    "status": "breach",
+    "rows": 50000,
+    "ratios": {
+     "review": 27.4788,
+     "decline": 1.2545
+    },
+    "flags": {
+     "review": {
+      "new": 12626,
+      "ref": 459
+     },
+     "decline": {
+      "new": 103,
+      "ref": 82
+     }
+    },
+    "reason": "review flag-rate ratio 27.479 outside [0.5, 2.0]"
+   },
+   "v2": {
+    "status": "breach",
+    "rows": 50000,
+    "ratios": {
+     "review": 27.4788,
+     "decline": 1.2545,
+     "review_anchored": 27.4788,
+     "review_anchored_lo": 24.3148,
+     "review_anchored_hi": 31.0545,
+     "decline_anchored": 1.2545,
+     "decline_anchored_lo": 0.8578,
+     "decline_anchored_hi": 1.8348
+    },
+    "flags": {
+     "review": {
+      "new": 12626,
+      "ref": 459
+     },
+     "decline": {
+      "new": 103,
+      "ref": 82
+     }
+    },
+    "reason": "review flag-rate ratio 27.479 outside [0.5, 2.0]"
+   }
+  },
+  {
+   "fault": "thresholds",
+   "arg": 0.8,
+   "v1": {
+    "status": "breach",
+    "rows": 50000,
+    "ratios": {
+     "review": 27.4788,
+     "decline": 1.1576
+    },
+    "flags": {
+     "review": {
+      "new": 12626,
+      "ref": 459
+     },
+     "decline": {
+      "new": 95,
+      "ref": 82
+     }
+    },
+    "reason": "review flag-rate ratio 27.479 outside [0.5, 2.0]"
+   },
+   "v2": {
+    "status": "breach",
+    "rows": 50000,
+    "ratios": {
+     "review": 27.4788,
+     "decline": 1.1576,
+     "review_anchored": 27.4788,
+     "review_anchored_lo": 24.3148,
+     "review_anchored_hi": 31.0545,
+     "decline_anchored": 1.1576,
+     "decline_anchored_lo": 0.786,
+     "decline_anchored_hi": 1.7049
+    },
+    "flags": {
+     "review": {
+      "new": 12626,
+      "ref": 459
+     },
+     "decline": {
+      "new": 95,
+      "ref": 82
+     }
+    },
+    "reason": "review flag-rate ratio 27.479 outside [0.5, 2.0]"
+   }
+  },
+  {
+   "fault": "thresholds",
+   "arg": 1.25,
+   "v1": {
+    "status": "passed",
+    "rows": 200000,
+    "ratios": {
+     "review": 1.0,
+     "decline": 1.0
+    },
+    "flags": {
+     "review": {
+      "new": 1988,
+      "ref": 1988
+     },
+     "decline": {
+      "new": 442,
+      "ref": 442
+     }
+    },
+    "reason": "200000 rows within the band"
+   },
+   "v2": {
+    "status": "passed",
+    "rows": 200000,
+    "ratios": {
+     "review": 1.0,
+     "decline": 1.0,
+     "review_anchored": 1.0,
+     "review_anchored_lo": 0.9216,
+     "review_anchored_hi": 1.0851,
+     "decline_anchored": 1.0,
+     "decline_anchored_lo": 0.841,
+     "decline_anchored_hi": 1.1891
+    },
+    "flags": {
+     "review": {
+      "new": 1988,
+      "ref": 1988
+     },
+     "decline": {
+      "new": 442,
+      "ref": 442
+     }
+    },
+    "reason": "200000 rows within the band"
+   }
+  },
+  {
+   "fault": "thresholds",
+   "arg": 2.0,
+   "v1": {
+    "status": "passed",
+    "rows": 200000,
+    "ratios": {
+     "review": 1.0,
+     "decline": 0.9729
+    },
+    "flags": {
+     "review": {
+      "new": 1988,
+      "ref": 1988
+     },
+     "decline": {
+      "new": 430,
+      "ref": 442
+     }
+    },
+    "reason": "200000 rows within the band"
+   },
+   "v2": {
+    "status": "passed",
+    "rows": 200000,
+    "ratios": {
+     "review": 1.0,
+     "decline": 0.9729,
+     "review_anchored": 1.0,
+     "review_anchored_lo": 0.9216,
+     "review_anchored_hi": 1.0851,
+     "decline_anchored": 0.9729,
+     "decline_anchored_lo": 0.8172,
+     "decline_anchored_hi": 1.1582
+    },
+    "flags": {
+     "review": {
+      "new": 1988,
+      "ref": 1988
+     },
+     "decline": {
+      "new": 430,
+      "ref": 442
+     }
+    },
+    "reason": "200000 rows within the band"
+   }
+  },
+  {
+   "fault": "thresholds",
+   "arg": 4.0,
+   "v1": {
+    "status": "passed",
+    "rows": 200000,
+    "ratios": {
+     "review": 0.6993,
+     "decline": 0.8734
+    },
+    "flags": {
+     "review": {
+      "new": 1390,
+      "ref": 1988
+     },
+     "decline": {
+      "new": 386,
+      "ref": 442
+     }
+    },
+    "reason": "200000 rows within the band"
+   },
+   "v2": {
+    "status": "breach",
+    "rows": 60000,
+    "ratios": {
+     "review": 0.6713,
+     "decline": 0.8075,
+     "review_anchored": 0.6713,
+     "review_anchored_lo": 0.5637,
+     "review_anchored_hi": 0.7994,
+     "decline_anchored": 0.8075,
+     "decline_anchored_lo": 0.5421,
+     "decline_anchored_hi": 1.2029
+    },
+    "flags": {
+     "review": {
+      "new": 363,
+      "ref": 541
+     },
+     "decline": {
+      "new": 75,
+      "ref": 93
+     }
+    },
+    "reason": "review anchored ratio 0.671 [0.564, 0.799] outside [0.8, 1.25]"
+   }
+  }
+ ],
+ "arms": {
+  "control": {
+   "dataset_fingerprint": "a8de9786f18c7d26a585d34ec542c6e9ff3659b6256c5c0f363c5c35828cfd52",
+   "bootstrap_v4": {
+    "selected": "hgb",
+    "reason": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb",
+    "seconds": 53.8,
+    "thresholds": {
+     "logreg": {
+      "calibration": "isotonic",
+      "distinct_values": 41,
+      "G8_under_v4_rule": {
+       "rel_tol": 1e-06,
+       "review": {
+        "threshold": 0.0026545900369909082,
+        "rows_at_threshold": 0,
+        "share": 0.0
+       },
+       "decline": {
+        "threshold": 0.1688351995231157,
+        "rows_at_threshold": 0,
+        "share": 0.0
+       },
+       "max_share": 0.0001,
+       "passed": true
+      },
+      "review": {
+       "threshold": 0.0026545900369909082,
+       "attained_fpr": 0.00648,
+       "utilisation": 0.648,
+       "fpr_one_step_down": 0.01228,
+       "share_of_rows_at_step": 0.007223
+      },
+      "decline": {
+       "threshold": 0.1688351995231157,
+       "attained_fpr": 0.000876,
+       "utilisation": 0.876,
+       "fpr_one_step_down": 0.001061,
+       "share_of_rows_at_step": 0.000215
+      }
+     },
+     "hgb": {
+      "calibration": "isotonic",
+      "distinct_values": 33,
+      "G8_under_v4_rule": {
+       "rel_tol": 1e-06,
+       "review": {
+        "threshold": 0.000706522523489771,
+        "rows_at_threshold": 0,
+        "share": 0.0
+       },
+       "decline": {
+        "threshold": 0.09298937660713741,
+        "rows_at_threshold": 0,
+        "share": 0.0
+       },
+       "max_share": 0.0001,
+       "passed": true
+      },
+      "review": {
+       "threshold": 0.000706522523489771,
+       "attained_fpr": 0.008244,
+       "utilisation": 0.8244,
+       "fpr_one_step_down": 0.212667,
+       "share_of_rows_at_step": 0.205532
+      },
+      "decline": {
+       "threshold": 0.09298937660713741,
+       "attained_fpr": 0.000933,
+       "utilisation": 0.9333,
+       "fpr_one_step_down": 0.001179,
+       "share_of_rows_at_step": 0.000266
+      }
+     }
+    }
+   },
+   "decisions": [
+    {
+     "day": 98,
+     "v3": {
+      "reason": "no candidate passed the serving gates",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "incumbent_from_day": 91,
+      "gates": {},
+      "selection": null
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 36,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0013231888852133643,
+          "rows_at_threshold": 3023,
+          "share": 0.0054168249485733126
+         },
+         "decline": {
+          "threshold": 0.19,
+          "rows_at_threshold": 100,
+          "share": 0.0001791870641274665
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0013231888852133643,
+         "attained_fpr": 0.009013,
+         "utilisation": 0.9013,
+         "fpr_one_step_down": 0.013077,
+         "share_of_rows_at_step": 0.005417
+        },
+        "decline": {
+         "threshold": 0.19,
+         "attained_fpr": 0.000889,
+         "utilisation": 0.8885,
+         "fpr_one_step_down": 0.001034,
+         "share_of_rows_at_step": 0.000179
+        }
+       },
+       "hgb": {
+        "calibration": "platt",
+        "distinct_values": 526217,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0024849301524237904,
+          "rows_at_threshold": 1,
+          "share": 1.7918706412746651e-06
+         },
+         "decline": {
+          "threshold": 0.03304792593326019,
+          "rows_at_threshold": 1,
+          "share": 1.7918706412746651e-06
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0024849301524237904,
+         "attained_fpr": 0.009998,
+         "utilisation": 0.9998,
+         "fpr_one_step_down": 0.01,
+         "share_of_rows_at_step": 2e-06
+        },
+        "decline": {
+         "threshold": 0.03304792593326019,
+         "attained_fpr": 0.001,
+         "utilisation": 0.9998,
+         "fpr_one_step_down": 0.001002,
+         "share_of_rows_at_step": 2e-06
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 36,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0026065381824117257,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.19495141306141683,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0026065381824117257,
+         "attained_fpr": 0.009013,
+         "utilisation": 0.9013,
+         "fpr_one_step_down": 0.013077,
+         "share_of_rows_at_step": 0.005417
+        },
+        "decline": {
+         "threshold": 0.19495141306141683,
+         "attained_fpr": 0.000889,
+         "utilisation": 0.8885,
+         "fpr_one_step_down": 0.001034,
+         "share_of_rows_at_step": 0.000179
+        }
+       },
+       "hgb": {
+        "calibration": "platt",
+        "distinct_values": 526217,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0024850444770374105,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.03313575494973998,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0024850444770374105,
+         "attained_fpr": 0.009998,
+         "utilisation": 0.9998,
+         "fpr_one_step_down": 0.01,
+         "share_of_rows_at_step": 2e-06
+        },
+        "decline": {
+         "threshold": 0.03313575494973998,
+         "attained_fpr": 0.001,
+         "utilisation": 0.9998,
+         "fpr_one_step_down": 0.001002,
+         "share_of_rows_at_step": 2e-06
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.9349,
+       "review_ratio_90": [
+        0.9003,
+        0.9732
+       ],
+       "decline_ratio": 1.2708,
+       "decline_ratio_90": [
+        1.0663,
+        1.4764
+       ],
+       "share_of_reps_decline_over_1_25": 0.54
+      },
+      "hgb": {
+       "review_ratio": 1.0459,
+       "review_ratio_90": [
+        1.0142,
+        1.0729
+       ],
+       "decline_ratio": 1.4054,
+       "decline_ratio_90": [
+        1.1959,
+        1.6142
+       ],
+       "share_of_reps_decline_over_1_25": 0.845
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.2116,
+        "decline": 1.0865
+       },
+       "flags": {
+        "review": {
+         "new": 2599,
+         "ref": 2145
+        },
+        "decline": {
+         "new": 565,
+         "ref": 520
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.2116,
+        "decline": 1.0865,
+        "review_anchored": 1.0615,
+        "review_anchored_lo": 0.9847,
+        "review_anchored_hi": 1.1443,
+        "decline_anchored": 1.1835,
+        "decline_anchored_lo": 1.0121,
+        "decline_anchored_hi": 1.384
+       },
+       "flags": {
+        "review": {
+         "new": 2599,
+         "ref": 2145
+        },
+        "decline": {
+         "new": 565,
+         "ref": 520
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.011600570531612182,
+        "decline": 0.002574918111511694
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 121.7
+    },
+    {
+     "day": 105,
+     "v3": {
+      "reason": "incumbent kept; failed G1_improvement, G3_pr_auc_noninferiority, G4_calibration",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "incumbent kept; failed G1_improvement, G2b_decline_noninferiority, G3_pr_auc_noninferiority, G4_calibration",
+      "incumbent_from_day": 91,
+      "gates": {
+       "G1_improvement": {
+        "delta": -0.01641,
+        "p05": -0.03261,
+        "p95": -0.00471,
+        "alpha_per_level": 0.025,
+        "levels": {
+         "decline": {
+          "delta": -0.01641,
+          "lower": -0.03629,
+          "upper": -0.00261,
+          "passed": false
+         },
+         "review": {
+          "delta": 0.0,
+          "lower": -0.00361,
+          "upper": 0.00357,
+          "passed": false
+         }
+        },
+        "routes": [],
+        "passed": false
+       },
+       "G2_review_noninferiority": {
+        "delta": 0.0,
+        "p05": -0.00287,
+        "p95": 0.00307,
+        "passed": true
+       },
+       "G2b_decline_noninferiority": {
+        "delta": -0.01641,
+        "p05": -0.03261,
+        "p95": -0.00471,
+        "passed": false
+       },
+       "G3_pr_auc_noninferiority": {
+        "delta": -0.04442,
+        "p05": -0.06955,
+        "p95": -0.01965,
+        "passed": false
+       },
+       "G4_calibration": {
+        "log_loss_ratio": 1.0665,
+        "passed": false
+       },
+       "G5_serving": {
+        "batch_rows": 256,
+        "p50_ms": 3.092,
+        "p95_ms": 3.469,
+        "max_ms": 3.985,
+        "spec_ok": true,
+        "passed": true
+       },
+       "G6_single_row": {
+        "engine": "native",
+        "engine_reason": null,
+        "calls": 3000,
+        "p50_ms": 0.0117,
+        "p99_ms": 0.0151,
+        "max_ms": 0.0384,
+        "host": "macOS-26.6.2-arm64-arm-64bit",
+        "passed": true
+       },
+       "G7_threshold_stability": {
+        "evaluable": true,
+        "rows": 557966,
+        "legit_rows_asof": 557056,
+        "review_fpr": 0.005552,
+        "review_ratio": 0.5552,
+        "decline_fpr": 0.001185,
+        "decline_ratio": 1.1848,
+        "ratio_max": 1.25,
+        "review_fpr_ground_truth": 0.004671,
+        "passed": true
+       },
+       "G8_decision_robustness": {
+        "rel_tol": 1e-06,
+        "review": {
+         "threshold": 0.0014855175757061698,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "decline": {
+         "threshold": 0.116791843935521,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "max_share": 0.0001,
+        "passed": true
+       }
+      },
+      "selection": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb"
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 34,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0011009174311926607,
+          "rows_at_threshold": 2725,
+          "share": 0.004889234175477755
+         },
+         "decline": {
+          "threshold": 0.08,
+          "rows_at_threshold": 175,
+          "share": 0.00031398751585636956
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0011009174311926607,
+         "attained_fpr": 0.009224,
+         "utilisation": 0.9224,
+         "fpr_one_step_down": 0.014118,
+         "share_of_rows_at_step": 0.004889
+        },
+        "decline": {
+         "threshold": 0.08,
+         "attained_fpr": 0.000868,
+         "utilisation": 0.8683,
+         "fpr_one_step_down": 0.001158,
+         "share_of_rows_at_step": 0.000314
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 29,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.000517651930841702,
+          "rows_at_threshold": 9659,
+          "share": 0.017330316660895278
+         },
+         "decline": {
+          "threshold": 0.08040201005025126,
+          "rows_at_threshold": 199,
+          "share": 0.0003570486608881002
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.000517651930841702,
+         "attained_fpr": 0.005213,
+         "utilisation": 0.5213,
+         "fpr_one_step_down": 0.021131,
+         "share_of_rows_at_step": 0.01733
+        },
+        "decline": {
+         "threshold": 0.08040201005025126,
+         "attained_fpr": 0.000798,
+         "utilisation": 0.7982,
+         "fpr_one_step_down": 0.001127,
+         "share_of_rows_at_step": 0.000357
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 34,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.001728934689703962,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.09870702499392821,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.001728934689703962,
+         "attained_fpr": 0.009224,
+         "utilisation": 0.9224,
+         "fpr_one_step_down": 0.014118,
+         "share_of_rows_at_step": 0.004889
+        },
+        "decline": {
+         "threshold": 0.09870702499392821,
+         "attained_fpr": 0.000868,
+         "utilisation": 0.8683,
+         "fpr_one_step_down": 0.001158,
+         "share_of_rows_at_step": 0.000314
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 29,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0014855175757061698,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.116791843935521,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0014855175757061698,
+         "attained_fpr": 0.005213,
+         "utilisation": 0.5213,
+         "fpr_one_step_down": 0.021131,
+         "share_of_rows_at_step": 0.01733
+        },
+        "decline": {
+         "threshold": 0.116791843935521,
+         "attained_fpr": 0.000798,
+         "utilisation": 0.7982,
+         "fpr_one_step_down": 0.001127,
+         "share_of_rows_at_step": 0.000357
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 1.011,
+       "review_ratio_90": [
+        0.9828,
+        1.052
+       ],
+       "decline_ratio": 1.2638,
+       "decline_ratio_90": [
+        1.0719,
+        1.4787
+       ],
+       "share_of_reps_decline_over_1_25": 0.52
+      },
+      "hgb": {
+       "review_ratio": 0.5552,
+       "review_ratio_90": [
+        0.529,
+        0.58
+       ],
+       "decline_ratio": 1.1848,
+       "decline_ratio_90": [
+        0.9941,
+        1.3879
+       ],
+       "share_of_reps_decline_over_1_25": 0.32
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 0.6927,
+        "decline": 0.9638
+       },
+       "flags": {
+        "review": {
+         "new": 1377,
+         "ref": 1988
+        },
+        "decline": {
+         "new": 426,
+         "ref": 442
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 0.6927,
+        "decline": 0.9638,
+        "review_anchored": 0.9947,
+        "review_anchored_lo": 0.9088,
+        "review_anchored_hi": 1.0887,
+        "decline_anchored": 1.0378,
+        "decline_anchored_lo": 0.8713,
+        "decline_anchored_hi": 1.236
+       },
+       "flags": {
+        "review": {
+         "new": 1377,
+         "ref": 1988
+        },
+        "decline": {
+         "new": 426,
+         "ref": 442
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.007078175714590731,
+        "decline": 0.002605199274419706
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 104.1
+    },
+    {
+     "day": 112,
+     "v3": {
+      "reason": "no candidate passed the serving gates",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "incumbent_from_day": 91,
+      "gates": {},
+      "selection": null
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 32,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0022988505747126436,
+          "rows_at_threshold": 1305,
+          "share": 0.002338814463013576
+         },
+         "decline": {
+          "threshold": 0.14189189189189189,
+          "rows_at_threshold": 148,
+          "share": 0.0002652448586406201
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0022988505747126436,
+         "attained_fpr": 0.009372,
+         "utilisation": 0.9372,
+         "fpr_one_step_down": 0.01171,
+         "share_of_rows_at_step": 0.002339
+        },
+        "decline": {
+         "threshold": 0.14189189189189189,
+         "attained_fpr": 0.000885,
+         "utilisation": 0.8852,
+         "fpr_one_step_down": 0.001113,
+         "share_of_rows_at_step": 0.000265
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 33,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0006426735218508997,
+          "rows_at_threshold": 6224,
+          "share": 0.011154621622832565
+         },
+         "decline": {
+          "threshold": 0.03225806451612903,
+          "rows_at_threshold": 248,
+          "share": 0.00044446435772212015
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0006426735218508997,
+         "attained_fpr": 0.007433,
+         "utilisation": 0.7433,
+         "fpr_one_step_down": 0.017154,
+         "share_of_rows_at_step": 0.011155
+        },
+        "decline": {
+         "threshold": 0.03225806451612903,
+         "attained_fpr": 0.000948,
+         "utilisation": 0.948,
+         "fpr_one_step_down": 0.001379,
+         "share_of_rows_at_step": 0.000444
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 32,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0024193497125732026,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.16896511431088881,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0024193497125732026,
+         "attained_fpr": 0.009372,
+         "utilisation": 0.9372,
+         "fpr_one_step_down": 0.01171,
+         "share_of_rows_at_step": 0.002339
+        },
+        "decline": {
+         "threshold": 0.16896511431088881,
+         "attained_fpr": 0.000885,
+         "utilisation": 0.8852,
+         "fpr_one_step_down": 0.001113,
+         "share_of_rows_at_step": 0.000265
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 33,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0012441829676384294,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.045018270457898496,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0012441829676384294,
+         "attained_fpr": 0.007433,
+         "utilisation": 0.7433,
+         "fpr_one_step_down": 0.017154,
+         "share_of_rows_at_step": 0.011155
+        },
+        "decline": {
+         "threshold": 0.045018270457898496,
+         "attained_fpr": 0.000948,
+         "utilisation": 0.948,
+         "fpr_one_step_down": 0.001379,
+         "share_of_rows_at_step": 0.000444
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 1.0307,
+       "review_ratio_90": [
+        0.9887,
+        1.0699
+       ],
+       "decline_ratio": 1.2839,
+       "decline_ratio_90": [
+        1.0993,
+        1.4824
+       ],
+       "share_of_reps_decline_over_1_25": 0.575
+      },
+      "hgb": {
+       "review_ratio": 0.8027,
+       "review_ratio_90": [
+        0.7718,
+        0.8356
+       ],
+       "decline_ratio": 1.2606,
+       "decline_ratio_90": [
+        1.0581,
+        1.468
+       ],
+       "share_of_reps_decline_over_1_25": 0.515
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.041,
+        "decline": 1.0018
+       },
+       "flags": {
+        "review": {
+         "new": 2108,
+         "ref": 2025
+        },
+        "decline": {
+         "new": 554,
+         "ref": 553
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.041,
+        "decline": 1.0018,
+        "review_anchored": 1.1589,
+        "review_anchored_lo": 1.0696,
+        "review_anchored_hi": 1.2556,
+        "decline_anchored": 1.0747,
+        "decline_anchored_lo": 0.9206,
+        "decline_anchored_hi": 1.2545
+       },
+       "flags": {
+        "review": {
+         "new": 2108,
+         "ref": 2025
+        },
+        "decline": {
+         "new": 554,
+         "ref": 553
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.009129441283211614,
+        "decline": 0.002614812491599086
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 113.5
+    },
+    {
+     "day": 119,
+     "v3": {
+      "reason": "incumbent kept; failed G1_improvement, G2_review_noninferiority, G3_pr_auc_noninferiority, G4_calibration",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "incumbent kept; failed G1_improvement, G2_review_noninferiority, G2b_decline_noninferiority, G3_pr_auc_noninferiority, G4_calibration",
+      "incumbent_from_day": 91,
+      "gates": {
+       "G1_improvement": {
+        "delta": -0.04613,
+        "p05": -0.07238,
+        "p95": -0.01977,
+        "alpha_per_level": 0.025,
+        "levels": {
+         "decline": {
+          "delta": -0.04613,
+          "lower": -0.07899,
+          "upper": -0.01819,
+          "passed": false
+         },
+         "review": {
+          "delta": -0.02122,
+          "lower": -0.04271,
+          "upper": -0.00816,
+          "passed": false
+         }
+        },
+        "routes": [],
+        "passed": false
+       },
+       "G2_review_noninferiority": {
+        "delta": -0.02122,
+        "p05": -0.03808,
+        "p95": -0.00941,
+        "passed": false
+       },
+       "G2b_decline_noninferiority": {
+        "delta": -0.04613,
+        "p05": -0.07238,
+        "p95": -0.01977,
+        "passed": false
+       },
+       "G3_pr_auc_noninferiority": {
+        "delta": -0.06975,
+        "p05": -0.09868,
+        "p95": -0.03745,
+        "passed": false
+       },
+       "G4_calibration": {
+        "log_loss_ratio": 1.1659,
+        "passed": false
+       },
+       "G5_serving": {
+        "batch_rows": 256,
+        "p50_ms": 3.1,
+        "p95_ms": 3.287,
+        "max_ms": 3.459,
+        "spec_ok": true,
+        "passed": true
+       },
+       "G6_single_row": {
+        "engine": "native",
+        "engine_reason": null,
+        "calls": 3000,
+        "p50_ms": 0.0117,
+        "p99_ms": 0.0147,
+        "max_ms": 0.0177,
+        "host": "macOS-26.6.2-arm64-arm-64bit",
+        "passed": true
+       },
+       "G7_threshold_stability": {
+        "evaluable": true,
+        "rows": 558178,
+        "legit_rows_asof": 557312,
+        "review_fpr": 0.007956,
+        "review_ratio": 0.7956,
+        "decline_fpr": 0.000906,
+        "decline_ratio": 0.9061,
+        "ratio_max": 1.25,
+        "review_fpr_ground_truth": 0.007232,
+        "passed": true
+       },
+       "G8_decision_robustness": {
+        "rel_tol": 1e-06,
+        "review": {
+         "threshold": 0.001078154203572076,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "decline": {
+         "threshold": 0.2377613903294254,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "max_share": 0.0001,
+        "passed": true
+       }
+      },
+      "selection": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb"
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 46,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0032948929159802307,
+          "rows_at_threshold": 1214,
+          "share": 0.0021757598133219586
+         },
+         "decline": {
+          "threshold": 0.1572052401746725,
+          "rows_at_threshold": 229,
+          "share": 0.00041041927285891973
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0032948929159802307,
+         "attained_fpr": 0.009532,
+         "utilisation": 0.9532,
+         "fpr_one_step_down": 0.010376,
+         "share_of_rows_at_step": 0.002176
+        },
+        "decline": {
+         "threshold": 0.1572052401746725,
+         "attained_fpr": 0.000952,
+         "utilisation": 0.9517,
+         "fpr_one_step_down": 0.001298,
+         "share_of_rows_at_step": 0.00041
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 37,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0008973528092128222,
+          "rows_at_threshold": 20059,
+          "share": 0.03595021918898284
+         },
+         "decline": {
+          "threshold": 0.1956521739130435,
+          "rows_at_threshold": 230,
+          "share": 0.000412211496757867
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0008973528092128222,
+         "attained_fpr": 0.007896,
+         "utilisation": 0.7896,
+         "fpr_one_step_down": 0.042469,
+         "share_of_rows_at_step": 0.03595
+        },
+        "decline": {
+         "threshold": 0.1956521739130435,
+         "attained_fpr": 0.000792,
+         "utilisation": 0.7919,
+         "fpr_one_step_down": 0.001124,
+         "share_of_rows_at_step": 0.000412
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 46,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.005476951737452377,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.19589488641103556,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.005476951737452377,
+         "attained_fpr": 0.009532,
+         "utilisation": 0.9532,
+         "fpr_one_step_down": 0.010376,
+         "share_of_rows_at_step": 0.002176
+        },
+        "decline": {
+         "threshold": 0.19589488641103556,
+         "attained_fpr": 0.000952,
+         "utilisation": 0.9517,
+         "fpr_one_step_down": 0.001298,
+         "share_of_rows_at_step": 0.00041
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 37,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.001078154203572076,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.2377613903294254,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.001078154203572076,
+         "attained_fpr": 0.007896,
+         "utilisation": 0.7896,
+         "fpr_one_step_down": 0.042469,
+         "share_of_rows_at_step": 0.03595
+        },
+        "decline": {
+         "threshold": 0.2377613903294254,
+         "attained_fpr": 0.000792,
+         "utilisation": 0.7919,
+         "fpr_one_step_down": 0.001124,
+         "share_of_rows_at_step": 0.000412
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.9632,
+       "review_ratio_90": [
+        0.9254,
+        0.9941
+       ],
+       "decline_ratio": 1.0604,
+       "decline_ratio_90": [
+        0.9142,
+        1.1948
+       ],
+       "share_of_reps_decline_over_1_25": 0.02
+      },
+      "hgb": {
+       "review_ratio": 0.7956,
+       "review_ratio_90": [
+        0.7651,
+        0.8216
+       ],
+       "decline_ratio": 0.9061,
+       "decline_ratio_90": [
+        0.7434,
+        1.034
+       ],
+       "share_of_reps_decline_over_1_25": 0.0
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.0232,
+        "decline": 0.9472
+       },
+       "flags": {
+        "review": {
+         "new": 2119,
+         "ref": 2071
+        },
+        "decline": {
+         "new": 502,
+         "ref": 530
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.0232,
+        "decline": 0.9472,
+        "review_anchored": 1.0767,
+        "review_anchored_lo": 0.9943,
+        "review_anchored_hi": 1.1659,
+        "decline_anchored": 1.0973,
+        "decline_anchored_lo": 0.9348,
+        "decline_anchored_hi": 1.2882
+       },
+       "flags": {
+        "review": {
+         "new": 2119,
+         "ref": 2071
+        },
+        "decline": {
+         "new": 502,
+         "ref": 530
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.009658294591426718,
+        "decline": 0.0024212944874777314
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 120.1
+    },
+    {
+     "day": 126,
+     "v3": {
+      "reason": "incumbent kept; failed G1_improvement",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "incumbent kept; failed G1_improvement, G2b_decline_noninferiority",
+      "incumbent_from_day": 91,
+      "gates": {
+       "G1_improvement": {
+        "delta": -0.01634,
+        "p05": -0.02759,
+        "p95": -0.00671,
+        "alpha_per_level": 0.025,
+        "levels": {
+         "decline": {
+          "delta": -0.01634,
+          "lower": -0.02921,
+          "upper": -0.00551,
+          "passed": false
+         },
+         "review": {
+          "delta": -0.00082,
+          "lower": -0.00588,
+          "upper": 0.00527,
+          "passed": false
+         }
+        },
+        "routes": [],
+        "passed": false
+       },
+       "G2_review_noninferiority": {
+        "delta": -0.00082,
+        "p05": -0.00488,
+        "p95": 0.00393,
+        "passed": true
+       },
+       "G2b_decline_noninferiority": {
+        "delta": -0.01634,
+        "p05": -0.02759,
+        "p95": -0.00671,
+        "passed": false
+       },
+       "G3_pr_auc_noninferiority": {
+        "delta": 0.01502,
+        "p05": -0.01941,
+        "p95": 0.04698,
+        "passed": true
+       },
+       "G4_calibration": {
+        "log_loss_ratio": 1.0205,
+        "passed": true
+       },
+       "G5_serving": {
+        "batch_rows": 256,
+        "p50_ms": 3.093,
+        "p95_ms": 3.615,
+        "max_ms": 3.96,
+        "spec_ok": true,
+        "passed": true
+       },
+       "G6_single_row": {
+        "engine": "native",
+        "engine_reason": null,
+        "calls": 3000,
+        "p50_ms": 0.0113,
+        "p99_ms": 0.025,
+        "max_ms": 0.1044,
+        "host": "macOS-26.6.2-arm64-arm-64bit",
+        "passed": true
+       },
+       "G7_threshold_stability": {
+        "evaluable": true,
+        "rows": 556939,
+        "legit_rows_asof": 556085,
+        "review_fpr": 0.009367,
+        "review_ratio": 0.9367,
+        "decline_fpr": 0.001167,
+        "decline_ratio": 1.1671,
+        "ratio_max": 1.25,
+        "review_fpr_ground_truth": 0.008514,
+        "passed": true
+       },
+       "G8_decision_robustness": {
+        "rel_tol": 1e-06,
+        "review": {
+         "threshold": 0.0008659009179083425,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "decline": {
+         "threshold": 0.10460694196488525,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "max_share": 0.0001,
+        "passed": true
+       }
+      },
+      "selection": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb"
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 35,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0020798668885191347,
+          "rows_at_threshold": 2404,
+          "share": 0.0043090468474411
+         },
+         "decline": {
+          "threshold": 0.14285714285714285,
+          "rows_at_threshold": 84,
+          "share": 0.00015056569683238454
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0020798668885191347,
+         "attained_fpr": 0.00909,
+         "utilisation": 0.909,
+         "fpr_one_step_down": 0.012009,
+         "share_of_rows_at_step": 0.004309
+        },
+        "decline": {
+         "threshold": 0.14285714285714285,
+         "attained_fpr": 0.000968,
+         "utilisation": 0.9683,
+         "fpr_one_step_down": 0.001098,
+         "share_of_rows_at_step": 0.000151
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 30,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0007220216606498195,
+          "rows_at_threshold": 1385,
+          "share": 0.002482541548962531
+         },
+         "decline": {
+          "threshold": 0.0872093023255814,
+          "rows_at_threshold": 172,
+          "share": 0.0003083011887520255
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0007220216606498195,
+         "attained_fpr": 0.009454,
+         "utilisation": 0.9454,
+         "fpr_one_step_down": 0.010502,
+         "share_of_rows_at_step": 0.002483
+        },
+        "decline": {
+         "threshold": 0.0872093023255814,
+         "attained_fpr": 0.000909,
+         "utilisation": 0.909,
+         "fpr_one_step_down": 0.001191,
+         "share_of_rows_at_step": 0.000308
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 35,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0022174282012270142,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.16396078054371144,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0022174282012270142,
+         "attained_fpr": 0.00909,
+         "utilisation": 0.909,
+         "fpr_one_step_down": 0.012009,
+         "share_of_rows_at_step": 0.004309
+        },
+        "decline": {
+         "threshold": 0.16396078054371144,
+         "attained_fpr": 0.000968,
+         "utilisation": 0.9683,
+         "fpr_one_step_down": 0.001098,
+         "share_of_rows_at_step": 0.000151
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 30,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0008659009179083425,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.10460694196488525,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0008659009179083425,
+         "attained_fpr": 0.009454,
+         "utilisation": 0.9454,
+         "fpr_one_step_down": 0.010502,
+         "share_of_rows_at_step": 0.002483
+        },
+        "decline": {
+         "threshold": 0.10460694196488525,
+         "attained_fpr": 0.000909,
+         "utilisation": 0.909,
+         "fpr_one_step_down": 0.001191,
+         "share_of_rows_at_step": 0.000308
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.8794,
+       "review_ratio_90": [
+        0.8504,
+        0.9175
+       ],
+       "decline_ratio": 1.1653,
+       "decline_ratio_90": [
+        1.0032,
+        1.3574
+       ],
+       "share_of_reps_decline_over_1_25": 0.19
+      },
+      "hgb": {
+       "review_ratio": 0.9371,
+       "review_ratio_90": [
+        0.9101,
+        0.9687
+       ],
+       "decline_ratio": 1.1671,
+       "decline_ratio_90": [
+        1.0143,
+        1.3533
+       ],
+       "share_of_reps_decline_over_1_25": 0.19
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1911,
+        "decline": 1.0545
+       },
+       "flags": {
+        "review": {
+         "new": 2449,
+         "ref": 2056
+        },
+        "decline": {
+         "new": 599,
+         "ref": 568
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1911,
+        "decline": 1.0545,
+        "review_anchored": 1.0508,
+        "review_anchored_lo": 0.9729,
+        "review_anchored_hi": 1.135,
+        "decline_anchored": 1.0112,
+        "decline_anchored_lo": 0.8696,
+        "decline_anchored_hi": 1.1757
+       },
+       "flags": {
+        "review": {
+         "new": 2449,
+         "ref": 2056
+        },
+        "decline": {
+         "new": 599,
+         "ref": 568
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.011520068256449231,
+        "decline": 0.0029252763956006136
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 119.6
+    },
+    {
+     "day": 133,
+     "v3": {
+      "reason": "no candidate passed the serving gates",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "incumbent_from_day": 91,
+      "gates": {},
+      "selection": null
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 38,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.005432322317790856,
+          "rows_at_threshold": 2209,
+          "share": 0.003957518927653903
+         },
+         "decline": {
+          "threshold": 0.1282051282051282,
+          "rows_at_threshold": 39,
+          "share": 6.987018477976559e-05
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.005432322317790856,
+         "attained_fpr": 0.007659,
+         "utilisation": 0.7659,
+         "fpr_one_step_down": 0.010192,
+         "share_of_rows_at_step": 0.003958
+        },
+        "decline": {
+         "threshold": 0.1282051282051282,
+         "attained_fpr": 0.000987,
+         "utilisation": 0.9872,
+         "fpr_one_step_down": 0.001048,
+         "share_of_rows_at_step": 7e-05
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 39,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.001593879502709595,
+          "rows_at_threshold": 3137,
+          "share": 0.005620071016772427
+         },
+         "decline": {
+          "threshold": 0.08653846153846154,
+          "rows_at_threshold": 104,
+          "share": 0.00018632049274604158
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.001593879502709595,
+         "attained_fpr": 0.007937,
+         "utilisation": 0.7937,
+         "fpr_one_step_down": 0.012145,
+         "share_of_rows_at_step": 0.00562
+        },
+        "decline": {
+         "threshold": 0.08653846153846154,
+         "attained_fpr": 0.000878,
+         "utilisation": 0.8777,
+         "fpr_one_step_down": 0.001048,
+         "share_of_rows_at_step": 0.000186
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 38,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.005438480736224061,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.1298827185455262,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.005438480736224061,
+         "attained_fpr": 0.007659,
+         "utilisation": 0.7659,
+         "fpr_one_step_down": 0.010192,
+         "share_of_rows_at_step": 0.003958
+        },
+        "decline": {
+         "threshold": 0.1298827185455262,
+         "attained_fpr": 0.000987,
+         "utilisation": 0.9872,
+         "fpr_one_step_down": 0.001048,
+         "share_of_rows_at_step": 7e-05
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 39,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0019504646399863643,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.08951939025418022,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0019504646399863643,
+         "attained_fpr": 0.007937,
+         "utilisation": 0.7937,
+         "fpr_one_step_down": 0.012145,
+         "share_of_rows_at_step": 0.00562
+        },
+        "decline": {
+         "threshold": 0.08951939025418022,
+         "attained_fpr": 0.000878,
+         "utilisation": 0.8777,
+         "fpr_one_step_down": 0.001048,
+         "share_of_rows_at_step": 0.000186
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.8317,
+       "review_ratio_90": [
+        0.7969,
+        0.8632
+       ],
+       "decline_ratio": 1.4698,
+       "decline_ratio_90": [
+        1.2725,
+        1.6515
+       ],
+       "share_of_reps_decline_over_1_25": 0.965
+      },
+      "hgb": {
+       "review_ratio": 0.8486,
+       "review_ratio_90": [
+        0.818,
+        0.8787
+       ],
+       "decline_ratio": 1.2631,
+       "decline_ratio_90": [
+        1.0647,
+        1.4678
+       ],
+       "share_of_reps_decline_over_1_25": 0.525
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1306,
+        "decline": 1.0522
+       },
+       "flags": {
+        "review": {
+         "new": 2354,
+         "ref": 2082
+        },
+        "decline": {
+         "new": 645,
+         "ref": 613
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1306,
+        "decline": 1.0522,
+        "review_anchored": 1.1843,
+        "review_anchored_lo": 1.096,
+        "review_anchored_hi": 1.2797,
+        "decline_anchored": 1.1322,
+        "decline_anchored_lo": 0.9791,
+        "decline_anchored_hi": 1.3092
+       },
+       "flags": {
+        "review": {
+         "new": 2354,
+         "ref": 2082
+        },
+        "decline": {
+         "new": 645,
+         "ref": 613
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.009702997968390012,
+        "decline": 0.002606695355245101
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 145.1
+    },
+    {
+     "day": 140,
+     "v3": {
+      "reason": "no candidate passed the serving gates",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "incumbent_from_day": 91,
+      "gates": {},
+      "selection": null
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 40,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0033265097236438077,
+          "rows_at_threshold": 3908,
+          "share": 0.007016926449754821
+         },
+         "decline": {
+          "threshold": 0.16818181818181818,
+          "rows_at_threshold": 220,
+          "share": 0.00039501633033420177
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0033265097236438077,
+         "attained_fpr": 0.00911,
+         "utilisation": 0.911,
+         "fpr_one_step_down": 0.014828,
+         "share_of_rows_at_step": 0.007017
+        },
+        "decline": {
+         "threshold": 0.16818181818181818,
+         "attained_fpr": 0.000822,
+         "utilisation": 0.8221,
+         "fpr_one_step_down": 0.001151,
+         "share_of_rows_at_step": 0.000395
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 37,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.001639344262295082,
+          "rows_at_threshold": 610,
+          "share": 0.0010952725522902866
+         },
+         "decline": {
+          "threshold": 0.08943089430894309,
+          "rows_at_threshold": 123,
+          "share": 0.0002208500392323037
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.001639344262295082,
+         "attained_fpr": 0.009721,
+         "utilisation": 0.9721,
+         "fpr_one_step_down": 0.009466,
+         "share_of_rows_at_step": 0.001095
+        },
+        "decline": {
+         "threshold": 0.08943089430894309,
+         "attained_fpr": 0.000892,
+         "utilisation": 0.8923,
+         "fpr_one_step_down": 0.001094,
+         "share_of_rows_at_step": 0.000221
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 40,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.004821918404300497,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.1987578193994541,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.004821918404300497,
+         "attained_fpr": 0.00911,
+         "utilisation": 0.911,
+         "fpr_one_step_down": 0.014828,
+         "share_of_rows_at_step": 0.007017
+        },
+        "decline": {
+         "threshold": 0.1987578193994541,
+         "attained_fpr": 0.000822,
+         "utilisation": 0.8221,
+         "fpr_one_step_down": 0.001151,
+         "share_of_rows_at_step": 0.000395
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 37,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.002046664625039067,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.14416015835808693,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.002046664625039067,
+         "attained_fpr": 0.009721,
+         "utilisation": 0.9721,
+         "fpr_one_step_down": 0.009466,
+         "share_of_rows_at_step": 0.001095
+        },
+        "decline": {
+         "threshold": 0.14416015835808693,
+         "attained_fpr": 0.000892,
+         "utilisation": 0.8923,
+         "fpr_one_step_down": 0.001094,
+         "share_of_rows_at_step": 0.000221
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.9741,
+       "review_ratio_90": [
+        0.941,
+        1.0126
+       ],
+       "decline_ratio": 1.3034,
+       "decline_ratio_90": [
+        1.1381,
+        1.5049
+       ],
+       "share_of_reps_decline_over_1_25": 0.665
+      },
+      "hgb": {
+       "review_ratio": 1.0162,
+       "review_ratio_90": [
+        0.9883,
+        1.0458
+       ],
+       "decline_ratio": 1.316,
+       "decline_ratio_90": [
+        1.1534,
+        1.495
+       ],
+       "share_of_reps_decline_over_1_25": 0.7
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1618,
+        "decline": 1.039
+       },
+       "flags": {
+        "review": {
+         "new": 2347,
+         "ref": 2020
+        },
+        "decline": {
+         "new": 586,
+         "ref": 564
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1618,
+        "decline": 1.039,
+        "review_anchored": 1.0324,
+        "review_anchored_lo": 0.9548,
+        "review_anchored_hi": 1.1163,
+        "decline_anchored": 1.1495,
+        "decline_anchored_lo": 0.9875,
+        "decline_anchored_hi": 1.338
+       },
+       "flags": {
+        "review": {
+         "new": 2347,
+         "ref": 2020
+        },
+        "decline": {
+         "new": 586,
+         "ref": 564
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.011437518291949387,
+        "decline": 0.002535286629235877
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 115.7
+    },
+    {
+     "day": 147,
+     "v3": {
+      "reason": "no candidate passed the serving gates",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "incumbent_from_day": 91,
+      "gates": {},
+      "selection": null
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 33,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0045473336089293095,
+          "rows_at_threshold": 2419,
+          "share": 0.00433907571767846
+         },
+         "decline": {
+          "threshold": 0.15,
+          "rows_at_threshold": 120,
+          "share": 0.00021524972555659992
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0045473336089293095,
+         "attained_fpr": 0.007233,
+         "utilisation": 0.7233,
+         "fpr_one_step_down": 0.0102,
+         "share_of_rows_at_step": 0.004339
+        },
+        "decline": {
+         "threshold": 0.15,
+         "attained_fpr": 0.000872,
+         "utilisation": 0.8718,
+         "fpr_one_step_down": 0.001055,
+         "share_of_rows_at_step": 0.000215
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 28,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0017674089784376105,
+          "rows_at_threshold": 2829,
+          "share": 0.005074512279996843
+         },
+         "decline": {
+          "threshold": 0.08383233532934131,
+          "rows_at_threshold": 167,
+          "share": 0.00029955586806626824
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0017674089784376105,
+         "attained_fpr": 0.007459,
+         "utilisation": 0.7459,
+         "fpr_one_step_down": 0.011166,
+         "share_of_rows_at_step": 0.005075
+        },
+        "decline": {
+         "threshold": 0.08383233532934131,
+         "attained_fpr": 0.000963,
+         "utilisation": 0.9634,
+         "fpr_one_step_down": 0.001238,
+         "share_of_rows_at_step": 0.0003
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 33,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.006366119460933304,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.19299086830468914,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.006366119460933304,
+         "attained_fpr": 0.007233,
+         "utilisation": 0.7233,
+         "fpr_one_step_down": 0.0102,
+         "share_of_rows_at_step": 0.004339
+        },
+        "decline": {
+         "threshold": 0.19299086830468914,
+         "attained_fpr": 0.000872,
+         "utilisation": 0.8718,
+         "fpr_one_step_down": 0.001055,
+         "share_of_rows_at_step": 0.000215
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 28,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.001962306583043548,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.09810495405582252,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.001962306583043548,
+         "attained_fpr": 0.007459,
+         "utilisation": 0.7459,
+         "fpr_one_step_down": 0.011166,
+         "share_of_rows_at_step": 0.005075
+        },
+        "decline": {
+         "threshold": 0.09810495405582252,
+         "attained_fpr": 0.000963,
+         "utilisation": 0.9634,
+         "fpr_one_step_down": 0.001238,
+         "share_of_rows_at_step": 0.0003
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.7718,
+       "review_ratio_90": [
+        0.7403,
+        0.8023
+       ],
+       "decline_ratio": 1.2049,
+       "decline_ratio_90": [
+        1.0523,
+        1.3687
+       ],
+       "share_of_reps_decline_over_1_25": 0.295
+      },
+      "hgb": {
+       "review_ratio": 0.7761,
+       "review_ratio_90": [
+        0.7516,
+        0.8008
+       ],
+       "decline_ratio": 1.3522,
+       "decline_ratio_90": [
+        1.1906,
+        1.5266
+       ],
+       "share_of_reps_decline_over_1_25": 0.845
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 0.8946,
+        "decline": 1.061
+       },
+       "flags": {
+        "review": {
+         "new": 1808,
+         "ref": 2021
+        },
+        "decline": {
+         "new": 591,
+         "ref": 557
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 0.8946,
+        "decline": 1.061,
+        "review_anchored": 0.9731,
+        "review_anchored_lo": 0.8953,
+        "review_anchored_hi": 1.0577,
+        "decline_anchored": 1.0608,
+        "decline_anchored_lo": 0.9112,
+        "decline_anchored_hi": 1.235
+       },
+       "flags": {
+        "review": {
+         "new": 1808,
+         "ref": 2021
+        },
+        "decline": {
+         "new": 591,
+         "ref": 557
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.009343631836869409,
+        "decline": 0.0028054214230876858
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 116.2
+    },
+    {
+     "day": 154,
+     "v3": {
+      "reason": "incumbent kept; failed G1_improvement, G3_pr_auc_noninferiority",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "incumbent kept; failed G1_improvement, G3_pr_auc_noninferiority",
+      "incumbent_from_day": 91,
+      "gates": {
+       "G1_improvement": {
+        "delta": -0.00174,
+        "p05": -0.01914,
+        "p95": 0.00771,
+        "alpha_per_level": 0.025,
+        "levels": {
+         "decline": {
+          "delta": -0.00174,
+          "lower": -0.02304,
+          "upper": 0.00969,
+          "passed": false
+         },
+         "review": {
+          "delta": -0.00521,
+          "lower": -0.01222,
+          "upper": 0.0,
+          "passed": false
+         }
+        },
+        "routes": [],
+        "passed": false
+       },
+       "G2_review_noninferiority": {
+        "delta": -0.00521,
+        "p05": -0.01051,
+        "p95": -0.00081,
+        "passed": true
+       },
+       "G2b_decline_noninferiority": {
+        "delta": -0.00174,
+        "p05": -0.01914,
+        "p95": 0.00771,
+        "passed": true
+       },
+       "G3_pr_auc_noninferiority": {
+        "delta": -0.02581,
+        "p05": -0.06645,
+        "p95": 0.01511,
+        "passed": false
+       },
+       "G4_calibration": {
+        "log_loss_ratio": 1.0207,
+        "passed": true
+       },
+       "G5_serving": {
+        "batch_rows": 256,
+        "p50_ms": 2.901,
+        "p95_ms": 3.629,
+        "max_ms": 6.827,
+        "spec_ok": true,
+        "passed": true
+       },
+       "G6_single_row": {
+        "engine": "native",
+        "engine_reason": null,
+        "calls": 3000,
+        "p50_ms": 0.0094,
+        "p99_ms": 0.0122,
+        "max_ms": 0.0149,
+        "host": "macOS-26.6.2-arm64-arm-64bit",
+        "passed": true
+       },
+       "G7_threshold_stability": {
+        "evaluable": true,
+        "rows": 558221,
+        "legit_rows_asof": 557301,
+        "review_fpr": 0.010075,
+        "review_ratio": 1.0075,
+        "decline_fpr": 0.000951,
+        "decline_ratio": 0.951,
+        "ratio_max": 1.25,
+        "review_fpr_ground_truth": 0.009401,
+        "passed": true
+       },
+       "G8_decision_robustness": {
+        "rel_tol": 1e-06,
+        "review": {
+         "threshold": 0.0004990995197823137,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "decline": {
+         "threshold": 0.10676232268609788,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "max_share": 0.0001,
+        "passed": true
+       }
+      },
+      "selection": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb"
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 44,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.002691065662002153,
+          "rows_at_threshold": 1858,
+          "share": 0.003325511758315122
+         },
+         "decline": {
+          "threshold": 0.18604651162790697,
+          "rows_at_threshold": 86,
+          "share": 0.0001539257326238431
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.002691065662002153,
+         "attained_fpr": 0.008571,
+         "utilisation": 0.8571,
+         "fpr_one_step_down": 0.010494,
+         "share_of_rows_at_step": 0.003326
+        },
+        "decline": {
+         "threshold": 0.18604651162790697,
+         "attained_fpr": 0.000909,
+         "utilisation": 0.9093,
+         "fpr_one_step_down": 0.001035,
+         "share_of_rows_at_step": 0.000154
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 33,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0004935922748321787,
+          "rows_at_threshold": 111428,
+          "share": 0.1994376341256929
+         },
+         "decline": {
+          "threshold": 0.06666666666666667,
+          "rows_at_threshold": 180,
+          "share": 0.0003221701380499042
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0004935922748321787,
+         "attained_fpr": 0.009771,
+         "utilisation": 0.9771,
+         "fpr_one_step_down": 0.209522,
+         "share_of_rows_at_step": 0.199438
+        },
+        "decline": {
+         "threshold": 0.06666666666666667,
+         "attained_fpr": 0.000958,
+         "utilisation": 0.9577,
+         "fpr_one_step_down": 0.001259,
+         "share_of_rows_at_step": 0.000322
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 44,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0033198717486597118,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.19292728076790167,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0033198717486597118,
+         "attained_fpr": 0.008571,
+         "utilisation": 0.8571,
+         "fpr_one_step_down": 0.010494,
+         "share_of_rows_at_step": 0.003326
+        },
+        "decline": {
+         "threshold": 0.19292728076790167,
+         "attained_fpr": 0.000909,
+         "utilisation": 0.9093,
+         "fpr_one_step_down": 0.001035,
+         "share_of_rows_at_step": 0.000154
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 33,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0004990995197823137,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.10676232268609788,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0004990995197823137,
+         "attained_fpr": 0.009771,
+         "utilisation": 0.9771,
+         "fpr_one_step_down": 0.209522,
+         "share_of_rows_at_step": 0.199438
+        },
+        "decline": {
+         "threshold": 0.10676232268609788,
+         "attained_fpr": 0.000958,
+         "utilisation": 0.9577,
+         "fpr_one_step_down": 0.001259,
+         "share_of_rows_at_step": 0.000322
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.8267,
+       "review_ratio_90": [
+        0.8005,
+        0.8582
+       ],
+       "decline_ratio": 0.8828,
+       "decline_ratio_90": [
+        0.7238,
+        1.0503
+       ],
+       "share_of_reps_decline_over_1_25": 0.0
+      },
+      "hgb": {
+       "review_ratio": 1.0075,
+       "review_ratio_90": [
+        0.9754,
+        1.0398
+       ],
+       "decline_ratio": 0.951,
+       "decline_ratio_90": [
+        0.7754,
+        1.1264
+       ],
+       "share_of_reps_decline_over_1_25": 0.01
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1209,
+        "decline": 0.9871
+       },
+       "flags": {
+        "review": {
+         "new": 2206,
+         "ref": 1968
+        },
+        "decline": {
+         "new": 459,
+         "ref": 465
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1209,
+        "decline": 0.9871,
+        "review_anchored": 0.9747,
+        "review_anchored_lo": 0.8999,
+        "review_anchored_hi": 1.0558,
+        "decline_anchored": 0.9699,
+        "decline_anchored_lo": 0.8188,
+        "decline_anchored_hi": 1.1489
+       },
+       "flags": {
+        "review": {
+         "new": 2206,
+         "ref": 1968
+        },
+        "decline": {
+         "new": 459,
+         "ref": 465
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.011687616674810412,
+        "decline": 0.0028547853899422064
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 103.5
+    }
+   ]
+  },
+  "drift": {
+   "dataset_fingerprint": "8306442e783497fc1be0f4c7740d0ef91415f9a52a6474070699a8f1f7e4feba",
+   "bootstrap_v4": {
+    "selected": "hgb",
+    "reason": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb",
+    "seconds": 43.8,
+    "thresholds": {
+     "logreg": {
+      "calibration": "isotonic",
+      "distinct_values": 41,
+      "G8_under_v4_rule": {
+       "rel_tol": 1e-06,
+       "review": {
+        "threshold": 0.0026545900369909082,
+        "rows_at_threshold": 0,
+        "share": 0.0
+       },
+       "decline": {
+        "threshold": 0.1688351995231157,
+        "rows_at_threshold": 0,
+        "share": 0.0
+       },
+       "max_share": 0.0001,
+       "passed": true
+      },
+      "review": {
+       "threshold": 0.0026545900369909082,
+       "attained_fpr": 0.00648,
+       "utilisation": 0.648,
+       "fpr_one_step_down": 0.01228,
+       "share_of_rows_at_step": 0.007223
+      },
+      "decline": {
+       "threshold": 0.1688351995231157,
+       "attained_fpr": 0.000876,
+       "utilisation": 0.876,
+       "fpr_one_step_down": 0.001061,
+       "share_of_rows_at_step": 0.000215
+      }
+     },
+     "hgb": {
+      "calibration": "isotonic",
+      "distinct_values": 33,
+      "G8_under_v4_rule": {
+       "rel_tol": 1e-06,
+       "review": {
+        "threshold": 0.000706522523489771,
+        "rows_at_threshold": 0,
+        "share": 0.0
+       },
+       "decline": {
+        "threshold": 0.09298937660713741,
+        "rows_at_threshold": 0,
+        "share": 0.0
+       },
+       "max_share": 0.0001,
+       "passed": true
+      },
+      "review": {
+       "threshold": 0.000706522523489771,
+       "attained_fpr": 0.008244,
+       "utilisation": 0.8244,
+       "fpr_one_step_down": 0.212667,
+       "share_of_rows_at_step": 0.205532
+      },
+      "decline": {
+       "threshold": 0.09298937660713741,
+       "attained_fpr": 0.000933,
+       "utilisation": 0.9333,
+       "fpr_one_step_down": 0.001179,
+       "share_of_rows_at_step": 0.000266
+      }
+     }
+    }
+   },
+   "decisions": [
+    {
+     "day": 98,
+     "v3": {
+      "reason": "no candidate passed the serving gates",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "incumbent_from_day": 91,
+      "gates": {},
+      "selection": null
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 36,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0013231888852133643,
+          "rows_at_threshold": 3023,
+          "share": 0.0054168249485733126
+         },
+         "decline": {
+          "threshold": 0.19,
+          "rows_at_threshold": 100,
+          "share": 0.0001791870641274665
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0013231888852133643,
+         "attained_fpr": 0.009013,
+         "utilisation": 0.9013,
+         "fpr_one_step_down": 0.013077,
+         "share_of_rows_at_step": 0.005417
+        },
+        "decline": {
+         "threshold": 0.19,
+         "attained_fpr": 0.000889,
+         "utilisation": 0.8885,
+         "fpr_one_step_down": 0.001034,
+         "share_of_rows_at_step": 0.000179
+        }
+       },
+       "hgb": {
+        "calibration": "platt",
+        "distinct_values": 526217,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0024849301524237904,
+          "rows_at_threshold": 1,
+          "share": 1.7918706412746651e-06
+         },
+         "decline": {
+          "threshold": 0.03304792593326019,
+          "rows_at_threshold": 1,
+          "share": 1.7918706412746651e-06
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0024849301524237904,
+         "attained_fpr": 0.009998,
+         "utilisation": 0.9998,
+         "fpr_one_step_down": 0.01,
+         "share_of_rows_at_step": 2e-06
+        },
+        "decline": {
+         "threshold": 0.03304792593326019,
+         "attained_fpr": 0.001,
+         "utilisation": 0.9998,
+         "fpr_one_step_down": 0.001002,
+         "share_of_rows_at_step": 2e-06
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 36,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0026065381824117257,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.19495141306141683,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0026065381824117257,
+         "attained_fpr": 0.009013,
+         "utilisation": 0.9013,
+         "fpr_one_step_down": 0.013077,
+         "share_of_rows_at_step": 0.005417
+        },
+        "decline": {
+         "threshold": 0.19495141306141683,
+         "attained_fpr": 0.000889,
+         "utilisation": 0.8885,
+         "fpr_one_step_down": 0.001034,
+         "share_of_rows_at_step": 0.000179
+        }
+       },
+       "hgb": {
+        "calibration": "platt",
+        "distinct_values": 526217,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0024850444770374105,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.03313575494973998,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0024850444770374105,
+         "attained_fpr": 0.009998,
+         "utilisation": 0.9998,
+         "fpr_one_step_down": 0.01,
+         "share_of_rows_at_step": 2e-06
+        },
+        "decline": {
+         "threshold": 0.03313575494973998,
+         "attained_fpr": 0.001,
+         "utilisation": 0.9998,
+         "fpr_one_step_down": 0.001002,
+         "share_of_rows_at_step": 2e-06
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.9349,
+       "review_ratio_90": [
+        0.9003,
+        0.9732
+       ],
+       "decline_ratio": 1.2708,
+       "decline_ratio_90": [
+        1.0663,
+        1.4764
+       ],
+       "share_of_reps_decline_over_1_25": 0.54
+      },
+      "hgb": {
+       "review_ratio": 1.0459,
+       "review_ratio_90": [
+        1.0142,
+        1.0729
+       ],
+       "decline_ratio": 1.4054,
+       "decline_ratio_90": [
+        1.1959,
+        1.6142
+       ],
+       "share_of_reps_decline_over_1_25": 0.845
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.2862,
+        "decline": 1.1033
+       },
+       "flags": {
+        "review": {
+         "new": 3105,
+         "ref": 2414
+        },
+        "decline": {
+         "new": 619,
+         "ref": 561
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.2862,
+        "decline": 1.1033,
+        "review_anchored": 1.1268,
+        "review_anchored_lo": 1.0508,
+        "review_anchored_hi": 1.2084,
+        "decline_anchored": 1.2019,
+        "decline_anchored_lo": 1.0344,
+        "decline_anchored_hi": 1.3965
+       },
+       "flags": {
+        "review": {
+         "new": 3105,
+         "ref": 2414
+        },
+        "decline": {
+         "new": 619,
+         "ref": 561
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.011600570531612182,
+        "decline": 0.002574918111511694
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 134.2
+    },
+    {
+     "day": 105,
+     "v3": {
+      "reason": "incumbent kept; failed G1_improvement, G3_pr_auc_noninferiority, G4_calibration",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "incumbent kept; failed G1_improvement, G2b_decline_noninferiority, G3_pr_auc_noninferiority, G4_calibration",
+      "incumbent_from_day": 91,
+      "gates": {
+       "G1_improvement": {
+        "delta": -0.01641,
+        "p05": -0.03261,
+        "p95": -0.00471,
+        "alpha_per_level": 0.025,
+        "levels": {
+         "decline": {
+          "delta": -0.01641,
+          "lower": -0.03629,
+          "upper": -0.00261,
+          "passed": false
+         },
+         "review": {
+          "delta": 0.0,
+          "lower": -0.00361,
+          "upper": 0.00357,
+          "passed": false
+         }
+        },
+        "routes": [],
+        "passed": false
+       },
+       "G2_review_noninferiority": {
+        "delta": 0.0,
+        "p05": -0.00287,
+        "p95": 0.00307,
+        "passed": true
+       },
+       "G2b_decline_noninferiority": {
+        "delta": -0.01641,
+        "p05": -0.03261,
+        "p95": -0.00471,
+        "passed": false
+       },
+       "G3_pr_auc_noninferiority": {
+        "delta": -0.04442,
+        "p05": -0.06955,
+        "p95": -0.01965,
+        "passed": false
+       },
+       "G4_calibration": {
+        "log_loss_ratio": 1.0665,
+        "passed": false
+       },
+       "G5_serving": {
+        "batch_rows": 256,
+        "p50_ms": 2.709,
+        "p95_ms": 2.903,
+        "max_ms": 2.994,
+        "spec_ok": true,
+        "passed": true
+       },
+       "G6_single_row": {
+        "engine": "native",
+        "engine_reason": null,
+        "calls": 3000,
+        "p50_ms": 0.0113,
+        "p99_ms": 0.0142,
+        "max_ms": 0.0167,
+        "host": "macOS-26.6.2-arm64-arm-64bit",
+        "passed": true
+       },
+       "G7_threshold_stability": {
+        "evaluable": true,
+        "rows": 557966,
+        "legit_rows_asof": 557056,
+        "review_fpr": 0.005552,
+        "review_ratio": 0.5552,
+        "decline_fpr": 0.001185,
+        "decline_ratio": 1.1848,
+        "ratio_max": 1.25,
+        "review_fpr_ground_truth": 0.004671,
+        "passed": true
+       },
+       "G8_decision_robustness": {
+        "rel_tol": 1e-06,
+        "review": {
+         "threshold": 0.0014855175757061698,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "decline": {
+         "threshold": 0.116791843935521,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "max_share": 0.0001,
+        "passed": true
+       }
+      },
+      "selection": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb"
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 34,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0011009174311926607,
+          "rows_at_threshold": 2725,
+          "share": 0.004889234175477755
+         },
+         "decline": {
+          "threshold": 0.08,
+          "rows_at_threshold": 175,
+          "share": 0.00031398751585636956
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0011009174311926607,
+         "attained_fpr": 0.009224,
+         "utilisation": 0.9224,
+         "fpr_one_step_down": 0.014118,
+         "share_of_rows_at_step": 0.004889
+        },
+        "decline": {
+         "threshold": 0.08,
+         "attained_fpr": 0.000868,
+         "utilisation": 0.8683,
+         "fpr_one_step_down": 0.001158,
+         "share_of_rows_at_step": 0.000314
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 29,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.000517651930841702,
+          "rows_at_threshold": 9659,
+          "share": 0.017330316660895278
+         },
+         "decline": {
+          "threshold": 0.08040201005025126,
+          "rows_at_threshold": 199,
+          "share": 0.0003570486608881002
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.000517651930841702,
+         "attained_fpr": 0.005213,
+         "utilisation": 0.5213,
+         "fpr_one_step_down": 0.021131,
+         "share_of_rows_at_step": 0.01733
+        },
+        "decline": {
+         "threshold": 0.08040201005025126,
+         "attained_fpr": 0.000798,
+         "utilisation": 0.7982,
+         "fpr_one_step_down": 0.001127,
+         "share_of_rows_at_step": 0.000357
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 34,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.001728934689703962,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.09870702499392821,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.001728934689703962,
+         "attained_fpr": 0.009224,
+         "utilisation": 0.9224,
+         "fpr_one_step_down": 0.014118,
+         "share_of_rows_at_step": 0.004889
+        },
+        "decline": {
+         "threshold": 0.09870702499392821,
+         "attained_fpr": 0.000868,
+         "utilisation": 0.8683,
+         "fpr_one_step_down": 0.001158,
+         "share_of_rows_at_step": 0.000314
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 29,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0014855175757061698,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.116791843935521,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0014855175757061698,
+         "attained_fpr": 0.005213,
+         "utilisation": 0.5213,
+         "fpr_one_step_down": 0.021131,
+         "share_of_rows_at_step": 0.01733
+        },
+        "decline": {
+         "threshold": 0.116791843935521,
+         "attained_fpr": 0.000798,
+         "utilisation": 0.7982,
+         "fpr_one_step_down": 0.001127,
+         "share_of_rows_at_step": 0.000357
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 1.011,
+       "review_ratio_90": [
+        0.9828,
+        1.052
+       ],
+       "decline_ratio": 1.2638,
+       "decline_ratio_90": [
+        1.0719,
+        1.4787
+       ],
+       "share_of_reps_decline_over_1_25": 0.52
+      },
+      "hgb": {
+       "review_ratio": 0.5552,
+       "review_ratio_90": [
+        0.529,
+        0.58
+       ],
+       "decline_ratio": 1.1848,
+       "decline_ratio_90": [
+        0.9941,
+        1.3879
+       ],
+       "share_of_reps_decline_over_1_25": 0.32
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 0.7177,
+        "decline": 0.9894
+       },
+       "flags": {
+        "review": {
+         "new": 1548,
+         "ref": 2157
+        },
+        "decline": {
+         "new": 467,
+         "ref": 472
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 0.7177,
+        "decline": 0.9894,
+        "review_anchored": 1.0306,
+        "review_anchored_lo": 0.9458,
+        "review_anchored_hi": 1.1229,
+        "decline_anchored": 1.0653,
+        "decline_anchored_lo": 0.9005,
+        "decline_anchored_hi": 1.2602
+       },
+       "flags": {
+        "review": {
+         "new": 1548,
+         "ref": 2157
+        },
+        "decline": {
+         "new": 467,
+         "ref": 472
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.007078175714590731,
+        "decline": 0.002605199274419706
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 137.6
+    },
+    {
+     "day": 112,
+     "v3": {
+      "reason": "no candidate passed the serving gates",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "incumbent_from_day": 91,
+      "gates": {},
+      "selection": null
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 32,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0022988505747126436,
+          "rows_at_threshold": 1305,
+          "share": 0.002338814463013576
+         },
+         "decline": {
+          "threshold": 0.14189189189189189,
+          "rows_at_threshold": 148,
+          "share": 0.0002652448586406201
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0022988505747126436,
+         "attained_fpr": 0.009372,
+         "utilisation": 0.9372,
+         "fpr_one_step_down": 0.01171,
+         "share_of_rows_at_step": 0.002339
+        },
+        "decline": {
+         "threshold": 0.14189189189189189,
+         "attained_fpr": 0.000885,
+         "utilisation": 0.8852,
+         "fpr_one_step_down": 0.001113,
+         "share_of_rows_at_step": 0.000265
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 33,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0006426735218508997,
+          "rows_at_threshold": 6224,
+          "share": 0.011154621622832565
+         },
+         "decline": {
+          "threshold": 0.03225806451612903,
+          "rows_at_threshold": 248,
+          "share": 0.00044446435772212015
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0006426735218508997,
+         "attained_fpr": 0.007433,
+         "utilisation": 0.7433,
+         "fpr_one_step_down": 0.017154,
+         "share_of_rows_at_step": 0.011155
+        },
+        "decline": {
+         "threshold": 0.03225806451612903,
+         "attained_fpr": 0.000948,
+         "utilisation": 0.948,
+         "fpr_one_step_down": 0.001379,
+         "share_of_rows_at_step": 0.000444
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 32,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0024193497125732026,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.16896511431088881,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0024193497125732026,
+         "attained_fpr": 0.009372,
+         "utilisation": 0.9372,
+         "fpr_one_step_down": 0.01171,
+         "share_of_rows_at_step": 0.002339
+        },
+        "decline": {
+         "threshold": 0.16896511431088881,
+         "attained_fpr": 0.000885,
+         "utilisation": 0.8852,
+         "fpr_one_step_down": 0.001113,
+         "share_of_rows_at_step": 0.000265
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 33,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0012441829676384294,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.045018270457898496,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0012441829676384294,
+         "attained_fpr": 0.007433,
+         "utilisation": 0.7433,
+         "fpr_one_step_down": 0.017154,
+         "share_of_rows_at_step": 0.011155
+        },
+        "decline": {
+         "threshold": 0.045018270457898496,
+         "attained_fpr": 0.000948,
+         "utilisation": 0.948,
+         "fpr_one_step_down": 0.001379,
+         "share_of_rows_at_step": 0.000444
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 1.2537,
+       "review_ratio_90": [
+        1.2081,
+        1.2974
+       ],
+       "decline_ratio": 1.4706,
+       "decline_ratio_90": [
+        1.2804,
+        1.6974
+       ],
+       "share_of_reps_decline_over_1_25": 0.965
+      },
+      "hgb": {
+       "review_ratio": 0.9497,
+       "review_ratio_90": [
+        0.9212,
+        0.9827
+       ],
+       "decline_ratio": 1.3898,
+       "decline_ratio_90": [
+        1.2212,
+        1.6158
+       ],
+       "share_of_reps_decline_over_1_25": 0.905
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1001,
+        "decline": 1.0199
+       },
+       "flags": {
+        "review": {
+         "new": 2154,
+         "ref": 1958
+        },
+        "decline": {
+         "new": 563,
+         "ref": 552
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1001,
+        "decline": 1.0199,
+        "review_anchored": 1.2247,
+        "review_anchored_lo": 1.13,
+        "review_anchored_hi": 1.3272,
+        "decline_anchored": 1.0941,
+        "decline_anchored_lo": 0.9377,
+        "decline_anchored_hi": 1.2765
+       },
+       "flags": {
+        "review": {
+         "new": 2154,
+         "ref": 1958
+        },
+        "decline": {
+         "new": 563,
+         "ref": 552
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.009129441283211614,
+        "decline": 0.002614812491599086
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 131.6
+    },
+    {
+     "day": 119,
+     "v3": {
+      "reason": "incumbent kept; failed G1_improvement, G2_review_noninferiority, G3_pr_auc_noninferiority, G4_calibration",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "incumbent kept; failed G1_improvement, G2_review_noninferiority, G2b_decline_noninferiority, G3_pr_auc_noninferiority, G4_calibration",
+      "incumbent_from_day": 91,
+      "gates": {
+       "G1_improvement": {
+        "delta": -0.04613,
+        "p05": -0.07238,
+        "p95": -0.01977,
+        "alpha_per_level": 0.025,
+        "levels": {
+         "decline": {
+          "delta": -0.04613,
+          "lower": -0.07899,
+          "upper": -0.01819,
+          "passed": false
+         },
+         "review": {
+          "delta": -0.02122,
+          "lower": -0.04271,
+          "upper": -0.00816,
+          "passed": false
+         }
+        },
+        "routes": [],
+        "passed": false
+       },
+       "G2_review_noninferiority": {
+        "delta": -0.02122,
+        "p05": -0.03808,
+        "p95": -0.00941,
+        "passed": false
+       },
+       "G2b_decline_noninferiority": {
+        "delta": -0.04613,
+        "p05": -0.07238,
+        "p95": -0.01977,
+        "passed": false
+       },
+       "G3_pr_auc_noninferiority": {
+        "delta": -0.06975,
+        "p05": -0.09868,
+        "p95": -0.03745,
+        "passed": false
+       },
+       "G4_calibration": {
+        "log_loss_ratio": 1.1659,
+        "passed": false
+       },
+       "G5_serving": {
+        "batch_rows": 256,
+        "p50_ms": 3.008,
+        "p95_ms": 3.249,
+        "max_ms": 3.618,
+        "spec_ok": true,
+        "passed": true
+       },
+       "G6_single_row": {
+        "engine": "native",
+        "engine_reason": null,
+        "calls": 3000,
+        "p50_ms": 0.0121,
+        "p99_ms": 0.0153,
+        "max_ms": 0.017,
+        "host": "macOS-26.6.2-arm64-arm-64bit",
+        "passed": true
+       },
+       "G7_threshold_stability": {
+        "evaluable": true,
+        "rows": 558176,
+        "legit_rows_asof": 557311,
+        "review_fpr": 0.009479,
+        "review_ratio": 0.9479,
+        "decline_fpr": 0.00105,
+        "decline_ratio": 1.0497,
+        "ratio_max": 1.25,
+        "review_fpr_ground_truth": 0.008716,
+        "passed": true
+       },
+       "G8_decision_robustness": {
+        "rel_tol": 1e-06,
+        "review": {
+         "threshold": 0.001078154203572076,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "decline": {
+         "threshold": 0.2377613903294254,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "max_share": 0.0001,
+        "passed": true
+       }
+      },
+      "selection": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb"
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 46,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0032948929159802307,
+          "rows_at_threshold": 1214,
+          "share": 0.0021757598133219586
+         },
+         "decline": {
+          "threshold": 0.1572052401746725,
+          "rows_at_threshold": 229,
+          "share": 0.00041041927285891973
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0032948929159802307,
+         "attained_fpr": 0.009532,
+         "utilisation": 0.9532,
+         "fpr_one_step_down": 0.010376,
+         "share_of_rows_at_step": 0.002176
+        },
+        "decline": {
+         "threshold": 0.1572052401746725,
+         "attained_fpr": 0.000952,
+         "utilisation": 0.9517,
+         "fpr_one_step_down": 0.001298,
+         "share_of_rows_at_step": 0.00041
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 37,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0008973528092128222,
+          "rows_at_threshold": 20059,
+          "share": 0.03595021918898284
+         },
+         "decline": {
+          "threshold": 0.1956521739130435,
+          "rows_at_threshold": 230,
+          "share": 0.000412211496757867
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0008973528092128222,
+         "attained_fpr": 0.007896,
+         "utilisation": 0.7896,
+         "fpr_one_step_down": 0.042469,
+         "share_of_rows_at_step": 0.03595
+        },
+        "decline": {
+         "threshold": 0.1956521739130435,
+         "attained_fpr": 0.000792,
+         "utilisation": 0.7919,
+         "fpr_one_step_down": 0.001124,
+         "share_of_rows_at_step": 0.000412
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 46,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.005476951737452377,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.19589488641103556,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.005476951737452377,
+         "attained_fpr": 0.009532,
+         "utilisation": 0.9532,
+         "fpr_one_step_down": 0.010376,
+         "share_of_rows_at_step": 0.002176
+        },
+        "decline": {
+         "threshold": 0.19589488641103556,
+         "attained_fpr": 0.000952,
+         "utilisation": 0.9517,
+         "fpr_one_step_down": 0.001298,
+         "share_of_rows_at_step": 0.00041
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 37,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.001078154203572076,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.2377613903294254,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.001078154203572076,
+         "attained_fpr": 0.007896,
+         "utilisation": 0.7896,
+         "fpr_one_step_down": 0.042469,
+         "share_of_rows_at_step": 0.03595
+        },
+        "decline": {
+         "threshold": 0.2377613903294254,
+         "attained_fpr": 0.000792,
+         "utilisation": 0.7919,
+         "fpr_one_step_down": 0.001124,
+         "share_of_rows_at_step": 0.000412
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 1.1256,
+       "review_ratio_90": [
+        1.0862,
+        1.1631
+       ],
+       "decline_ratio": 1.2166,
+       "decline_ratio_90": [
+        1.0396,
+        1.3823
+       ],
+       "share_of_reps_decline_over_1_25": 0.37
+      },
+      "hgb": {
+       "review_ratio": 0.9479,
+       "review_ratio_90": [
+        0.918,
+        0.9763
+       ],
+       "decline_ratio": 1.0497,
+       "decline_ratio_90": [
+        0.8849,
+        1.2152
+       ],
+       "share_of_reps_decline_over_1_25": 0.02
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.0183,
+        "decline": 0.942
+       },
+       "flags": {
+        "review": {
+         "new": 2115,
+         "ref": 2077
+        },
+        "decline": {
+         "new": 503,
+         "ref": 534
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.0183,
+        "decline": 0.942,
+        "review_anchored": 1.0715,
+        "review_anchored_lo": 0.9896,
+        "review_anchored_hi": 1.1603,
+        "decline_anchored": 1.0913,
+        "decline_anchored_lo": 0.93,
+        "decline_anchored_hi": 1.2806
+       },
+       "flags": {
+        "review": {
+         "new": 2115,
+         "ref": 2077
+        },
+        "decline": {
+         "new": 503,
+         "ref": 534
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.009658294591426718,
+        "decline": 0.0024212944874777314
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 99.8
+    },
+    {
+     "day": 126,
+     "v3": {
+      "reason": "incumbent kept; failed G1_improvement, G3_pr_auc_noninferiority, G4_calibration",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "incumbent kept; failed G1_improvement, G2b_decline_noninferiority, G3_pr_auc_noninferiority, G4_calibration",
+      "incumbent_from_day": 91,
+      "gates": {
+       "G1_improvement": {
+        "delta": -0.01688,
+        "p05": -0.03022,
+        "p95": -0.00539,
+        "alpha_per_level": 0.025,
+        "levels": {
+         "decline": {
+          "delta": -0.01688,
+          "lower": -0.03354,
+          "upper": -0.00394,
+          "passed": false
+         },
+         "review": {
+          "delta": -0.00241,
+          "lower": -0.00624,
+          "upper": 0.00181,
+          "passed": false
+         }
+        },
+        "routes": [],
+        "passed": false
+       },
+       "G2_review_noninferiority": {
+        "delta": -0.00241,
+        "p05": -0.0057,
+        "p95": 0.00154,
+        "passed": true
+       },
+       "G2b_decline_noninferiority": {
+        "delta": -0.01688,
+        "p05": -0.03022,
+        "p95": -0.00539,
+        "passed": false
+       },
+       "G3_pr_auc_noninferiority": {
+        "delta": -0.04415,
+        "p05": -0.07322,
+        "p95": -0.01133,
+        "passed": false
+       },
+       "G4_calibration": {
+        "log_loss_ratio": 1.0589,
+        "passed": false
+       },
+       "G5_serving": {
+        "batch_rows": 256,
+        "p50_ms": 2.655,
+        "p95_ms": 2.818,
+        "max_ms": 2.876,
+        "spec_ok": true,
+        "passed": true
+       },
+       "G6_single_row": {
+        "engine": "native",
+        "engine_reason": null,
+        "calls": 3000,
+        "p50_ms": 0.0107,
+        "p99_ms": 0.0136,
+        "max_ms": 0.0168,
+        "host": "macOS-26.6.2-arm64-arm-64bit",
+        "passed": true
+       },
+       "G7_threshold_stability": {
+        "evaluable": true,
+        "rows": 557200,
+        "legit_rows_asof": 556184,
+        "review_fpr": 0.00755,
+        "review_ratio": 0.755,
+        "decline_fpr": 0.00116,
+        "decline_ratio": 1.1597,
+        "ratio_max": 1.25,
+        "review_fpr_ground_truth": 0.006691,
+        "passed": true
+       },
+       "G8_decision_robustness": {
+        "rel_tol": 1e-06,
+        "review": {
+         "threshold": 0.0009398500395436413,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "decline": {
+         "threshold": 0.11483402088270675,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "max_share": 0.0001,
+        "passed": true
+       }
+      },
+      "selection": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb"
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 40,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0017006802721088435,
+          "rows_at_threshold": 2940,
+          "share": 0.0052696671506156905
+         },
+         "decline": {
+          "threshold": 0.16,
+          "rows_at_threshold": 25,
+          "share": 4.481009481816063e-05
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0017006802721088435,
+         "attained_fpr": 0.009027,
+         "utilisation": 0.9027,
+         "fpr_one_step_down": 0.014299,
+         "share_of_rows_at_step": 0.00527
+        },
+        "decline": {
+         "threshold": 0.16,
+         "attained_fpr": 0.000974,
+         "utilisation": 0.9737,
+         "fpr_one_step_down": 0.001011,
+         "share_of_rows_at_step": 4.5e-05
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 36,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0007304601899196494,
+          "rows_at_threshold": 2738,
+          "share": 0.004907601584484953
+         },
+         "decline": {
+          "threshold": 0.08,
+          "rows_at_threshold": 25,
+          "share": 4.481009481816063e-05
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0007304601899196494,
+         "attained_fpr": 0.008781,
+         "utilisation": 0.8781,
+         "fpr_one_step_down": 0.012293,
+         "share_of_rows_at_step": 0.004908
+        },
+        "decline": {
+         "threshold": 0.08,
+         "attained_fpr": 0.000984,
+         "utilisation": 0.9844,
+         "fpr_one_step_down": 0.001026,
+         "share_of_rows_at_step": 4.5e-05
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 40,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0022220380223171104,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.17491720310721423,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0022220380223171104,
+         "attained_fpr": 0.009027,
+         "utilisation": 0.9027,
+         "fpr_one_step_down": 0.014299,
+         "share_of_rows_at_step": 0.00527
+        },
+        "decline": {
+         "threshold": 0.17491720310721423,
+         "attained_fpr": 0.000974,
+         "utilisation": 0.9737,
+         "fpr_one_step_down": 0.001011,
+         "share_of_rows_at_step": 4.5e-05
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 36,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0009398500395436413,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.11483402088270675,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0009398500395436413,
+         "attained_fpr": 0.008781,
+         "utilisation": 0.8781,
+         "fpr_one_step_down": 0.012293,
+         "share_of_rows_at_step": 0.004908
+        },
+        "decline": {
+         "threshold": 0.11483402088270675,
+         "attained_fpr": 0.000984,
+         "utilisation": 0.9844,
+         "fpr_one_step_down": 0.001026,
+         "share_of_rows_at_step": 4.5e-05
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.7138,
+       "review_ratio_90": [
+        0.6863,
+        0.7469
+       ],
+       "decline_ratio": 1.0159,
+       "decline_ratio_90": [
+        0.8783,
+        1.1712
+       ],
+       "share_of_reps_decline_over_1_25": 0.02
+      },
+      "hgb": {
+       "review_ratio": 0.755,
+       "review_ratio_90": [
+        0.7289,
+        0.7833
+       ],
+       "decline_ratio": 1.1597,
+       "decline_ratio_90": [
+        1.0075,
+        1.3481
+       ],
+       "share_of_reps_decline_over_1_25": 0.225
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.0194,
+        "decline": 1.0458
+       },
+       "flags": {
+        "review": {
+         "new": 1998,
+         "ref": 1960
+        },
+        "decline": {
+         "new": 547,
+         "ref": 523
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.0194,
+        "decline": 1.0458,
+        "review_anchored": 0.9527,
+        "review_anchored_lo": 0.8778,
+        "review_anchored_hi": 1.034,
+        "decline_anchored": 0.9702,
+        "decline_anchored_lo": 0.8288,
+        "decline_anchored_hi": 1.1356
+       },
+       "flags": {
+        "review": {
+         "new": 1998,
+         "ref": 1960
+        },
+        "decline": {
+         "new": 547,
+         "ref": 523
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.010874513810471224,
+        "decline": 0.0030237851983294798
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 102.7
+    },
+    {
+     "day": 133,
+     "v3": {
+      "reason": "incumbent kept; failed G1_improvement, G3_pr_auc_noninferiority",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "incumbent kept; failed G1_improvement, G2b_decline_noninferiority, G3_pr_auc_noninferiority",
+      "incumbent_from_day": 91,
+      "gates": {
+       "G1_improvement": {
+        "delta": -0.00936,
+        "p05": -0.02171,
+        "p95": 0.0055,
+        "alpha_per_level": 0.025,
+        "levels": {
+         "decline": {
+          "delta": -0.00936,
+          "lower": -0.02465,
+          "upper": 0.00756,
+          "passed": false
+         },
+         "review": {
+          "delta": 0.00562,
+          "lower": 0.00088,
+          "upper": 0.01218,
+          "passed": false
+         }
+        },
+        "routes": [],
+        "passed": false
+       },
+       "G2_review_noninferiority": {
+        "delta": 0.00562,
+        "p05": 0.00177,
+        "p95": 0.01111,
+        "passed": true
+       },
+       "G2b_decline_noninferiority": {
+        "delta": -0.00936,
+        "p05": -0.02171,
+        "p95": 0.0055,
+        "passed": false
+       },
+       "G3_pr_auc_noninferiority": {
+        "delta": 0.00973,
+        "p05": -0.02468,
+        "p95": 0.04171,
+        "passed": false
+       },
+       "G4_calibration": {
+        "log_loss_ratio": 0.9782,
+        "passed": true
+       },
+       "G5_serving": {
+        "batch_rows": 256,
+        "p50_ms": 2.859,
+        "p95_ms": 3.068,
+        "max_ms": 3.281,
+        "spec_ok": true,
+        "passed": true
+       },
+       "G6_single_row": {
+        "engine": "native",
+        "engine_reason": null,
+        "calls": 3000,
+        "p50_ms": 0.0092,
+        "p99_ms": 0.0126,
+        "max_ms": 0.0517,
+        "host": "macOS-26.6.2-arm64-arm-64bit",
+        "passed": true
+       },
+       "G7_threshold_stability": {
+        "evaluable": true,
+        "rows": 557722,
+        "legit_rows_asof": 556618,
+        "review_fpr": 0.008758,
+        "review_ratio": 0.8758,
+        "decline_fpr": 0.001139,
+        "decline_ratio": 1.139,
+        "ratio_max": 1.25,
+        "review_fpr_ground_truth": 0.007972,
+        "passed": true
+       },
+       "G8_decision_robustness": {
+        "rel_tol": 1e-06,
+        "review": {
+         "threshold": 0.0012221551612060292,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "decline": {
+         "threshold": 0.11551439623675137,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "max_share": 0.0001,
+        "passed": true
+       }
+      },
+      "selection": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb"
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 42,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.002554278416347382,
+          "rows_at_threshold": 783,
+          "share": 0.0014027833514877028
+         },
+         "decline": {
+          "threshold": 0.11956521739130435,
+          "rows_at_threshold": 184,
+          "share": 0.00032964512985151636
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.002554278416347382,
+         "attained_fpr": 0.009454,
+         "utilisation": 0.9454,
+         "fpr_one_step_down": 0.010856,
+         "share_of_rows_at_step": 0.001403
+        },
+        "decline": {
+         "threshold": 0.11956521739130435,
+         "attained_fpr": 0.000827,
+         "utilisation": 0.8275,
+         "fpr_one_step_down": 0.001118,
+         "share_of_rows_at_step": 0.00033
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 41,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0008598452278589854,
+          "rows_at_threshold": 1163,
+          "share": 0.0020835722066158344
+         },
+         "decline": {
+          "threshold": 0.109375,
+          "rows_at_threshold": 64,
+          "share": 0.00011465917560052743
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.0008598452278589854,
+         "attained_fpr": 0.009273,
+         "utilisation": 0.9273,
+         "fpr_one_step_down": 0.011359,
+         "share_of_rows_at_step": 0.002084
+        },
+        "decline": {
+         "threshold": 0.109375,
+         "attained_fpr": 0.000967,
+         "utilisation": 0.9675,
+         "fpr_one_step_down": 0.00107,
+         "share_of_rows_at_step": 0.000115
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 42,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.003810766163666507,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.1439842447022388,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.003810766163666507,
+         "attained_fpr": 0.009454,
+         "utilisation": 0.9454,
+         "fpr_one_step_down": 0.010856,
+         "share_of_rows_at_step": 0.001403
+        },
+        "decline": {
+         "threshold": 0.1439842447022388,
+         "attained_fpr": 0.000827,
+         "utilisation": 0.8275,
+         "fpr_one_step_down": 0.001118,
+         "share_of_rows_at_step": 0.00033
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 41,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0012221551612060292,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.11551439623675137,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0012221551612060292,
+         "attained_fpr": 0.009273,
+         "utilisation": 0.9273,
+         "fpr_one_step_down": 0.011359,
+         "share_of_rows_at_step": 0.002084
+        },
+        "decline": {
+         "threshold": 0.11551439623675137,
+         "attained_fpr": 0.000967,
+         "utilisation": 0.9675,
+         "fpr_one_step_down": 0.00107,
+         "share_of_rows_at_step": 0.000115
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.8609,
+       "review_ratio_90": [
+        0.8246,
+        0.9032
+       ],
+       "decline_ratio": 1.0869,
+       "decline_ratio_90": [
+        0.9018,
+        1.2953
+       ],
+       "share_of_reps_decline_over_1_25": 0.075
+      },
+      "hgb": {
+       "review_ratio": 0.8758,
+       "review_ratio_90": [
+        0.8446,
+        0.9063
+       ],
+       "decline_ratio": 1.1408,
+       "decline_ratio_90": [
+        0.9745,
+        1.3586
+       ],
+       "share_of_reps_decline_over_1_25": 0.155
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1269,
+        "decline": 1.0213
+       },
+       "flags": {
+        "review": {
+         "new": 2344,
+         "ref": 2080
+        },
+        "decline": {
+         "new": 623,
+         "ref": 610
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1269,
+        "decline": 1.0213,
+        "review_anchored": 1.0376,
+        "review_anchored_lo": 0.9602,
+        "review_anchored_hi": 1.1213,
+        "decline_anchored": 1.0674,
+        "decline_anchored_lo": 0.9218,
+        "decline_anchored_hi": 1.236
+       },
+       "flags": {
+        "review": {
+         "new": 2344,
+         "ref": 2080
+        },
+        "decline": {
+         "new": 623,
+         "ref": 610
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.011037737201169524,
+        "decline": 0.002683741328899845
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 99.6
+    },
+    {
+     "day": 140,
+     "v3": {
+      "reason": "no candidate passed the serving gates",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "incumbent_from_day": 91,
+      "gates": {},
+      "selection": null
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 48,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.00909090909090909,
+          "rows_at_threshold": 1100,
+          "share": 0.001974156496769562
+         },
+         "decline": {
+          "threshold": 0.19900497512437812,
+          "rows_at_threshold": 201,
+          "share": 0.0003607322325915291
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.00909090909090909,
+         "attained_fpr": 0.009728,
+         "utilisation": 0.9728,
+         "fpr_one_step_down": 0.010406,
+         "share_of_rows_at_step": 0.001974
+        },
+        "decline": {
+         "threshold": 0.19900497512437812,
+         "attained_fpr": 0.000863,
+         "utilisation": 0.8634,
+         "fpr_one_step_down": 0.001153,
+         "share_of_rows_at_step": 0.000361
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 36,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.00341130604288499,
+          "rows_at_threshold": 2052,
+          "share": 0.0036826992103374014
+         },
+         "decline": {
+          "threshold": 0.11538461538461539,
+          "rows_at_threshold": 182,
+          "share": 0.0003266331658291457
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.00341130604288499,
+         "attained_fpr": 0.009648,
+         "utilisation": 0.9648,
+         "fpr_one_step_down": 0.011976,
+         "share_of_rows_at_step": 0.003683
+        },
+        "decline": {
+         "threshold": 0.11538461538461539,
+         "attained_fpr": 0.000827,
+         "utilisation": 0.8274,
+         "fpr_one_step_down": 0.001117,
+         "share_of_rows_at_step": 0.000327
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 48,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.010404125469305489,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.20607696361161743,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.010404125469305489,
+         "attained_fpr": 0.009728,
+         "utilisation": 0.9728,
+         "fpr_one_step_down": 0.010406,
+         "share_of_rows_at_step": 0.001974
+        },
+        "decline": {
+         "threshold": 0.20607696361161743,
+         "attained_fpr": 0.000863,
+         "utilisation": 0.8634,
+         "fpr_one_step_down": 0.001153,
+         "share_of_rows_at_step": 0.000361
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 36,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.005509718511610224,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.13344744727755595,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.005509718511610224,
+         "attained_fpr": 0.009648,
+         "utilisation": 0.9648,
+         "fpr_one_step_down": 0.011976,
+         "share_of_rows_at_step": 0.003683
+        },
+        "decline": {
+         "threshold": 0.13344744727755595,
+         "attained_fpr": 0.000827,
+         "utilisation": 0.8274,
+         "fpr_one_step_down": 0.001117,
+         "share_of_rows_at_step": 0.000327
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 1.0172,
+       "review_ratio_90": [
+        0.9827,
+        1.0624
+       ],
+       "decline_ratio": 1.3876,
+       "decline_ratio_90": [
+        1.2197,
+        1.6086
+       ],
+       "share_of_reps_decline_over_1_25": 0.86
+      },
+      "hgb": {
+       "review_ratio": 1.019,
+       "review_ratio_90": [
+        0.9954,
+        1.0517
+       ],
+       "decline_ratio": 1.3159,
+       "decline_ratio_90": [
+        1.1349,
+        1.5495
+       ],
+       "share_of_reps_decline_over_1_25": 0.695
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.2009,
+        "decline": 1.0369
+       },
+       "flags": {
+        "review": {
+         "new": 2402,
+         "ref": 2000
+        },
+        "decline": {
+         "new": 590,
+         "ref": 569
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.2009,
+        "decline": 1.0369,
+        "review_anchored": 1.0731,
+        "review_anchored_lo": 0.9926,
+        "review_anchored_hi": 1.1601,
+        "decline_anchored": 1.1907,
+        "decline_anchored_lo": 1.0235,
+        "decline_anchored_hi": 1.3852
+       },
+       "flags": {
+        "review": {
+         "new": 2402,
+         "ref": 2000
+        },
+        "decline": {
+         "new": 590,
+         "ref": 569
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.01137473079684135,
+        "decline": 0.002442569992821249
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 117.3
+    },
+    {
+     "day": 147,
+     "v3": {
+      "reason": "no candidate passed the serving gates",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "incumbent_from_day": 91,
+      "gates": {},
+      "selection": null
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 48,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.00872669575565252,
+          "rows_at_threshold": 2521,
+          "share": 0.0045201731328511335
+         },
+         "decline": {
+          "threshold": 0.1674641148325359,
+          "rows_at_threshold": 209,
+          "share": 0.00037473866908603213
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.00872669575565252,
+         "attained_fpr": 0.00967,
+         "utilisation": 0.967,
+         "fpr_one_step_down": 0.012848,
+         "share_of_rows_at_step": 0.00452
+        },
+        "decline": {
+         "threshold": 0.1674641148325359,
+         "attained_fpr": 0.000929,
+         "utilisation": 0.9292,
+         "fpr_one_step_down": 0.001242,
+         "share_of_rows_at_step": 0.000375
+        }
+       },
+       "hgb": {
+        "calibration": "platt",
+        "distinct_values": 555943,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.0041650771372338,
+          "rows_at_threshold": 1,
+          "share": 1.7930079860575699e-06
+         },
+         "decline": {
+          "threshold": 0.07139163008849823,
+          "rows_at_threshold": 1,
+          "share": 1.7930079860575699e-06
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.0041650771372338,
+         "attained_fpr": 0.009999,
+         "utilisation": 0.9999,
+         "fpr_one_step_down": 0.010001,
+         "share_of_rows_at_step": 2e-06
+        },
+        "decline": {
+         "threshold": 0.07139163008849823,
+         "attained_fpr": 0.000999,
+         "utilisation": 0.9993,
+         "fpr_one_step_down": 0.001001,
+         "share_of_rows_at_step": 2e-06
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 48,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.010771510246061045,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.18541619428362968,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.010771510246061045,
+         "attained_fpr": 0.00967,
+         "utilisation": 0.967,
+         "fpr_one_step_down": 0.012848,
+         "share_of_rows_at_step": 0.00452
+        },
+        "decline": {
+         "threshold": 0.18541619428362968,
+         "attained_fpr": 0.000929,
+         "utilisation": 0.9292,
+         "fpr_one_step_down": 0.001242,
+         "share_of_rows_at_step": 0.000375
+        }
+       },
+       "hgb": {
+        "calibration": "platt",
+        "distinct_values": 555943,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.004165367960085366,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.07141530286688673,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.004165367960085366,
+         "attained_fpr": 0.009999,
+         "utilisation": 0.9999,
+         "fpr_one_step_down": 0.010001,
+         "share_of_rows_at_step": 2e-06
+        },
+        "decline": {
+         "threshold": 0.07141530286688673,
+         "attained_fpr": 0.000999,
+         "utilisation": 0.9993,
+         "fpr_one_step_down": 0.001001,
+         "share_of_rows_at_step": 2e-06
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 1.0081,
+       "review_ratio_90": [
+        0.9776,
+        1.0407
+       ],
+       "decline_ratio": 1.1618,
+       "decline_ratio_90": [
+        1.0111,
+        1.3285
+       ],
+       "share_of_reps_decline_over_1_25": 0.21
+      },
+      "hgb": {
+       "review_ratio": 1.0506,
+       "review_ratio_90": [
+        1.0235,
+        1.0803
+       ],
+       "decline_ratio": 1.3916,
+       "decline_ratio_90": [
+        1.2175,
+        1.5708
+       ],
+       "share_of_reps_decline_over_1_25": 0.915
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.3013,
+        "decline": 1.1629
+       },
+       "flags": {
+        "review": {
+         "new": 2608,
+         "ref": 2004
+        },
+        "decline": {
+         "new": 649,
+         "ref": 558
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.3013,
+        "decline": 1.1629,
+        "review_anchored": 1.0819,
+        "review_anchored_lo": 1.0022,
+        "review_anchored_hi": 1.1679,
+        "decline_anchored": 1.0752,
+        "decline_anchored_lo": 0.9267,
+        "decline_anchored_hi": 1.2476
+       },
+       "flags": {
+        "review": {
+         "new": 2608,
+         "ref": 2004
+        },
+        "decline": {
+         "new": 649,
+         "ref": 558
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.012224728448940512,
+        "decline": 0.0030337695124094083
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 96.9
+    },
+    {
+     "day": 154,
+     "v3": {
+      "reason": "incumbent kept; failed G1_improvement",
+      "reproduced": true
+     },
+     "v4": {
+      "selected": "hgb",
+      "reason": "all gates passed",
+      "incumbent_from_day": 91,
+      "gates": {
+       "G1_improvement": {
+        "delta": 0.00714,
+        "p05": -0.0141,
+        "p95": 0.02925,
+        "alpha_per_level": 0.025,
+        "levels": {
+         "decline": {
+          "delta": 0.00714,
+          "lower": -0.02291,
+          "upper": 0.03363,
+          "passed": false
+         },
+         "review": {
+          "delta": 0.08961,
+          "lower": 0.06187,
+          "upper": 0.11868,
+          "passed": true
+         }
+        },
+        "routes": [
+         "review"
+        ],
+        "passed": true
+       },
+       "G2_review_noninferiority": {
+        "delta": 0.08961,
+        "p05": 0.06767,
+        "p95": 0.11487,
+        "passed": true
+       },
+       "G2b_decline_noninferiority": {
+        "delta": 0.00714,
+        "p05": -0.0141,
+        "p95": 0.02925,
+        "passed": true
+       },
+       "G3_pr_auc_noninferiority": {
+        "delta": 0.03266,
+        "p05": -0.0033,
+        "p95": 0.07506,
+        "passed": true
+       },
+       "G4_calibration": {
+        "log_loss_ratio": 0.8231,
+        "passed": true
+       },
+       "G5_serving": {
+        "batch_rows": 256,
+        "p50_ms": 3.147,
+        "p95_ms": 3.898,
+        "max_ms": 8.199,
+        "spec_ok": true,
+        "passed": true
+       },
+       "G6_single_row": {
+        "engine": "native",
+        "engine_reason": null,
+        "calls": 3000,
+        "p50_ms": 0.0118,
+        "p99_ms": 0.0151,
+        "max_ms": 0.0182,
+        "host": "macOS-26.6.2-arm64-arm-64bit",
+        "passed": true
+       },
+       "G7_threshold_stability": {
+        "evaluable": true,
+        "rows": 558418,
+        "legit_rows_asof": 557400,
+        "review_fpr": 0.009677,
+        "review_ratio": 0.9677,
+        "decline_fpr": 0.000872,
+        "decline_ratio": 0.8719,
+        "ratio_max": 1.25,
+        "review_fpr_ground_truth": 0.008857,
+        "passed": true
+       },
+       "G8_decision_robustness": {
+        "rel_tol": 1e-06,
+        "review": {
+         "threshold": 0.004840272574519877,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "decline": {
+         "threshold": 0.293797852390324,
+         "rows_at_threshold": 0,
+         "share": 0.0
+        },
+        "max_share": 0.0001,
+        "passed": true
+       }
+      },
+      "selection": "leader by recall_at_fpr_0.001 is hgb; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb",
+      "outcome": [
+       {
+        "start": 154,
+        "promoted": {
+         "days": [
+          154,
+          161
+         ],
+         "rows": 557711,
+         "eventual": {
+          "positives": 1158,
+          "pr_auc": 0.67632,
+          "review_recall": {
+           "n": 1158,
+           "k": 1060,
+           "rate": 0.915371,
+           "ci95": [
+            0.8979,
+            0.9301
+           ]
+          },
+          "decline_recall": {
+           "n": 1158,
+           "k": 864,
+           "rate": 0.746114,
+           "ci95": [
+            0.7203,
+            0.7703
+           ]
+          },
+          "review_fpr": {
+           "n": 556553,
+           "k": 5277,
+           "rate": 0.009482,
+           "ci95": [
+            0.0092,
+            0.0097
+           ]
+          },
+          "decline_fpr": {
+           "n": 556553,
+           "k": 279,
+           "rate": 0.000501,
+           "ci95": [
+            0.0004,
+            0.0006
+           ]
+          }
+         },
+         "truth": {
+          "positives": 1350,
+          "review_recall": {
+           "n": 1350,
+           "k": 1319,
+           "rate": 0.977037,
+           "ci95": [
+            0.9676,
+            0.9838
+           ]
+          },
+          "review_fpr": {
+           "n": 556361,
+           "k": 5018,
+           "rate": 0.009019,
+           "ci95": [
+            0.0088,
+            0.0093
+           ]
+          },
+          "decline_fpr": {
+           "n": 556361,
+           "k": 55,
+           "rate": 9.9e-05,
+           "ci95": [
+            0.0001,
+            0.0001
+           ]
+          }
+         },
+         "novel_type": {
+          "name": "mimicry",
+          "review_recall": {
+           "n": 231,
+           "k": 204,
+           "rate": 0.883117,
+           "ci95": [
+            0.8353,
+            0.9184
+           ]
+          }
+         }
+        },
+        "replaced": {
+         "days": [
+          154,
+          161
+         ],
+         "rows": 557711,
+         "eventual": {
+          "positives": 1158,
+          "pr_auc": 0.57934,
+          "review_recall": {
+           "n": 1158,
+           "k": 896,
+           "rate": 0.773748,
+           "ci95": [
+            0.7488,
+            0.7969
+           ]
+          },
+          "decline_recall": {
+           "n": 1158,
+           "k": 845,
+           "rate": 0.729706,
+           "ci95": [
+            0.7034,
+            0.7545
+           ]
+          },
+          "review_fpr": {
+           "n": 556553,
+           "k": 4304,
+           "rate": 0.007733,
+           "ci95": [
+            0.0075,
+            0.008
+           ]
+          },
+          "decline_fpr": {
+           "n": 556553,
+           "k": 373,
+           "rate": 0.00067,
+           "ci95": [
+            0.0006,
+            0.0007
+           ]
+          }
+         },
+         "truth": {
+          "positives": 1350,
+          "review_recall": {
+           "n": 1350,
+           "k": 1130,
+           "rate": 0.837037,
+           "ci95": [
+            0.8164,
+            0.8558
+           ]
+          },
+          "review_fpr": {
+           "n": 556361,
+           "k": 4070,
+           "rate": 0.007315,
+           "ci95": [
+            0.0071,
+            0.0075
+           ]
+          },
+          "decline_fpr": {
+           "n": 556361,
+           "k": 144,
+           "rate": 0.000259,
+           "ci95": [
+            0.0002,
+            0.0003
+           ]
+          }
+         },
+         "novel_type": {
+          "name": "mimicry",
+          "review_recall": {
+           "n": 231,
+           "k": 15,
+           "rate": 0.064935,
+           "ci95": [
+            0.0397,
+            0.1044
+           ]
+          }
+         }
+        }
+       }
+      ],
+      "guard_on_promotion": {
+       "v1": {
+        "status": "passed",
+        "rows": 200000,
+        "ratios": {
+         "review": 1.1379,
+         "decline": 0.9484
+        },
+        "flags": {
+         "review": {
+          "new": 2227,
+          "ref": 1957
+         },
+         "decline": {
+          "new": 441,
+          "ref": 465
+         }
+        },
+        "reason": "200000 rows within the band"
+       },
+       "v2": {
+        "status": "passed",
+        "rows": 200000,
+        "ratios": {
+         "review": 1.1379,
+         "decline": 0.9484,
+         "review_anchored": 1.0267,
+         "review_anchored_lo": 0.948,
+         "review_anchored_hi": 1.112,
+         "decline_anchored": 1.0121,
+         "decline_anchored_lo": 0.8529,
+         "decline_anchored_hi": 1.201
+        },
+        "flags": {
+         "review": {
+          "new": 2227,
+          "ref": 1957
+         },
+         "decline": {
+          "new": 441,
+          "ref": 465
+         }
+        },
+        "reason": "200000 rows within the band"
+       }
+      }
+     },
+     "thresholds": {
+      "v3": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 38,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.008718980549966466,
+          "rows_at_threshold": 1491,
+          "share": 0.002667950241207037
+         },
+         "decline": {
+          "threshold": 0.16853932584269662,
+          "rows_at_threshold": 178,
+          "share": 0.00031850780880942497
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.008718980549966466,
+         "attained_fpr": 0.009371,
+         "utilisation": 0.9371,
+         "fpr_one_step_down": 0.012021,
+         "share_of_rows_at_step": 0.002668
+        },
+        "decline": {
+         "threshold": 0.16853932584269662,
+         "attained_fpr": 0.000954,
+         "utilisation": 0.9541,
+         "fpr_one_step_down": 0.00122,
+         "share_of_rows_at_step": 0.000319
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 43,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.004478566858605247,
+          "rows_at_threshold": 1563,
+          "share": 0.002796784860500737
+         },
+         "decline": {
+          "threshold": 0.2571428571428571,
+          "rows_at_threshold": 175,
+          "share": 0.00031313969967218747
+         },
+         "max_share": 0.0001,
+         "passed": false
+        },
+        "review": {
+         "threshold": 0.004478566858605247,
+         "attained_fpr": 0.009184,
+         "utilisation": 0.9184,
+         "fpr_one_step_down": 0.010552,
+         "share_of_rows_at_step": 0.002797
+        },
+        "decline": {
+         "threshold": 0.2571428571428571,
+         "attained_fpr": 0.000791,
+         "utilisation": 0.7909,
+         "fpr_one_step_down": 0.001024,
+         "share_of_rows_at_step": 0.000313
+        }
+       }
+      },
+      "v4": {
+       "logreg": {
+        "calibration": "isotonic",
+        "distinct_values": 38,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.010209687398005771,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.1837484875296467,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.010209687398005771,
+         "attained_fpr": 0.009371,
+         "utilisation": 0.9371,
+         "fpr_one_step_down": 0.012021,
+         "share_of_rows_at_step": 0.002668
+        },
+        "decline": {
+         "threshold": 0.1837484875296467,
+         "attained_fpr": 0.000954,
+         "utilisation": 0.9541,
+         "fpr_one_step_down": 0.00122,
+         "share_of_rows_at_step": 0.000319
+        }
+       },
+       "hgb": {
+        "calibration": "isotonic",
+        "distinct_values": 43,
+        "G8_under_v4_rule": {
+         "rel_tol": 1e-06,
+         "review": {
+          "threshold": 0.004840272574519877,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "decline": {
+          "threshold": 0.293797852390324,
+          "rows_at_threshold": 0,
+          "share": 0.0
+         },
+         "max_share": 0.0001,
+         "passed": true
+        },
+        "review": {
+         "threshold": 0.004840272574519877,
+         "attained_fpr": 0.009184,
+         "utilisation": 0.9184,
+         "fpr_one_step_down": 0.010552,
+         "share_of_rows_at_step": 0.002797
+        },
+        "decline": {
+         "threshold": 0.293797852390324,
+         "attained_fpr": 0.000791,
+         "utilisation": 0.7909,
+         "fpr_one_step_down": 0.001024,
+         "share_of_rows_at_step": 0.000313
+        }
+       }
+      }
+     },
+     "g7_interval_v3": {
+      "logreg": {
+       "review_ratio": 0.96,
+       "review_ratio_90": [
+        0.9265,
+        0.9977
+       ],
+       "decline_ratio": 1.019,
+       "decline_ratio_90": [
+        0.8395,
+        1.2067
+       ],
+       "share_of_reps_decline_over_1_25": 0.015
+      },
+      "hgb": {
+       "review_ratio": 0.9681,
+       "review_ratio_90": [
+        0.9378,
+        0.9994
+       ],
+       "decline_ratio": 0.8737,
+       "decline_ratio_90": [
+        0.7104,
+        1.0786
+       ],
+       "share_of_reps_decline_over_1_25": 0.0
+      }
+     },
+     "guard": {
+      "v1": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1384,
+        "decline": 0.9527
+       },
+       "flags": {
+        "review": {
+         "new": 2228,
+         "ref": 1957
+        },
+        "decline": {
+         "new": 443,
+         "ref": 465
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "v2": {
+       "status": "passed",
+       "rows": 200000,
+       "ratios": {
+        "review": 1.1384,
+        "decline": 0.9527,
+        "review_anchored": 1.0272,
+        "review_anchored_lo": 0.9484,
+        "review_anchored_hi": 1.1125,
+        "decline_anchored": 1.0167,
+        "decline_anchored_lo": 0.8569,
+        "decline_anchored_hi": 1.2062
+       },
+       "flags": {
+        "review": {
+         "new": 2228,
+         "ref": 1957
+        },
+        "decline": {
+         "new": 443,
+         "ref": 465
+        }
+       },
+       "reason": "200000 rows within the band"
+      },
+      "anchors": {
+       "new": {
+        "review": 0.011264082339636687,
+        "decline": 0.0026285841075339624
+       },
+       "ref": {
+        "review": 0.010163364690486662,
+        "decline": 0.002804981389511622
+       }
+      }
+     },
+     "seconds": 110.1
+    }
+   ]
+  }
+ },
+ "wall_seconds": 2202.6
+}

@@ -14,7 +14,7 @@ import json
 import platform
 import time
 from collections.abc import Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -65,10 +65,21 @@ class PromotionPolicy:
     stability_maturity_days: int | None = None  # G7: S ends at least this long before cutoff
     stability_fpr_ratio_max: float | None = None  # G7: realised FPR / budget
     stability_min_legit_rows: int | None = None  # G7: fewer rows = not evaluable = fail
+    # ADR-0028 (v4, proposed). None = absent, not hashed, so v2/v3 keep their versions.
+    improvement_levels: tuple[str, ...] | None = None  # G1 passes at any of these levels
+    improvement_alpha: float | None = None  # per level, one-sided (Bonferroni split)
+    decline_noninferiority: float | None = None  # G2b
+    threshold_placement: str | None = None  # "max_margin" (V4-3); None = the v1-v3 rule
+    robustness_rel_tol: float | None = None  # G8: |p/t - 1| <= tol counts as "at" t
+    robustness_max_share: float | None = None  # G8: share of validation rows allowed at t
 
     @property
     def has_v3_gates(self) -> bool:
         return self.single_row_p99_ms is not None and self.stability_fpr_ratio_max is not None
+
+    @property
+    def has_v4_gates(self) -> bool:
+        return self.improvement_levels is not None and self.robustness_rel_tol is not None
 
 
 def _policy_hash(p: PromotionPolicy) -> str:
@@ -94,7 +105,19 @@ POLICY_V3 = PromotionPolicy(
     stability_fpr_ratio_max=1.25,
     stability_min_legit_rows=100_000,
 )
-POLICIES: dict[int, PromotionPolicy] = {2: POLICY_V2, 3: POLICY_V3}
+# ADR-0028: PROPOSED, not the default. v3 plus review-level improvement (Bonferroni),
+# decline non-inferiority, tie-robust thresholds and G8. Accepting it is the owner's call.
+POLICY_V4 = replace(
+    POLICY_V3,
+    major=4,
+    improvement_levels=("decline", "review"),
+    improvement_alpha=0.025,
+    decline_noninferiority=-0.02,
+    threshold_placement="max_margin",
+    robustness_rel_tol=1e-6,
+    robustness_max_share=1e-4,
+)
+POLICIES: dict[int, PromotionPolicy] = {2: POLICY_V2, 3: POLICY_V3, 4: POLICY_V4}
 POLICY = POLICY_V3  # new runs; v2 reproduces the Phase 4 records (`--policy 2`)
 POLICY_MAJOR = POLICY.major
 POLICY_VERSION = policy_version(POLICY)
@@ -143,11 +166,17 @@ class PairedBootstrap:
     point: dict[str, dict[str, float]]
     reps: dict[str, dict[str, NDArray[np.float64]]]
 
-    def delta(self, a: str, b: str, metric: str) -> tuple[float, float, float]:
-        """(point Δ, 5th percentile, 95th percentile) of metric(a) - metric(b)."""
+    def delta(
+        self, a: str, b: str, metric: str, alpha: float | None = None
+    ) -> tuple[float, float, float]:
+        """(point Δ, alpha quantile, 1-alpha quantile) of metric(a) - metric(b).
+
+        ``alpha`` defaults to the policies' one-sided 0.05 (5th and 95th percentiles).
+        """
+        q = POLICY.one_sided_alpha if alpha is None else alpha
         d = self.reps[a][metric] - self.reps[b][metric]
         d = d[~np.isnan(d)]
-        lo, hi = np.quantile(d, [POLICY.one_sided_alpha, 1 - POLICY.one_sided_alpha])
+        lo, hi = np.quantile(d, [q, 1 - q])
         return self.point[a][metric] - self.point[b][metric], float(lo), float(hi)
 
 
@@ -288,6 +317,31 @@ def stability_check(scorer: Any, S: Any, policy: PromotionPolicy = POLICY) -> di
     }
 
 
+def robustness_check(scorer: Any, va: Any, policy: PromotionPolicy) -> dict[str, Any]:
+    """G8 (ADR-0028 V4-4): no threshold may sit on calibrated values that carry mass.
+
+    For each threshold of the shipped decision policy, the share of validation rows whose
+    calibrated probability is within a relative ``robustness_rel_tol`` of it. Such rows'
+    decisions depend on numerics, not on risk (ADR-0019's contract lets engines differ there).
+    """
+    if policy.robustness_rel_tol is None or policy.robustness_max_share is None:
+        raise ValueError("policy has no robustness gate")
+    p = np.asarray(scorer.predict_proba(va.X), dtype=np.float64)
+    out: dict[str, Any] = {"rel_tol": policy.robustness_rel_tol}
+    worst = 0.0
+    for level, t in (
+        ("review", scorer.policy.review_threshold),
+        ("decline", scorer.policy.decline_threshold),
+    ):
+        near = np.abs(p / t - 1.0) <= policy.robustness_rel_tol if t > 0 else p == t
+        share = float(near.mean()) if len(p) else 0.0
+        worst = max(worst, share)
+        out[level] = {"threshold": t, "rows_at_threshold": int(near.sum()), "share": share}
+    out["max_share"] = policy.robustness_max_share
+    out["passed"] = worst <= policy.robustness_max_share
+    return out
+
+
 # ---------------------------------------------------------------------------- decisions
 @dataclass
 class Decision:
@@ -354,6 +408,33 @@ def first_selection(
     )  # fmt: skip
 
 
+_LEVEL_METRIC = {"decline": PRIMARY, "review": REVIEW}
+
+
+def _improvement(
+    boot: PairedBootstrap,
+    challenger: str,
+    incumbent: str,
+    g1: tuple[float, float, float],
+    policy: PromotionPolicy,
+) -> dict[str, Any]:
+    """G1. v1-v3: decline level only, at the 5th percentile. v4 (ADR-0028 V4-1): any level in
+    ``improvement_levels``, each at the Bonferroni-split ``improvement_alpha`` quantile."""
+    if policy.improvement_levels is None:
+        return {**_rounded(g1), "passed": g1[0] >= policy.min_improvement and g1[1] > 0.0}
+    alpha = policy.improvement_alpha
+    levels: dict[str, Any] = {}
+    for lv in policy.improvement_levels:
+        d = boot.delta(challenger, incumbent, _LEVEL_METRIC[lv], alpha)
+        levels[lv] = {
+            "delta": round(d[0], 5), "lower": round(d[1], 5), "upper": round(d[2], 5),
+            "passed": d[0] >= policy.min_improvement and d[1] > 0.0,
+        }  # fmt: skip
+    routes = [lv for lv, v in levels.items() if v["passed"]]
+    return {**_rounded(g1), "alpha_per_level": alpha, "levels": levels, "routes": routes,
+            "passed": bool(routes)}  # fmt: skip
+
+
 def challenge(
     boot: PairedBootstrap,
     challenger: str,
@@ -373,13 +454,17 @@ def challenge(
     g3 = boot.delta(challenger, incumbent, "pr_auc")
     ratio = log_loss[challenger] / log_loss[incumbent]
     gates = {
-        "G1_improvement": {
-            **_rounded(g1),
-            "passed": g1[0] >= policy.min_improvement and g1[1] > 0.0,
-        },
+        "G1_improvement": _improvement(boot, challenger, incumbent, g1, policy),
         "G2_review_noninferiority": {
             **_rounded(g2), "passed": g2[1] >= policy.review_noninferiority,
         },
+        **(
+            {"G2b_decline_noninferiority": {
+                **_rounded(g1), "passed": g1[1] >= policy.decline_noninferiority,
+            }}
+            if policy.decline_noninferiority is not None
+            else {}
+        ),
         "G3_pr_auc_noninferiority": {
             **_rounded(g3), "passed": g3[1] >= policy.pr_auc_noninferiority,
         },

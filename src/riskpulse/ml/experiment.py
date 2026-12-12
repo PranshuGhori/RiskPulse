@@ -53,6 +53,7 @@ from riskpulse.ml.metrics import (
     FPR_TARGETS,
     calibration,
     cluster_bootstrap,
+    max_margin_threshold,
     operating_point,
     precision_at_k,
     ranking_metrics,
@@ -70,6 +71,7 @@ from riskpulse.ml.promotion import (
     paired_bootstrap,
     policy_version,
     record_evaluation,
+    robustness_check,
     serving_check,
     single_row_check,
     stability_check,
@@ -129,7 +131,10 @@ def _feasibility(
     stability: SplitData | None,
     policy: PromotionPolicy,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
-    """G5, and under v3 G6 and G7 (ADR-0020): (feasibility per model, G5 alone per model)."""
+    """G5; under v3 G6 and G7 (ADR-0020); under v4 G8 (ADR-0028).
+
+    Returns (feasibility per model, G5 alone per model).
+    """
     serving = {n: serving_check(scorers[n], va.X, policy) for n in names}
     if not policy.has_v3_gates:
         return serving, serving
@@ -140,6 +145,8 @@ def _feasibility(
             "G6_single_row": single_row_check(scorers[n], va.X, policy),
             "G7_threshold_stability": stability_check(scorers[n], stability, policy),
         }
+        if policy.has_v4_gates:
+            gates["G8_decision_robustness"] = robustness_check(scorers[n], va, policy)
         feas[n] = {**gates, "passed": all(g["passed"] for g in gates.values())}
     return feas, serving
 
@@ -194,7 +201,7 @@ def _decide(
         log_loss = {n: _log_loss(va.y_asof, v) for n, v in oof.items()}
         sel = feasibility[first.selected]
         extra = (
-            {g: sel[g] for g in ("G6_single_row", "G7_threshold_stability")}
+            {g: v for g, v in sel.items() if g.startswith(("G6", "G7", "G8"))}
             if policy.has_v3_gates
             else None
         )
@@ -334,15 +341,20 @@ def _select(
     return best[1], {**best[2], "trials": trials}
 
 
-def _calibrate(model: zoo.ScoreModel, va: SplitData) -> tuple[Scorer, dict[str, Any]]:
+def _calibrate(
+    model: zoo.ScoreModel, va: SplitData, placement: str | None = None
+) -> tuple[Scorer, dict[str, Any]]:
+    """Calibrate on validation and fix the decision policy (``placement``: ADR-0028)."""
     sv = model.score(va.X)
     cal, cv = select_calibrator(sv, va.y_asof, va.ts_ms)
     pv = cal.predict(sv)
     thresholds = {f"{t:g}": threshold_for_fpr(va.y_asof, pv, t) for t in OPERATING_FPRS}
+    if placement == "max_margin":
+        thresholds = {k: max_margin_threshold(v, pv) for k, v in thresholds.items()}
     # Escalation rules need their features; T0-only (degraded) models never get rules, or
     # their review threshold would be raised for rules that cannot fire (ADR-0018 §5).
     rules = tuple(r for r in ESCALATION_RULES if r.feature in model.features)
-    policy, policy_info = fit_policy(va.y_asof, pv, va.X, rules)
+    policy, policy_info = fit_policy(va.y_asof, pv, va.X, rules, placement=placement)
     info = {
         "method": cal.method,
         "crossfit_log_loss": {k: round(v, 6) for k, v in cv.items()},
@@ -467,13 +479,18 @@ def _tier_ablations(
         fit_s = _fit(model, tr, tr.y_asof)
         va = splits["valid"]
         ap = ranking_metrics(va.y_asof, model.score(va.X))["pr_auc"]
-        scorer, cal = _calibrate(model, va)
+        scorer, cal = _calibrate(model, va, cfg.policy.threshold_placement)
         sel = {"params": params, "fit_seconds": round(fit_s, 2), "valid_pr_auc": round(ap, 5)}
         out[name] = (scorer, sel, cal)
     return out
 
 
-def _add_ensemble(scorers: dict[str, Scorer], results: dict[str, Any], va: SplitData) -> None:
+def _add_ensemble(
+    scorers: dict[str, Scorer],
+    results: dict[str, Any],
+    va: SplitData,
+    placement: str | None = None,
+) -> None:
     """Fit the stacker on validation over the selected bases (ADR-0018 §3)."""
     t0 = time.perf_counter()
     ens = StackedEnsemble({n: scorers[n].model for n in ("hgb", "mlp", "autoencoder")})
@@ -481,7 +498,7 @@ def _add_ensemble(scorers: dict[str, Scorer], results: dict[str, Any], va: Split
     ens.fit_matrix(Z, va.y_asof)
     oof = crossfit_ensemble(Z, va.y_asof, va.ts_ms, "none")
     fit_s = time.perf_counter() - t0
-    scorer, cal = _calibrate(ens, va)
+    scorer, cal = _calibrate(ens, va, placement)
     scorers["ensemble"] = scorer
     results["ensemble"] = {
         "selection": {
@@ -556,12 +573,12 @@ def run_experiment(
     scorers: dict[str, Scorer] = {}
     for family, options in candidates.items():
         model, sel = _select(family, options, splits)
-        scorer, cal = _calibrate(model, splits["valid"])
+        scorer, cal = _calibrate(model, splits["valid"], cfg.policy.threshold_placement)
         scorers[family] = scorer
         results[family] = {"selection": sel, "calibration": cal}
 
     if cfg.deep:
-        _add_ensemble(scorers, results, splits["valid"])
+        _add_ensemble(scorers, results, splits["valid"], cfg.policy.threshold_placement)
 
     best_hgb_params = results["hgb"]["selection"]["params"]
     for name, (scorer, sel, cal) in _tier_ablations(best_hgb_params, splits, cfg).items():
@@ -982,10 +999,10 @@ def train_candidates(
         if fam == "ensemble":
             continue
         model, sel = _select(fam, candidates[fam], splits)
-        scorers[fam], cal = _calibrate(model, splits["valid"])
+        scorers[fam], cal = _calibrate(model, splits["valid"], cfg.policy.threshold_placement)
         results[fam] = {"selection": sel, "calibration": cal}
     if "ensemble" in families:
-        _add_ensemble(scorers, results, splits["valid"])
+        _add_ensemble(scorers, results, splits["valid"], cfg.policy.threshold_placement)
     if "hgb" in families:
         tiers = _tier_ablations(results["hgb"]["selection"]["params"], splits, cfg)
         scorer, sel, cal = tiers["hgb_t0"]
@@ -1047,11 +1064,11 @@ def rebuild_scorers(
             raise RuntimeError(f"{fam}: recorded params {params} are not in the candidate grid")
         model = options[0][1]()
         _fit(model, splits["train"], splits["train"].y_asof)
-        scorers[fam], _ = _calibrate(model, splits["valid"])
+        scorers[fam], _ = _calibrate(model, splits["valid"], cfg.policy.threshold_placement)
         log.info("rebuilt", model=fam, params=params)
     if "ensemble" in names:
         results: dict[str, Any] = {}
-        _add_ensemble(scorers, results, splits["valid"])
+        _add_ensemble(scorers, results, splits["valid"], cfg.policy.threshold_placement)
         recorded = r["models"]["ensemble"]["selection"]["stacker_coefficients"]
         got = results["ensemble"]["selection"]["stacker_coefficients"]
         if got != recorded:
