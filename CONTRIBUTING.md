@@ -20,6 +20,12 @@ If a host port clashes with another local service, override it in `infra/.env`, 
 
 The heavy ML and Spark stacks are optional extras: `make install-all`.
 
+**Keep the clone out of synced folders** (iCloud Desktop & Documents, Dropbox, OneDrive).
+iCloud sets the macOS `hidden` flag on files in dot-directories, including `.venv`. Python
+3.12 skips hidden `.pth` files, so the editable install disappears and `riskpulse` fails
+with `No module named 'riskpulse'`. Sync clients also create conflict copies such as
+`registry 2.json` next to the registry pointer. Use a local path such as `~/Developer`.
+
 ## Workflow
 
 - Branch from `main`. Use [Conventional Commits](https://www.conventionalcommits.org/)
