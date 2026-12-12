@@ -1,0 +1,3726 @@
+{
+  "riskpulse_version": "0.1.0",
+  "feature_spec_version": "3-7939b9d7da",
+  "dataset": "fresh-v3",
+  "dataset_fingerprint": "af7d6df30c662c5bf0bb692c21501e8bc0b8c509fdba46692d5fed451f922fba",
+  "split": {
+    "train_days": [
+      7,
+      35
+    ],
+    "valid_days": [
+      35,
+      42
+    ],
+    "test_days": [
+      63,
+      77
+    ],
+    "label_cutoff_day": 63,
+    "stability_days": [
+      49,
+      56
+    ]
+  },
+  "label_cutoff_ms": 1773014400000,
+  "config": {
+    "neg_sample_rate": 0.2,
+    "seed": 0,
+    "n_boot": 200,
+    "n_jobs": 4,
+    "run_ablations": true,
+    "ledger": "reports/evaluation_ledger.jsonl",
+    "deep": true,
+    "novelty": true,
+    "policy_major": 3,
+    "policy_override": null
+  },
+  "splits": {
+    "train": {
+      "rows": 447897,
+      "days": [
+        7,
+        34
+      ],
+      "pos_asof": 4553,
+      "pos_eventual": 4553,
+      "pos_true": 4520,
+      "label_maturity": 1.0,
+      "prevalence_eventual": 0.010165
+    },
+    "valid": {
+      "rows": 556427,
+      "days": [
+        35,
+        41
+      ],
+      "pos_asof": 1105,
+      "pos_eventual": 1120,
+      "pos_true": 1166,
+      "label_maturity": 0.9866,
+      "prevalence_eventual": 0.002013
+    },
+    "test": {
+      "rows": 1111431,
+      "days": [
+        63,
+        76
+      ],
+      "pos_asof": 0,
+      "pos_eventual": 2432,
+      "pos_true": 2871,
+      "label_maturity": 0.0,
+      "prevalence_eventual": 0.002188
+    },
+    "stability": {
+      "rows": 555130,
+      "days": [
+        49,
+        55
+      ],
+      "pos_asof": 951,
+      "pos_eventual": 1092,
+      "pos_true": 1278,
+      "label_maturity": 0.8709,
+      "prevalence_eventual": 0.001967
+    }
+  },
+  "fpr_targets_ranking": [
+    0.001,
+    0.005,
+    0.01
+  ],
+  "operating_fprs": [
+    0.001,
+    0.01
+  ],
+  "models": {
+    "prior": {
+      "selection": {
+        "params": {},
+        "fit_seconds": 0.0,
+        "valid_pr_auc": 0.00199,
+        "trials": [
+          {
+            "params": {},
+            "valid_pr_auc": 0.001985884940881733,
+            "fit_seconds": 0.0
+          }
+        ]
+      },
+      "calibration": {
+        "method": "none",
+        "crossfit_log_loss": {
+          "none": 0.01434,
+          "platt": 0.014366,
+          "isotonic": 0.014367
+        },
+        "valid": {
+          "brier": 0.001982,
+          "log_loss": 0.01434,
+          "ece_adaptive": 0.000897,
+          "expected_positives": 1140.522633,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.0010064339887135617
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.00043132885230581216
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.0032709104633190755
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.0009704899176880774
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.002192588332554545
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.002049725540264524,
+            "review_recall": 0.0
+          },
+          "rules": {},
+          "enabled": false,
+          "reason": "no rules configured"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [],
+          "review_or_decline_fpr": 0.0,
+          "review_or_decline_recall": 0.0,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.00219,
+            "ci_low": 0.00197,
+            "ci_high": 0.00243
+          },
+          "roc_auc": {
+            "value": 0.5,
+            "ci_low": 0.5,
+            "ci_high": 0.5
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.00258,
+          "roc_auc": 0.5,
+          "recall_at_fpr_0.001": 0.0,
+          "recall_at_fpr_0.005": 0.0,
+          "recall_at_fpr_0.01": 0.0
+        },
+        "pr_auc_raw_score": 0.00219,
+        "precision_at_top_0.1pct": 0.0117,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.00205,
+              "fpr": 0.0,
+              "recall": 0.0,
+              "precision": NaN,
+              "alerts_per_10k": 0.0,
+              "amount_recall": 0.0
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.00205,
+              "fpr": 0.0,
+              "recall": 0.0,
+              "precision": NaN,
+              "alerts_per_10k": 0.0,
+              "amount_recall": 0.0
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.0
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.0
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.0
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.00205,
+              "fpr": 0.0,
+              "recall": 0.0,
+              "precision": NaN,
+              "alerts_per_10k": 0.0,
+              "amount_recall": 0.0
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.00205,
+              "fpr": 0.0,
+              "recall": 0.0,
+              "precision": NaN,
+              "alerts_per_10k": 0.0,
+              "amount_recall": 0.0
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.0
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.0
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.0
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.002183,
+          "log_loss": 0.015592,
+          "ece_adaptive": 0.000492,
+          "expected_positives": 2278.128507,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.0025372946320922785
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.0012776448147415018
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.003473034496409998
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.0027712295981717084
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0020497255402645233,
+              "frac_pos": 0.0011336848356156989
+            }
+          ]
+        },
+        "batch_score_us_per_row": 0.001
+      }
+    },
+    "amount_lr": {
+      "selection": {
+        "params": {},
+        "fit_seconds": 0.06,
+        "valid_pr_auc": 0.03848,
+        "trials": [
+          {
+            "params": {},
+            "valid_pr_auc": 0.03848338721181677,
+            "fit_seconds": 0.06
+          }
+        ]
+      },
+      "calibration": {
+        "method": "isotonic",
+        "crossfit_log_loss": {
+          "none": 0.014401,
+          "platt": 0.014424,
+          "isotonic": 0.012743
+        },
+        "valid": {
+          "brier": 0.001933,
+          "log_loss": 0.012636,
+          "ece_adaptive": 0.00057,
+          "expected_positives": 1105.000572,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.0012807429047027627,
+              "frac_pos": 0.00021566442615290608
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0012807429047027627,
+              "frac_pos": 0.0008986017756371086
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0012807429047027627,
+              "frac_pos": 0.0016893713381977643
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0012807429047027627,
+              "frac_pos": 0.0005391610653822652
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.015410093133179308,
+              "frac_pos": 0.01603105567736602
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.01942487145305656,
+            "review_recall": 0.23982
+          },
+          "rules": {},
+          "enabled": false,
+          "reason": "no rules configured"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [],
+          "review_or_decline_fpr": 0.009539,
+          "review_or_decline_recall": 0.28207,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.05118,
+            "ci_low": 0.03897,
+            "ci_high": 0.06553
+          },
+          "roc_auc": {
+            "value": 0.70456,
+            "ci_low": 0.67991,
+            "ci_high": 0.72569
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.09211,
+            "ci_low": 0.07768,
+            "ci_high": 0.10648
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.19901,
+            "ci_low": 0.17511,
+            "ci_high": 0.2226
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.28207,
+            "ci_low": 0.25084,
+            "ci_high": 0.31203
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.07322,
+          "roc_auc": 0.73501,
+          "recall_at_fpr_0.001": 0.10171,
+          "recall_at_fpr_0.005": 0.22362,
+          "recall_at_fpr_0.01": 0.32114
+        },
+        "pr_auc_raw_score": 0.05577,
+        "precision_at_top_0.1pct": 0.1944,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.086777,
+              "fpr": 0.000842,
+              "recall": 0.092105,
+              "precision": 0.193437,
+              "alerts_per_10k": 10.419,
+              "amount_recall": 0.000525
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.086777,
+              "fpr": 0.000781,
+              "recall": 0.101707,
+              "precision": 0.252159,
+              "alerts_per_10k": 10.419,
+              "amount_recall": 0.000607
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.1708
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.0
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.0
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.019425,
+              "fpr": 0.009539,
+              "recall": 0.282072,
+              "precision": 0.060897,
+              "alerts_per_10k": 101.35582,
+              "amount_recall": 0.003357
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.019425,
+              "fpr": 0.00933,
+              "recall": 0.321142,
+              "precision": 0.081846,
+              "alerts_per_10k": 101.35582,
+              "amount_recall": 0.003979
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.5392
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.0
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.0
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.002114,
+          "log_loss": 0.013338,
+          "ece_adaptive": 0.000368,
+          "expected_positives": 2233.42081,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.0012807429047027629,
+              "frac_pos": 0.0014395997912580302
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0012807429047027629,
+              "frac_pos": 0.0016555397599467348
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0012807429047027629,
+              "frac_pos": 0.000809774882582642
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0012807429047027629,
+              "frac_pos": 0.0015835597703838333
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.015883068962405714,
+              "frac_pos": 0.01927264220546688
+            }
+          ]
+        },
+        "batch_score_us_per_row": 0.022
+      }
+    },
+    "rules": {
+      "selection": {
+        "params": {},
+        "fit_seconds": 0.0,
+        "valid_pr_auc": 0.31388,
+        "trials": [
+          {
+            "params": {},
+            "valid_pr_auc": 0.31388452903672587,
+            "fit_seconds": 0.0
+          }
+        ]
+      },
+      "calibration": {
+        "method": "isotonic",
+        "crossfit_log_loss": {
+          "platt": 0.00884,
+          "isotonic": 0.007985
+        },
+        "valid": {
+          "brier": 0.001434,
+          "log_loss": 0.007905,
+          "ece_adaptive": 0.000107,
+          "expected_positives": 1105.0,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.00031605803282434017,
+              "frac_pos": 0.0001437762841019374
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.00031605803282434017,
+              "frac_pos": 0.0005032169943567808
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.00031605803282434017,
+              "frac_pos": 0.0002875525682038748
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0003997053465647702,
+              "frac_pos": 0.0003953847812803278
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.03362936902287064,
+              "frac_pos": 0.03360770640882786
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.023447877562806814,
+            "review_recall": 0.47421
+          },
+          "rules": {
+            "impossible_travel": {
+              "fires_on_negatives": 0.001513,
+              "fires_on_positives": 0.03077,
+              "positives_missed_by_model_caught": 0
+            }
+          },
+          "joint": {
+            "review_threshold": 0.023447877562806814,
+            "review_recall": 0.47421,
+            "review_fpr": 0.00792
+          },
+          "enabled": true,
+          "reason": "joint recall at the review budget >= model-only recall"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [
+            "impossible_travel"
+          ],
+          "review_or_decline_fpr": 0.007361,
+          "review_or_decline_recall": 0.52755,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.33448,
+            "ci_low": 0.28457,
+            "ci_high": 0.37529
+          },
+          "roc_auc": {
+            "value": 0.92127,
+            "ci_low": 0.90696,
+            "ci_high": 0.93352
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.40419,
+            "ci_low": 0.3652,
+            "ci_high": 0.43632
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.40419,
+            "ci_low": 0.3652,
+            "ci_high": 0.43632
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.52755,
+            "ci_low": 0.4868,
+            "ci_high": 0.55723
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.48275,
+          "roc_auc": 0.94546,
+          "recall_at_fpr_0.001": 0.44862,
+          "recall_at_fpr_0.005": 0.44862,
+          "recall_at_fpr_0.01": 0.57471
+        },
+        "pr_auc_raw_score": 0.34071,
+        "precision_at_top_0.1pct": 0.7525,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.031815,
+              "fpr": 0.000414,
+              "recall": 0.404194,
+              "precision": 0.681692,
+              "alerts_per_10k": 12.974265,
+              "amount_recall": 0.150291
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.031815,
+              "fpr": 0.000139,
+              "recall": 0.448624,
+              "precision": 0.893204,
+              "alerts_per_10k": 12.974265,
+              "amount_recall": 0.149638
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.1125
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.6778
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.4366
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.0343
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.023448,
+              "fpr": 0.007361,
+              "recall": 0.527549,
+              "precision": 0.135825,
+              "alerts_per_10k": 84.989532,
+              "amount_recall": 0.33881
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.023448,
+              "fpr": 0.007033,
+              "recall": 0.574713,
+              "precision": 0.174677,
+              "alerts_per_10k": 84.989532,
+              "amount_recall": 0.35077
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.3021
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.7696
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.8521
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0375
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.1636
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.001539,
+          "log_loss": 0.00806,
+          "ece_adaptive": 0.000183,
+          "expected_positives": 2330.421921,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.0003160580328243401,
+              "frac_pos": 0.00019794497129797917
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0003160580328243401,
+              "frac_pos": 0.00037789494520523297
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0003160580328243401,
+              "frac_pos": 0.0004138849399866837
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0003160580328243401,
+              "frac_pos": 0.00035989994781450755
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.03593077120410244,
+              "frac_pos": 0.0377894945205233
+            }
+          ]
+        },
+        "batch_score_us_per_row": 0.033
+      }
+    },
+    "logreg": {
+      "selection": {
+        "params": {
+          "alpha": 1.0
+        },
+        "fit_seconds": 0.68,
+        "valid_pr_auc": 0.72348,
+        "trials": [
+          {
+            "params": {
+              "alpha": 1.0
+            },
+            "valid_pr_auc": 0.7234782652351313,
+            "fit_seconds": 0.68
+          },
+          {
+            "params": {
+              "alpha": 10.0
+            },
+            "valid_pr_auc": 0.7225507339860604,
+            "fit_seconds": 0.69
+          }
+        ]
+      },
+      "calibration": {
+        "method": "platt",
+        "crossfit_log_loss": {
+          "none": 0.00438,
+          "platt": 0.004346,
+          "isotonic": 0.004376
+        },
+        "valid": {
+          "brier": 0.000845,
+          "log_loss": 0.00433,
+          "ece_adaptive": 0.000145,
+          "expected_positives": 1104.586373,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.0001753611257268494,
+              "frac_pos": 0.00017972035512742174
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0002678655701653266,
+              "frac_pos": 0.0003234966392293591
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0004620982565172587,
+              "frac_pos": 0.0007548254915351713
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0010244733621001003,
+              "frac_pos": 0.0004672729233312965
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.037273846060963706,
+              "frac_pos": 0.03644728801984113
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.010860276678684421,
+            "review_recall": 0.87692
+          },
+          "rules": {
+            "impossible_travel": {
+              "fires_on_negatives": 0.001513,
+              "fires_on_positives": 0.03077,
+              "positives_missed_by_model_caught": 0
+            }
+          },
+          "joint": {
+            "review_threshold": 0.012734207010880003,
+            "review_recall": 0.87149,
+            "review_fpr": 0.01
+          },
+          "enabled": false,
+          "reason": "rules would lower recall at the review budget; shipped without rules"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [],
+          "review_or_decline_fpr": 0.011489,
+          "review_or_decline_recall": 0.8824,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.65276,
+            "ci_low": 0.5968,
+            "ci_high": 0.70993
+          },
+          "roc_auc": {
+            "value": 0.97272,
+            "ci_low": 0.96661,
+            "ci_high": 0.97757
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.78084,
+            "ci_low": 0.7466,
+            "ci_high": 0.80995
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.8602,
+            "ci_low": 0.83235,
+            "ci_high": 0.88109
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.87993,
+            "ci_low": 0.85415,
+            "ci_high": 0.9012
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.88091,
+          "roc_auc": 0.99298,
+          "recall_at_fpr_0.001": 0.86904,
+          "recall_at_fpr_0.005": 0.91919,
+          "recall_at_fpr_0.01": 0.93487
+        },
+        "pr_auc_raw_score": 0.65276,
+        "precision_at_top_0.1pct": 0.7948,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.106846,
+              "fpr": 0.001324,
+              "recall": 0.798931,
+              "precision": 0.569628,
+              "alerts_per_10k": 30.690164,
+              "amount_recall": 0.846711
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.106846,
+              "fpr": 0.000846,
+              "recall": 0.861372,
+              "precision": 0.725007,
+              "alerts_per_10k": 30.690164,
+              "amount_recall": 0.884879
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.9896
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9678
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.993
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0125
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.5277
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.01086,
+              "fpr": 0.011489,
+              "recall": 0.882401,
+              "precision": 0.144153,
+              "alerts_per_10k": 133.944437,
+              "amount_recall": 0.928607
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.01086,
+              "fpr": 0.011006,
+              "recall": 0.935563,
+              "precision": 0.180426,
+              "alerts_per_10k": 133.944437,
+              "amount_recall": 0.95768
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 1.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9942
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.993
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0813
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.9288
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.001018,
+          "log_loss": 0.005097,
+          "ece_adaptive": 0.000414,
+          "expected_positives": 2763.678535,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.00022097190630832468,
+              "frac_pos": 0.00035989994781450755
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0003378449149886843,
+              "frac_pos": 0.0003419049504237822
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0005765849127699271,
+              "frac_pos": 0.0006478199060661136
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0012467957401833855,
+              "frac_pos": 0.0010796998434435226
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.04673264511936734,
+              "frac_pos": 0.03978693923089381
+            }
+          ]
+        },
+        "batch_score_us_per_row": 0.372
+      }
+    },
+    "random_forest": {
+      "selection": {
+        "params": {},
+        "fit_seconds": 48.69,
+        "valid_pr_auc": 0.7152,
+        "trials": [
+          {
+            "params": {},
+            "valid_pr_auc": 0.7151956177645397,
+            "fit_seconds": 48.69
+          }
+        ]
+      },
+      "calibration": {
+        "method": "isotonic",
+        "crossfit_log_loss": {
+          "none": 0.00423,
+          "platt": 0.003996,
+          "isotonic": 0.003805
+        },
+        "valid": {
+          "brier": 0.00069,
+          "log_loss": 0.003596,
+          "ece_adaptive": 2.9e-05,
+          "expected_positives": 1104.999984,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.00028821766197832584,
+              "frac_pos": 0.0002875525682038748
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.00035635438223860765,
+              "frac_pos": 0.0004672729233312965
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0004294827240073036,
+              "frac_pos": 0.00043132885230581216
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.000721115710386904,
+              "frac_pos": 0.0006469932784587182
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.03693678659937772,
+              "frac_pos": 0.03691456094317242
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.006420545746388443,
+            "review_recall": 0.89683
+          },
+          "rules": {
+            "impossible_travel": {
+              "fires_on_negatives": 0.001513,
+              "fires_on_positives": 0.03077,
+              "positives_missed_by_model_caught": 0
+            }
+          },
+          "joint": {
+            "review_threshold": 0.010309278350515464,
+            "review_recall": 0.87783,
+            "review_fpr": 0.006931
+          },
+          "enabled": false,
+          "reason": "rules would lower recall at the review budget; shipped without rules"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [],
+          "review_or_decline_fpr": 0.00936,
+          "review_or_decline_recall": 0.90461,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.66647,
+            "ci_low": 0.61346,
+            "ci_high": 0.72002
+          },
+          "roc_auc": {
+            "value": 0.98413,
+            "ci_low": 0.98054,
+            "ci_high": 0.98723
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.82237,
+            "ci_low": 0.79068,
+            "ci_high": 0.84622
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.87418,
+            "ci_low": 0.84892,
+            "ci_high": 0.89261
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.90461,
+            "ci_low": 0.88384,
+            "ci_high": 0.92011
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.91714,
+          "roc_auc": 0.99833,
+          "recall_at_fpr_0.001": 0.90178,
+          "recall_at_fpr_0.005": 0.93278,
+          "recall_at_fpr_0.01": 0.95925
+        },
+        "pr_auc_raw_score": 0.68755,
+        "precision_at_top_0.1pct": 0.7615,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.076271,
+              "fpr": 0.000955,
+              "recall": 0.822368,
+              "precision": 0.653808,
+              "alerts_per_10k": 27.523076,
+              "amount_recall": 0.850296
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.076271,
+              "fpr": 0.000467,
+              "recall": 0.885057,
+              "precision": 0.830664,
+              "alerts_per_10k": 27.523076,
+              "amount_recall": 0.884534
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.9812
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9971
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.9507
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.6069
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.006421,
+              "fpr": 0.00936,
+              "recall": 0.904605,
+              "precision": 0.174881,
+              "alerts_per_10k": 113.187413,
+              "amount_recall": 0.944832
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.006421,
+              "fpr": 0.008864,
+              "recall": 0.959248,
+              "precision": 0.218919,
+              "alerts_per_10k": 113.187413,
+              "amount_recall": 0.973118
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 1.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 1.0
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 1.0
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.4125
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.9393
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.000885,
+          "log_loss": 0.004138,
+          "ece_adaptive": 0.000225,
+          "expected_positives": 2666.926782,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.0002909993801244511,
+              "frac_pos": 0.0003239099530330568
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0003613064842470373,
+              "frac_pos": 0.0003419049504237822
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0004438517432325335,
+              "frac_pos": 0.0003419049504237822
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0007578913718565632,
+              "frac_pos": 0.00046786993215885986
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.04512181983871482,
+              "frac_pos": 0.04146047398823127
+            }
+          ]
+        },
+        "batch_score_us_per_row": 8.299
+      }
+    },
+    "isolation_forest": {
+      "selection": {
+        "params": {},
+        "fit_seconds": 0.62,
+        "valid_pr_auc": 0.45939,
+        "trials": [
+          {
+            "params": {},
+            "valid_pr_auc": 0.45938973718517884,
+            "fit_seconds": 0.62
+          }
+        ]
+      },
+      "calibration": {
+        "method": "platt",
+        "crossfit_log_loss": {
+          "none": 0.556585,
+          "platt": 0.006887,
+          "isotonic": 0.006929
+        },
+        "valid": {
+          "brier": 0.001345,
+          "log_loss": 0.006841,
+          "ece_adaptive": 0.000116,
+          "expected_positives": 1132.089518,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.00051984283092094,
+              "frac_pos": 0.0005032169943567808
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0007721091105231799,
+              "frac_pos": 0.0007907695625606556
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0013091672134454976,
+              "frac_pos": 0.0012939865569174364
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.002787880410807967,
+              "frac_pos": 0.00165342726717228
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.033262317458642894,
+              "frac_pos": 0.03360770640882786
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.02277402497858833,
+            "review_recall": 0.7267
+          },
+          "rules": {
+            "impossible_travel": {
+              "fires_on_negatives": 0.001513,
+              "fires_on_positives": 0.03077,
+              "positives_missed_by_model_caught": 2
+            }
+          },
+          "joint": {
+            "review_threshold": 0.02550994199085382,
+            "review_recall": 0.72127,
+            "review_fpr": 0.01
+          },
+          "enabled": false,
+          "reason": "rules would lower recall at the review budget; shipped without rules"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [],
+          "review_or_decline_fpr": 0.009866,
+          "review_or_decline_recall": 0.77755,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.50251,
+            "ci_low": 0.44035,
+            "ci_high": 0.5562
+          },
+          "roc_auc": {
+            "value": 0.96761,
+            "ci_low": 0.96188,
+            "ci_high": 0.97237
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.56127,
+            "ci_low": 0.50972,
+            "ci_high": 0.59777
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.71998,
+            "ci_low": 0.68187,
+            "ci_high": 0.75063
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.77961,
+            "ci_low": 0.74515,
+            "ci_high": 0.80651
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.69686,
+          "roc_auc": 0.98411,
+          "recall_at_fpr_0.001": 0.65657,
+          "recall_at_fpr_0.005": 0.78962,
+          "recall_at_fpr_0.01": 0.84117
+        },
+        "pr_auc_raw_score": 0.50251,
+        "precision_at_top_0.1pct": 0.7372,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.136749,
+              "fpr": 0.001082,
+              "recall": 0.569901,
+              "precision": 0.535963,
+              "alerts_per_10k": 23.267301,
+              "amount_recall": 0.490788
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.136749,
+              "fpr": 0.000702,
+              "recall": 0.629746,
+              "precision": 0.699149,
+              "alerts_per_10k": 23.267301,
+              "amount_recall": 0.527551
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.4583
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.8678
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.4789
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0187
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.0871
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.022774,
+              "fpr": 0.009866,
+              "recall": 0.777549,
+              "precision": 0.147366,
+              "alerts_per_10k": 115.454761,
+              "amount_recall": 0.779966
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.022774,
+              "fpr": 0.009408,
+              "recall": 0.836991,
+              "precision": 0.187266,
+              "alerts_per_10k": 115.454761,
+              "amount_recall": 0.81197
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.8729
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9883
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.9648
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0875
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.3773
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.001413,
+          "log_loss": 0.006922,
+          "ece_adaptive": 0.000144,
+          "expected_positives": 2555.329914,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.0005522818555616931,
+              "frac_pos": 0.0006478199060661136
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0008135178251794116,
+              "frac_pos": 0.0007377948930197405
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0013643949982108526,
+              "frac_pos": 0.0010077198538806212
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.002862011129266034,
+              "frac_pos": 0.0019254647208076154
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.03821302682846558,
+              "frac_pos": 0.03757355455183459
+            }
+          ]
+        },
+        "batch_score_us_per_row": 5.964
+      }
+    },
+    "hgb": {
+      "selection": {
+        "params": {
+          "learning_rate": 0.05,
+          "max_iter": 400,
+          "max_leaf_nodes": 31
+        },
+        "fit_seconds": 5.25,
+        "valid_pr_auc": 0.70717,
+        "trials": [
+          {
+            "params": {
+              "learning_rate": 0.05,
+              "max_iter": 400,
+              "max_leaf_nodes": 31
+            },
+            "valid_pr_auc": 0.7071685894465051,
+            "fit_seconds": 5.25
+          },
+          {
+            "params": {
+              "learning_rate": 0.1,
+              "max_iter": 200,
+              "max_leaf_nodes": 31
+            },
+            "valid_pr_auc": 0.6950498527024109,
+            "fit_seconds": 2.49
+          },
+          {
+            "params": {
+              "learning_rate": 0.1,
+              "max_iter": 300,
+              "max_leaf_nodes": 63
+            },
+            "valid_pr_auc": 0.701333239223121,
+            "fit_seconds": 5.39
+          }
+        ]
+      },
+      "calibration": {
+        "method": "isotonic",
+        "crossfit_log_loss": {
+          "none": 0.004366,
+          "platt": 0.004165,
+          "isotonic": 0.003623
+        },
+        "valid": {
+          "brier": 0.000686,
+          "log_loss": 0.003399,
+          "ece_adaptive": 4.8e-05,
+          "expected_positives": 1104.999999,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.000456727823636222,
+              "frac_pos": 0.0005391610653822652
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.000456727823636222,
+              "frac_pos": 0.0002516084971783904
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0004845657127341138,
+              "frac_pos": 0.00043132885230581216
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.00055302300931679,
+              "frac_pos": 0.0005032169943567808
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0369893432640613,
+              "frac_pos": 0.03705833722727436
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.0036900369003690036,
+            "review_recall": 0.90045
+          },
+          "rules": {
+            "impossible_travel": {
+              "fires_on_negatives": 0.001513,
+              "fires_on_positives": 0.03077,
+              "positives_missed_by_model_caught": 0
+            }
+          },
+          "joint": {
+            "review_threshold": 0.0036900369003690036,
+            "review_recall": 0.90045,
+            "review_fpr": 0.008725
+          },
+          "enabled": true,
+          "reason": "joint recall at the review budget >= model-only recall"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [
+            "impossible_travel"
+          ],
+          "review_or_decline_fpr": 0.009709,
+          "review_or_decline_recall": 0.92804,
+          "rule_only_alerts_per_10k": 13.79
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.72178,
+            "ci_low": 0.67394,
+            "ci_high": 0.76462
+          },
+          "roc_auc": {
+            "value": 0.9891,
+            "ci_low": 0.98665,
+            "ci_high": 0.99158
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.87582,
+            "ci_low": 0.85346,
+            "ci_high": 0.89795
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.91817,
+            "ci_low": 0.90201,
+            "ci_high": 0.93074
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.92722,
+            "ci_low": 0.91491,
+            "ci_high": 0.93898
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.93747,
+          "roc_auc": 0.99722,
+          "recall_at_fpr_0.001": 0.93382,
+          "recall_at_fpr_0.005": 0.97074,
+          "recall_at_fpr_0.01": 0.97806
+        },
+        "pr_auc_raw_score": 0.74809,
+        "precision_at_top_0.1pct": 0.8281,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.066482,
+              "fpr": 0.001058,
+              "recall": 0.88199,
+              "precision": 0.646474,
+              "alerts_per_10k": 29.853405,
+              "amount_recall": 0.893647
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.066482,
+              "fpr": 0.000575,
+              "recall": 0.933821,
+              "precision": 0.808017,
+              "alerts_per_10k": 29.853405,
+              "amount_recall": 0.924153
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.9958
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9836
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.9718
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.4125
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.8364
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.00369,
+              "fpr": 0.008328,
+              "recall": 0.92722,
+              "precision": 0.196241,
+              "alerts_per_10k": 103.389234,
+              "amount_recall": 0.952161
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.00369,
+              "fpr": 0.007833,
+              "recall": 0.978056,
+              "precision": 0.244365,
+              "alerts_per_10k": 103.389234,
+              "amount_recall": 0.980887
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 1.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9936
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.993
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.7562
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.9683
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.000811,
+          "log_loss": 0.003535,
+          "ece_adaptive": 0.000225,
+          "expected_positives": 2677.196964,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.000456727823636222,
+              "frac_pos": 0.00043187993737740907
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.000456727823636222,
+              "frac_pos": 0.00030591495564233145
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0004885613301925225,
+              "frac_pos": 0.00037789494520523297
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.000566196576950151,
+              "frac_pos": 0.00037789494520523297
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.04540311578915415,
+              "frac_pos": 0.04165841895952925
+            }
+          ]
+        },
+        "batch_score_us_per_row": 2.179
+      }
+    },
+    "mlp": {
+      "selection": {
+        "params": {
+          "loss": "bce",
+          "positive_weight": 5.0
+        },
+        "fit_seconds": 8.78,
+        "valid_pr_auc": 0.80077,
+        "training": {
+          "epochs_run": 22,
+          "best_epoch": 18,
+          "best_early_stop_loss": 0.049971,
+          "stopped_early": true,
+          "fit_rows": 380712,
+          "early_stop_rows": 67185,
+          "seconds": 8.5
+        },
+        "trials": [
+          {
+            "params": {
+              "loss": "bce"
+            },
+            "valid_pr_auc": 0.7979459747813441,
+            "fit_seconds": 11.54,
+            "training": {
+              "epochs_run": 22,
+              "best_epoch": 18,
+              "best_early_stop_loss": 0.016234,
+              "stopped_early": true,
+              "fit_rows": 380712,
+              "early_stop_rows": 67185,
+              "seconds": 8.47
+            }
+          },
+          {
+            "params": {
+              "loss": "bce",
+              "positive_weight": 5.0
+            },
+            "valid_pr_auc": 0.8007688336605829,
+            "fit_seconds": 8.78,
+            "training": {
+              "epochs_run": 22,
+              "best_epoch": 18,
+              "best_early_stop_loss": 0.049971,
+              "stopped_early": true,
+              "fit_rows": 380712,
+              "early_stop_rows": 67185,
+              "seconds": 8.5
+            }
+          },
+          {
+            "params": {
+              "loss": "focal",
+              "focal_gamma": 2.0
+            },
+            "valid_pr_auc": 0.7989410435801786,
+            "fit_seconds": 9.66,
+            "training": {
+              "epochs_run": 24,
+              "best_epoch": 20,
+              "best_early_stop_loss": 0.004949,
+              "stopped_early": true,
+              "fit_rows": 380712,
+              "early_stop_rows": 67185,
+              "seconds": 9.35
+            }
+          }
+        ]
+      },
+      "calibration": {
+        "method": "platt",
+        "crossfit_log_loss": {
+          "none": 0.004353,
+          "platt": 0.003274,
+          "isotonic": 0.003329
+        },
+        "valid": {
+          "brier": 0.000629,
+          "log_loss": 0.003236,
+          "ece_adaptive": 0.000104,
+          "expected_positives": 1100.867886,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.00015133175331417148,
+              "frac_pos": 0.0005391610653822652
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.00027704749922589927,
+              "frac_pos": 0.0005391610653822652
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.00047383060089632256,
+              "frac_pos": 0.0003234966392293591
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.000873485508374333,
+              "frac_pos": 0.0006469932784587182
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.03771127337964164,
+              "frac_pos": 0.03713022536932533
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.005372143565626398,
+            "review_recall": 0.91131
+          },
+          "rules": {
+            "impossible_travel": {
+              "fires_on_negatives": 0.001513,
+              "fires_on_positives": 0.03077,
+              "positives_missed_by_model_caught": 0
+            }
+          },
+          "joint": {
+            "review_threshold": 0.006316240975388201,
+            "review_recall": 0.90679,
+            "review_fpr": 0.01
+          },
+          "enabled": false,
+          "reason": "rules would lower recall at the review budget; shipped without rules"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [],
+          "review_or_decline_fpr": 0.012628,
+          "review_or_decline_recall": 0.93503,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.73275,
+            "ci_low": 0.68564,
+            "ci_high": 0.7762
+          },
+          "roc_auc": {
+            "value": 0.9914,
+            "ci_low": 0.98974,
+            "ci_high": 0.993
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.86595,
+            "ci_low": 0.83807,
+            "ci_high": 0.88663
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.91447,
+            "ci_low": 0.89636,
+            "ci_high": 0.92808
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.93133,
+            "ci_low": 0.918,
+            "ci_high": 0.9431
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.94079,
+          "roc_auc": 0.99914,
+          "recall_at_fpr_0.001": 0.94044,
+          "recall_at_fpr_0.005": 0.9683,
+          "recall_at_fpr_0.01": 0.98154
+        },
+        "pr_auc_raw_score": 0.73275,
+        "precision_at_top_0.1pct": 0.829,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.075544,
+              "fpr": 0.001518,
+              "recall": 0.885691,
+              "precision": 0.561376,
+              "alerts_per_10k": 34.523061,
+              "amount_recall": 0.924646
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.075544,
+              "fpr": 0.001022,
+              "recall": 0.941832,
+              "precision": 0.704717,
+              "alerts_per_10k": 34.523061,
+              "amount_recall": 0.955441
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 1.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9942
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.993
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.3375
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.8681
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.005372,
+              "fpr": 0.012628,
+              "recall": 0.935033,
+              "precision": 0.139698,
+              "alerts_per_10k": 146.459834,
+              "amount_recall": 0.963406
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.005372,
+              "fpr": 0.012136,
+              "recall": 0.983629,
+              "precision": 0.173486,
+              "alerts_per_10k": 146.459834,
+              "amount_recall": 0.988868
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 1.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9982
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.993
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.8063
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.9683
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.000824,
+          "log_loss": 0.003725,
+          "ece_adaptive": 0.000317,
+          "expected_positives": 2721.0038,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.00015631327751784556,
+              "frac_pos": 0.0003239099530330568
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0002907760623512915,
+              "frac_pos": 0.00035989994781450755
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0005063237250792117,
+              "frac_pos": 0.000521854924331036
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.000955685971761506,
+              "frac_pos": 0.0003239099530330568
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.046969090114689416,
+              "frac_pos": 0.0418383689334365
+            }
+          ]
+        },
+        "batch_score_us_per_row": 0.886
+      }
+    },
+    "autoencoder": {
+      "selection": {
+        "params": {},
+        "fit_seconds": 7.78,
+        "valid_pr_auc": 0.44704,
+        "training": {
+          "epochs_run": 40,
+          "best_epoch": 40,
+          "best_early_stop_loss": 0.164956,
+          "stopped_early": false,
+          "fit_rows": 376842,
+          "early_stop_rows": 66502,
+          "seconds": 7.43,
+          "rows": 443344
+        },
+        "trials": [
+          {
+            "params": {},
+            "valid_pr_auc": 0.44703942547954933,
+            "fit_seconds": 7.78,
+            "training": {
+              "epochs_run": 40,
+              "best_epoch": 40,
+              "best_early_stop_loss": 0.164956,
+              "stopped_early": false,
+              "fit_rows": 376842,
+              "early_stop_rows": 66502,
+              "seconds": 7.43,
+              "rows": 443344
+            }
+          }
+        ]
+      },
+      "calibration": {
+        "method": "isotonic",
+        "crossfit_log_loss": {
+          "platt": 0.007919,
+          "isotonic": 0.007359
+        },
+        "valid": {
+          "brier": 0.001311,
+          "log_loss": 0.007091,
+          "ece_adaptive": 0.000105,
+          "expected_positives": 1105.015803,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.0009440015800674728,
+              "frac_pos": 0.0015096509830703425
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0009578238242712556,
+              "frac_pos": 0.0003594407102548435
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0011488508289925962,
+              "frac_pos": 0.0011142662017900146
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0019229409985513344,
+              "frac_pos": 0.002084756119478092
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.03191692960556249,
+              "frac_pos": 0.03184644692857913
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.013131313131313131,
+            "review_recall": 0.68235
+          },
+          "rules": {
+            "impossible_travel": {
+              "fires_on_negatives": 0.001513,
+              "fires_on_positives": 0.03077,
+              "positives_missed_by_model_caught": 13
+            }
+          },
+          "joint": {
+            "review_threshold": 0.013131313131313131,
+            "review_recall": 0.69412,
+            "review_fpr": 0.00974
+          },
+          "enabled": true,
+          "reason": "joint recall at the review budget >= model-only recall"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [
+            "impossible_travel"
+          ],
+          "review_or_decline_fpr": 0.010363,
+          "review_or_decline_recall": 0.7463,
+          "rule_only_alerts_per_10k": 13.51
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.45077,
+            "ci_low": 0.39208,
+            "ci_high": 0.50814
+          },
+          "roc_auc": {
+            "value": 0.95274,
+            "ci_low": 0.94391,
+            "ci_high": 0.96009
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.45477,
+            "ci_low": 0.40989,
+            "ci_high": 0.49404
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.67928,
+            "ci_low": 0.6459,
+            "ci_high": 0.71194
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.73684,
+            "ci_low": 0.69982,
+            "ci_high": 0.76913
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.63857,
+          "roc_auc": 0.97045,
+          "recall_at_fpr_0.001": 0.5148,
+          "recall_at_fpr_0.005": 0.74121,
+          "recall_at_fpr_0.01": 0.79763
+        },
+        "pr_auc_raw_score": 0.46804,
+        "precision_at_top_0.1pct": 0.7489,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.202941,
+              "fpr": 0.000609,
+              "recall": 0.45477,
+              "precision": 0.620999,
+              "alerts_per_10k": 16.024387,
+              "amount_recall": 0.205505
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.202941,
+              "fpr": 0.000273,
+              "recall": 0.514803,
+              "precision": 0.829871,
+              "alerts_per_10k": 16.024387,
+              "amount_recall": 0.231018
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.1187
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.8205
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.1127
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.0053
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.013131,
+              "fpr": 0.00903,
+              "recall": 0.736842,
+              "precision": 0.151787,
+              "alerts_per_10k": 106.223418,
+              "amount_recall": 0.736587
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.013131,
+              "fpr": 0.008584,
+              "recall": 0.797631,
+              "precision": 0.193969,
+              "alerts_per_10k": 106.223418,
+              "amount_recall": 0.773975
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.875
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9649
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.9437
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0563
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.2032
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.001433,
+          "log_loss": 0.007311,
+          "ece_adaptive": 0.000212,
+          "expected_positives": 2626.847808,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.0009578238242712556,
+              "frac_pos": 0.0009177448669269943
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0009619540055225705,
+              "frac_pos": 0.0008457648773640928
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0012919129851203918,
+              "frac_pos": 0.0013856147990858542
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.002125654788402153,
+              "frac_pos": 0.0018354897338539887
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0388385277974657,
+              "frac_pos": 0.03597199978406003
+            }
+          ]
+        },
+        "batch_score_us_per_row": 0.289
+      }
+    },
+    "ensemble": {
+      "selection": {
+        "params": {
+          "bases": [
+            "hgb",
+            "mlp",
+            "autoencoder"
+          ]
+        },
+        "fit_seconds": 2.07,
+        "valid_pr_auc": 0.78379,
+        "valid_pr_auc_kind": "out-of-fold (stacker cross-fitted on validation halves)",
+        "stacker_coefficients": {
+          "hgb": 0.1256,
+          "mlp": 3.3249,
+          "autoencoder": 0.2399,
+          "intercept": -12.4116
+        }
+      },
+      "calibration": {
+        "method": "none",
+        "crossfit_log_loss": {
+          "none": 0.003204,
+          "platt": 0.003231,
+          "isotonic": 0.003323
+        },
+        "valid": {
+          "brier": 0.000631,
+          "log_loss": 0.003204,
+          "ece_adaptive": 9.4e-05,
+          "expected_positives": 1110.892962,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.0002324787209065274,
+              "frac_pos": 0.00043132885230581216
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.00038215630260505395,
+              "frac_pos": 0.0005391610653822652
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0005916526177162602,
+              "frac_pos": 0.0002516084971783904
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.000986911607104774,
+              "frac_pos": 0.000718881420509687
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.03758891313906782,
+              "frac_pos": 0.03716616944035082
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.005465900755651908,
+            "review_recall": 0.91312
+          },
+          "rules": {
+            "impossible_travel": {
+              "fires_on_negatives": 0.001513,
+              "fires_on_positives": 0.03077,
+              "positives_missed_by_model_caught": 0
+            }
+          },
+          "joint": {
+            "review_threshold": 0.006387655302361574,
+            "review_recall": 0.9095,
+            "review_fpr": 0.01
+          },
+          "enabled": false,
+          "reason": "rules would lower recall at the review budget; shipped without rules"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [],
+          "review_or_decline_fpr": 0.012591,
+          "review_or_decline_recall": 0.93627,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.73846,
+            "ci_low": 0.69046,
+            "ci_high": 0.78408
+          },
+          "roc_auc": {
+            "value": 0.99172,
+            "ci_low": 0.99,
+            "ci_high": 0.99324
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.86554,
+            "ci_low": 0.8397,
+            "ci_high": 0.88928
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.91571,
+            "ci_low": 0.89731,
+            "ci_high": 0.92908
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.93339,
+            "ci_low": 0.92133,
+            "ci_high": 0.94598
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.94926,
+          "roc_auc": 0.99927,
+          "recall_at_fpr_0.001": 0.94148,
+          "recall_at_fpr_0.005": 0.97074,
+          "recall_at_fpr_0.01": 0.98363
+        },
+        "pr_auc_raw_score": 0.73846,
+        "precision_at_top_0.1pct": 0.8371,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.06088,
+              "fpr": 0.001558,
+              "recall": 0.888158,
+              "precision": 0.555556,
+              "alerts_per_10k": 34.981929,
+              "amount_recall": 0.92559
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.06088,
+              "fpr": 0.001063,
+              "recall": 0.943922,
+              "precision": 0.697016,
+              "alerts_per_10k": 34.981929,
+              "amount_recall": 0.956264
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 1.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9965
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.993
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.35
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.8681
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.005466,
+              "fpr": 0.012591,
+              "recall": 0.936266,
+              "precision": 0.140209,
+              "alerts_per_10k": 146.117933,
+              "amount_recall": 0.963018
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.005466,
+              "fpr": 0.012097,
+              "recall": 0.985719,
+              "precision": 0.174261,
+              "alerts_per_10k": 146.117933,
+              "amount_recall": 0.988864
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 1.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9994
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 1.0
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.8187
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.971
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.000807,
+          "log_loss": 0.003638,
+          "ece_adaptive": 0.000322,
+          "expected_positives": 2756.533916,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.00024129524146148865,
+              "frac_pos": 0.0003419049504237822
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.00040086073054822495,
+              "frac_pos": 0.00035989994781450755
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0006308386548516357,
+              "frac_pos": 0.0005578449191124867
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0010812344800481956,
+              "frac_pos": 0.00030591495564233145
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.04709423486765871,
+              "frac_pos": 0.04185636393082723
+            }
+          ]
+        },
+        "batch_score_us_per_row": 3.381
+      }
+    },
+    "hgb_t0": {
+      "selection": {
+        "params": {
+          "learning_rate": 0.05,
+          "max_iter": 400,
+          "max_leaf_nodes": 31
+        },
+        "fit_seconds": 2.49,
+        "valid_pr_auc": 0.26158
+      },
+      "calibration": {
+        "method": "none",
+        "crossfit_log_loss": {
+          "none": 0.008282,
+          "platt": 0.008284,
+          "isotonic": 0.008372
+        },
+        "valid": {
+          "brier": 0.001654,
+          "log_loss": 0.008282,
+          "ece_adaptive": 0.000109,
+          "expected_positives": 1110.172991,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.0006153384836888867,
+              "frac_pos": 0.0006110492074332339
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0008167667100884292,
+              "frac_pos": 0.00082671363358614
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0012753636342505846,
+              "frac_pos": 0.0014737069120448582
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.002754810099983932,
+              "frac_pos": 0.0029474138240897165
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.033095259686545773,
+              "frac_pos": 0.03202616728370655
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.025527758874241763,
+            "review_recall": 0.58643
+          },
+          "rules": {},
+          "enabled": false,
+          "reason": "no rules configured"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [],
+          "review_or_decline_fpr": 0.010523,
+          "review_or_decline_recall": 0.59334,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.26379,
+            "ci_low": 0.21952,
+            "ci_high": 0.30231
+          },
+          "roc_auc": {
+            "value": 0.96484,
+            "ci_low": 0.95956,
+            "ci_high": 0.96945
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.31003,
+            "ci_low": 0.27053,
+            "ci_high": 0.34525
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.50452,
+            "ci_low": 0.46347,
+            "ci_high": 0.53872
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.58512,
+            "ci_low": 0.54537,
+            "ci_high": 0.62383
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.35804,
+          "roc_auc": 0.97583,
+          "recall_at_fpr_0.001": 0.36886,
+          "recall_at_fpr_0.005": 0.55312,
+          "recall_at_fpr_0.01": 0.6388
+        },
+        "pr_auc_raw_score": 0.26379,
+        "precision_at_top_0.1pct": 0.5104,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.200212,
+              "fpr": 0.001254,
+              "recall": 0.343339,
+              "precision": 0.375112,
+              "alerts_per_10k": 20.028234,
+              "amount_recall": 0.33484
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.200212,
+              "fpr": 0.001041,
+              "recall": 0.373389,
+              "precision": 0.481581,
+              "alerts_per_10k": 20.028234,
+              "amount_recall": 0.351768
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.3167
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.4789
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.0282
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.2559
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.025528,
+              "fpr": 0.010523,
+              "recall": 0.593339,
+              "precision": 0.110043,
+              "alerts_per_10k": 117.983033,
+              "amount_recall": 0.657294
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.025528,
+              "fpr": 0.010165,
+              "recall": 0.642285,
+              "precision": 0.140624,
+              "alerts_per_10k": 117.983033,
+              "amount_recall": 0.680773
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.7146
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.769
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.162
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.0187
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.4222
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.001824,
+          "log_loss": 0.008892,
+          "ece_adaptive": 0.000135,
+          "expected_positives": 2446.288164,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.0006170970709795008,
+              "frac_pos": 0.0005398499217217613
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0008226120928883153,
+              "frac_pos": 0.0008817548721455435
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0012843650552456906,
+              "frac_pos": 0.0015475697756023826
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.002796746429202213,
+              "frac_pos": 0.003149124543376941
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.037151536820917555,
+              "frac_pos": 0.03588202479710641
+            }
+          ]
+        },
+        "batch_score_us_per_row": 1.101
+      }
+    },
+    "hgb_t0_t1": {
+      "selection": {
+        "params": {
+          "learning_rate": 0.05,
+          "max_iter": 400,
+          "max_leaf_nodes": 31
+        },
+        "fit_seconds": 4.25,
+        "valid_pr_auc": 0.73104
+      },
+      "calibration": {
+        "method": "isotonic",
+        "crossfit_log_loss": {
+          "none": 0.003961,
+          "platt": 0.003893,
+          "isotonic": 0.003591
+        },
+        "valid": {
+          "brier": 0.000692,
+          "log_loss": 0.003413,
+          "ece_adaptive": 1.5e-05,
+          "expected_positives": 1105.0,
+          "observed_positives": 1105.0,
+          "reliability": [
+            {
+              "n": 27821,
+              "mean_pred": 0.0005508454279829474,
+              "frac_pos": 0.0005751051364077496
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0005508454279829474,
+              "frac_pos": 0.0005751051364077496
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0005638700752663694,
+              "frac_pos": 0.0005391610653822652
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.0005764032437589442,
+              "frac_pos": 0.0006110492074332339
+            },
+            {
+              "n": 27821,
+              "mean_pred": 0.03690707164247756,
+              "frac_pos": 0.036842672801121454
+            }
+          ]
+        },
+        "decision_policy": {
+          "model_only": {
+            "review_threshold": 0.0038669760247486465,
+            "review_recall": 0.89683
+          },
+          "rules": {
+            "impossible_travel": {
+              "fires_on_negatives": 0.001513,
+              "fires_on_positives": 0.03077,
+              "positives_missed_by_model_caught": 0
+            }
+          },
+          "joint": {
+            "review_threshold": 0.006016847172081829,
+            "review_recall": 0.88326,
+            "review_fpr": 0.005584
+          },
+          "enabled": false,
+          "reason": "rules would lower recall at the review budget; shipped without rules"
+        }
+      },
+      "test": {
+        "decision_policy": {
+          "rules": [],
+          "review_or_decline_fpr": 0.00982,
+          "review_or_decline_recall": 0.92475,
+          "rule_only_alerts_per_10k": 0.0
+        },
+        "ranking_eventual": {
+          "pr_auc": {
+            "value": 0.69701,
+            "ci_low": 0.64832,
+            "ci_high": 0.74251
+          },
+          "roc_auc": {
+            "value": 0.99,
+            "ci_low": 0.98771,
+            "ci_high": 0.99169
+          },
+          "recall_at_fpr_0.001": {
+            "value": 0.83594,
+            "ci_low": 0.8122,
+            "ci_high": 0.87324
+          },
+          "recall_at_fpr_0.005": {
+            "value": 0.90954,
+            "ci_low": 0.89072,
+            "ci_high": 0.9234
+          },
+          "recall_at_fpr_0.01": {
+            "value": 0.92475,
+            "ci_low": 0.9052,
+            "ci_high": 0.93767
+          }
+        },
+        "ranking_ground_truth": {
+          "pr_auc": 0.92011,
+          "roc_auc": 0.99868,
+          "recall_at_fpr_0.001": 0.93173,
+          "recall_at_fpr_0.005": 0.96308,
+          "recall_at_fpr_0.01": 0.97597
+        },
+        "pr_auc_raw_score": 0.71567,
+        "precision_at_top_0.1pct": 0.8056,
+        "operating_points": {
+          "0.001": {
+            "eventual_labels": {
+              "target_fpr": 0.001,
+              "threshold": 0.066265,
+              "fpr": 0.001168,
+              "recall": 0.865132,
+              "precision": 0.619006,
+              "alerts_per_10k": 30.582195,
+              "amount_recall": 0.894365
+            },
+            "ground_truth": {
+              "target_fpr": 0.001,
+              "threshold": 0.066265,
+              "fpr": 0.000677,
+              "recall": 0.922675,
+              "precision": 0.779347,
+              "alerts_per_10k": 30.582195,
+              "amount_recall": 0.926914
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 0.9979
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9865
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 0.9225
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.2625
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.8179
+              }
+            }
+          },
+          "0.01": {
+            "eventual_labels": {
+              "target_fpr": 0.01,
+              "threshold": 0.003867,
+              "fpr": 0.00982,
+              "recall": 0.924753,
+              "precision": 0.17117,
+              "alerts_per_10k": 118.216965,
+              "amount_recall": 0.95357
+            },
+            "ground_truth": {
+              "target_fpr": 0.01,
+              "threshold": 0.003867,
+              "fpr": 0.009325,
+              "recall": 0.975967,
+              "precision": 0.213258,
+              "alerts_per_10k": 118.216965,
+              "amount_recall": 0.981978
+            },
+            "recall_by_fraud_type": {
+              "account_takeover": {
+                "n": 480,
+                "recall": 1.0
+              },
+              "card_testing": {
+                "n": 1710,
+                "recall": 0.9965
+              },
+              "fraud_ring": {
+                "n": 142,
+                "recall": 1.0
+              },
+              "mimicry": {
+                "n": 160,
+                "recall": 0.7
+              },
+              "stolen_card_pos": {
+                "n": 379,
+                "recall": 0.9604
+              }
+            }
+          }
+        },
+        "calibration_eventual": {
+          "brier": 0.000878,
+          "log_loss": 0.003787,
+          "ece_adaptive": 0.00018,
+          "expected_positives": 2628.040257,
+          "observed_positives": 2432.0,
+          "reliability": [
+            {
+              "n": 55571,
+              "mean_pred": 0.0005508454279829474,
+              "frac_pos": 0.00046786993215885986
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0005508454279829474,
+              "frac_pos": 0.0003239099530330568
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0005652821320841312,
+              "frac_pos": 0.00039588994259595834
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.0005764032437589443,
+              "frac_pos": 0.00044987493476813443
+            },
+            {
+              "n": 55571,
+              "mean_pred": 0.044444687390385,
+              "frac_pos": 0.04158643896996635
+            }
+          ]
+        },
+        "batch_score_us_per_row": 1.596
+      }
+    }
+  },
+  "champion": null,
+  "degraded_model": "hgb_t0",
+  "promotion": {
+    "policy_version": "3-3657b0aef2",
+    "validation_rows": 556427,
+    "validation_positives_asof": 1105,
+    "champion": {
+      "kind": "first_selection",
+      "selected": null,
+      "reason": "no candidate passed the serving gates",
+      "details": {
+        "leader": "ensemble",
+        "candidates": {
+          "logreg": {
+            "primary": 0.77828,
+            "vs_leader": {
+              "delta": -0.07873,
+              "p05": -0.10254,
+              "p95": -0.05813
+            },
+            "not_significantly_worse": false,
+            "serving": {
+              "G5_serving": {
+                "batch_rows": 256,
+                "p50_ms": 0.427,
+                "p95_ms": 0.453,
+                "max_ms": 0.769,
+                "spec_ok": true,
+                "passed": true
+              },
+              "G6_single_row": {
+                "engine": "native",
+                "engine_reason": null,
+                "calls": 3000,
+                "p50_ms": 0.003,
+                "p99_ms": 0.0034,
+                "max_ms": 0.0104,
+                "host": "macOS-26.6.2-arm64-arm-64bit",
+                "passed": true
+              },
+              "G7_threshold_stability": {
+                "evaluable": true,
+                "rows": 555130,
+                "legit_rows_asof": 554179,
+                "review_fpr": 0.011011,
+                "review_ratio": 1.1011,
+                "decline_fpr": 0.001503,
+                "decline_ratio": 1.5031,
+                "ratio_max": 1.25,
+                "review_fpr_ground_truth": 0.01038,
+                "passed": false
+              },
+              "passed": false
+            }
+          },
+          "hgb": {
+            "primary": 0.83258,
+            "vs_leader": {
+              "delta": -0.02443,
+              "p05": -0.03961,
+              "p95": -0.00878
+            },
+            "not_significantly_worse": false,
+            "serving": {
+              "G5_serving": {
+                "batch_rows": 256,
+                "p50_ms": 2.963,
+                "p95_ms": 3.15,
+                "max_ms": 3.259,
+                "spec_ok": true,
+                "passed": true
+              },
+              "G6_single_row": {
+                "engine": "native",
+                "engine_reason": null,
+                "calls": 3000,
+                "p50_ms": 0.0121,
+                "p99_ms": 0.0158,
+                "max_ms": 0.0185,
+                "host": "macOS-26.6.2-arm64-arm-64bit",
+                "passed": true
+              },
+              "G7_threshold_stability": {
+                "evaluable": true,
+                "rows": 555130,
+                "legit_rows_asof": 554179,
+                "review_fpr": 0.009546,
+                "review_ratio": 0.9546,
+                "decline_fpr": 0.001214,
+                "decline_ratio": 1.2144,
+                "ratio_max": 1.25,
+                "review_fpr_ground_truth": 0.00889,
+                "passed": true
+              },
+              "passed": true
+            }
+          },
+          "random_forest": {
+            "primary": 0.81176,
+            "vs_leader": {
+              "delta": -0.04525,
+              "p05": -0.06604,
+              "p95": -0.03295
+            },
+            "not_significantly_worse": false,
+            "serving": {
+              "G5_serving": {
+                "batch_rows": 256,
+                "p50_ms": 6.584,
+                "p95_ms": 6.985,
+                "max_ms": 7.369,
+                "spec_ok": true,
+                "passed": true
+              },
+              "G6_single_row": {
+                "engine": "python",
+                "engine_reason": "no native implementation for 'random_forest'",
+                "calls": 3000,
+                "p50_ms": 3.9495,
+                "p99_ms": 4.1054,
+                "max_ms": 4.4482,
+                "host": "macOS-26.6.2-arm64-arm-64bit",
+                "passed": false
+              },
+              "G7_threshold_stability": {
+                "evaluable": true,
+                "rows": 555130,
+                "legit_rows_asof": 554179,
+                "review_fpr": 0.009699,
+                "review_ratio": 0.9699,
+                "decline_fpr": 0.001196,
+                "decline_ratio": 1.1964,
+                "ratio_max": 1.25,
+                "review_fpr_ground_truth": 0.009057,
+                "passed": true
+              },
+              "passed": false
+            }
+          },
+          "mlp": {
+            "primary": 0.8552,
+            "vs_leader": {
+              "delta": -0.00181,
+              "p05": -0.00649,
+              "p95": 0.00286
+            },
+            "not_significantly_worse": true,
+            "serving": {
+              "G5_serving": {
+                "batch_rows": 256,
+                "p50_ms": 0.119,
+                "p95_ms": 0.127,
+                "max_ms": 0.141,
+                "spec_ok": true,
+                "passed": true
+              },
+              "G6_single_row": {
+                "engine": "native",
+                "engine_reason": null,
+                "calls": 3000,
+                "p50_ms": 0.0041,
+                "p99_ms": 0.005,
+                "max_ms": 0.0085,
+                "host": "macOS-26.6.2-arm64-arm-64bit",
+                "passed": true
+              },
+              "G7_threshold_stability": {
+                "evaluable": true,
+                "rows": 555130,
+                "legit_rows_asof": 554179,
+                "review_fpr": 0.011511,
+                "review_ratio": 1.1511,
+                "decline_fpr": 0.001494,
+                "decline_ratio": 1.4941,
+                "ratio_max": 1.25,
+                "review_fpr_ground_truth": 0.010851,
+                "passed": false
+              },
+              "passed": false
+            }
+          },
+          "ensemble": {
+            "primary": 0.85701,
+            "vs_leader": {
+              "delta": 0.0,
+              "p05": 0.0,
+              "p95": 0.0
+            },
+            "not_significantly_worse": true,
+            "serving": {
+              "G5_serving": {
+                "batch_rows": 256,
+                "p50_ms": 3.245,
+                "p95_ms": 3.367,
+                "max_ms": 3.404,
+                "spec_ok": true,
+                "passed": true
+              },
+              "G6_single_row": {
+                "engine": "native",
+                "engine_reason": null,
+                "calls": 3000,
+                "p50_ms": 0.0117,
+                "p99_ms": 0.0152,
+                "max_ms": 0.0181,
+                "host": "macOS-26.6.2-arm64-arm-64bit",
+                "passed": true
+              },
+              "G7_threshold_stability": {
+                "evaluable": true,
+                "rows": 555130,
+                "legit_rows_asof": 554179,
+                "review_fpr": 0.011384,
+                "review_ratio": 1.1384,
+                "decline_fpr": 0.001514,
+                "decline_ratio": 1.514,
+                "ratio_max": 1.25,
+                "review_fpr_ground_truth": 0.010727,
+                "passed": false
+              },
+              "passed": false
+            }
+          }
+        }
+      },
+      "policy_version": "3-3657b0aef2",
+      "feature_spec_version": "3-7939b9d7da",
+      "decided_at": "2026-12-12T02:42:37.812929+00:00"
+    },
+    "degraded": {
+      "kind": "first_selection",
+      "selected": "hgb_t0",
+      "reason": "leader by recall_at_fpr_0.001 is hgb_t0; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb_t0",
+      "details": {
+        "leader": "hgb_t0",
+        "candidates": {
+          "hgb_t0": {
+            "primary": 0.32217,
+            "vs_leader": {
+              "delta": 0.0,
+              "p05": 0.0,
+              "p95": 0.0
+            },
+            "not_significantly_worse": true,
+            "serving": {
+              "G5_serving": {
+                "batch_rows": 256,
+                "p50_ms": 2.254,
+                "p95_ms": 2.338,
+                "max_ms": 2.402,
+                "spec_ok": true,
+                "passed": true
+              },
+              "G6_single_row": {
+                "engine": "native",
+                "engine_reason": null,
+                "calls": 3000,
+                "p50_ms": 0.0077,
+                "p99_ms": 0.0128,
+                "max_ms": 0.0356,
+                "host": "macOS-26.6.2-arm64-arm-64bit",
+                "passed": true
+              },
+              "G7_threshold_stability": {
+                "evaluable": true,
+                "rows": 555130,
+                "legit_rows_asof": 554179,
+                "review_fpr": 0.010592,
+                "review_ratio": 1.0592,
+                "decline_fpr": 0.001227,
+                "decline_ratio": 1.227,
+                "ratio_max": 1.25,
+                "review_fpr_ground_truth": 0.010192,
+                "passed": true
+              },
+              "passed": true
+            }
+          }
+        }
+      },
+      "policy_version": "3-3657b0aef2",
+      "feature_spec_version": "3-7939b9d7da",
+      "decided_at": "2026-12-12T02:42:37.813023+00:00"
+    },
+    "ensemble_vs_best_single": {
+      "best_single_by_pr_auc": "mlp",
+      "pr_auc": {
+        "ensemble": 0.78379,
+        "best_single": 0.79466,
+        "delta": -0.01087,
+        "p05": -0.02493,
+        "p95": 0.00139,
+        "significantly_better": false
+      },
+      "recall_at_fpr_0.001": {
+        "ensemble": 0.85701,
+        "best_single": 0.8552,
+        "delta": 0.00181,
+        "p05": -0.00286,
+        "p95": 0.00649,
+        "significantly_better": false
+      },
+      "recall_at_fpr_0.01": {
+        "ensemble": 0.91403,
+        "best_single": 0.91131,
+        "delta": 0.00271,
+        "p05": -0.00193,
+        "p95": 0.00701,
+        "significantly_better": false
+      }
+    }
+  },
+  "ledger": {
+    "at": "2026-12-12T02:42:37.816156+00:00",
+    "set": "af7d6df30c662c5bf0bb692c21501e8bc0b8c509fdba46692d5fed451f922fba:test_days=[63, 77]",
+    "already_burned": false,
+    "bundles": {},
+    "policy_version": "3-3657b0aef2",
+    "feature_spec_version": "3-7939b9d7da",
+    "decision": null,
+    "decided_at": "2026-12-12T02:42:37.812929+00:00",
+    "note": "riskpulse train baselines (12 models, novelty ablation)"
+  },
+  "ablations": {
+    "oracle_labels": {
+      "model": "hgb",
+      "ranking_ground_truth": {
+        "pr_auc": 0.96638,
+        "roc_auc": 0.99972,
+        "recall_at_fpr_0.001": 0.95716,
+        "recall_at_fpr_0.005": 0.98224,
+        "recall_at_fpr_0.01": 0.99199
+      },
+      "ranking_eventual": {
+        "pr_auc": 0.69933,
+        "roc_auc": 0.98397,
+        "recall_at_fpr_0.001": 0.89021,
+        "recall_at_fpr_0.005": 0.92928,
+        "recall_at_fpr_0.01": 0.94202
+      }
+    },
+    "naive_random_split": {
+      "rows": 1121706,
+      "ranking_eventual": {
+        "pr_auc": 0.72015,
+        "roc_auc": 0.98838,
+        "recall_at_fpr_0.001": 0.86238,
+        "recall_at_fpr_0.005": 0.92071,
+        "recall_at_fpr_0.01": 0.93154
+      }
+    },
+    "novelty": {
+      "review_fpr": 0.01,
+      "types": {
+        "card_testing": {
+          "test_rows_of_type": 1710,
+          "train_rows_removed": 2602,
+          "valid_rows_removed": 593,
+          "held_out": {
+            "hgb": {
+              "recall_held_out_type": 0.3029,
+              "test_fpr_legit": 0.01063,
+              "recall_at_test_fpr_1pct": 0.2982
+            },
+            "mlp": {
+              "recall_held_out_type": 0.2667,
+              "test_fpr_legit": 0.01197,
+              "recall_at_test_fpr_1pct": 0.2538
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.9795,
+              "test_fpr_legit": 0.01089,
+              "recall_at_test_fpr_1pct": 0.9784
+            },
+            "ensemble_without_ae": {
+              "recall_held_out_type": 0.3012,
+              "test_fpr_legit": 0.01131,
+              "recall_at_test_fpr_1pct": 0.2895
+            },
+            "ensemble": {
+              "recall_held_out_type": 0.5257,
+              "test_fpr_legit": 0.011,
+              "recall_at_test_fpr_1pct": 0.4977
+            }
+          },
+          "seen_in_training": {
+            "hgb": {
+              "recall_held_out_type": 0.9942,
+              "test_fpr_legit": 0.0108,
+              "recall_at_test_fpr_1pct": 0.9942
+            },
+            "mlp": {
+              "recall_held_out_type": 0.9982,
+              "test_fpr_legit": 0.01214,
+              "recall_at_test_fpr_1pct": 0.9982
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.9673,
+              "test_fpr_legit": 0.01045,
+              "recall_at_test_fpr_1pct": 0.9667
+            },
+            "ensemble": {
+              "recall_held_out_type": 0.9994,
+              "test_fpr_legit": 0.0121,
+              "recall_at_test_fpr_1pct": 0.9988
+            }
+          },
+          "seconds": 28.9
+        },
+        "account_takeover": {
+          "test_rows_of_type": 480,
+          "train_rows_removed": 777,
+          "valid_rows_removed": 211,
+          "held_out": {
+            "hgb": {
+              "recall_held_out_type": 0.9104,
+              "test_fpr_legit": 0.01059,
+              "recall_at_test_fpr_1pct": 0.9062
+            },
+            "mlp": {
+              "recall_held_out_type": 0.975,
+              "test_fpr_legit": 0.01133,
+              "recall_at_test_fpr_1pct": 0.9729
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.8938,
+              "test_fpr_legit": 0.01136,
+              "recall_at_test_fpr_1pct": 0.8833
+            },
+            "ensemble_without_ae": {
+              "recall_held_out_type": 0.9792,
+              "test_fpr_legit": 0.01134,
+              "recall_at_test_fpr_1pct": 0.975
+            },
+            "ensemble": {
+              "recall_held_out_type": 0.9875,
+              "test_fpr_legit": 0.01132,
+              "recall_at_test_fpr_1pct": 0.9854
+            }
+          },
+          "seen_in_training": {
+            "hgb": {
+              "recall_held_out_type": 1.0,
+              "test_fpr_legit": 0.0108,
+              "recall_at_test_fpr_1pct": 1.0
+            },
+            "mlp": {
+              "recall_held_out_type": 1.0,
+              "test_fpr_legit": 0.01214,
+              "recall_at_test_fpr_1pct": 1.0
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.8854,
+              "test_fpr_legit": 0.01045,
+              "recall_at_test_fpr_1pct": 0.8812
+            },
+            "ensemble": {
+              "recall_held_out_type": 1.0,
+              "test_fpr_legit": 0.0121,
+              "recall_at_test_fpr_1pct": 1.0
+            }
+          },
+          "seconds": 26.2
+        },
+        "stolen_card_pos": {
+          "test_rows_of_type": 379,
+          "train_rows_removed": 570,
+          "valid_rows_removed": 225,
+          "held_out": {
+            "hgb": {
+              "recall_held_out_type": 0.0211,
+              "test_fpr_legit": 0.01101,
+              "recall_at_test_fpr_1pct": 0.0211
+            },
+            "mlp": {
+              "recall_held_out_type": 0.1214,
+              "test_fpr_legit": 0.01207,
+              "recall_at_test_fpr_1pct": 0.1161
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.3799,
+              "test_fpr_legit": 0.01125,
+              "recall_at_test_fpr_1pct": 0.3588
+            },
+            "ensemble_without_ae": {
+              "recall_held_out_type": 0.0765,
+              "test_fpr_legit": 0.01211,
+              "recall_at_test_fpr_1pct": 0.0686
+            },
+            "ensemble": {
+              "recall_held_out_type": 0.0686,
+              "test_fpr_legit": 0.01199,
+              "recall_at_test_fpr_1pct": 0.0633
+            }
+          },
+          "seen_in_training": {
+            "hgb": {
+              "recall_held_out_type": 0.9763,
+              "test_fpr_legit": 0.0108,
+              "recall_at_test_fpr_1pct": 0.9763
+            },
+            "mlp": {
+              "recall_held_out_type": 0.9683,
+              "test_fpr_legit": 0.01214,
+              "recall_at_test_fpr_1pct": 0.9657
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.2164,
+              "test_fpr_legit": 0.01045,
+              "recall_at_test_fpr_1pct": 0.2111
+            },
+            "ensemble": {
+              "recall_held_out_type": 0.971,
+              "test_fpr_legit": 0.0121,
+              "recall_at_test_fpr_1pct": 0.9683
+            }
+          },
+          "seconds": 24.0
+        },
+        "fraud_ring": {
+          "test_rows_of_type": 142,
+          "train_rows_removed": 291,
+          "valid_rows_removed": 73,
+          "held_out": {
+            "hgb": {
+              "recall_held_out_type": 0.9085,
+              "test_fpr_legit": 0.01079,
+              "recall_at_test_fpr_1pct": 0.9014
+            },
+            "mlp": {
+              "recall_held_out_type": 0.7958,
+              "test_fpr_legit": 0.01073,
+              "recall_at_test_fpr_1pct": 0.7887
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.9437,
+              "test_fpr_legit": 0.01047,
+              "recall_at_test_fpr_1pct": 0.9437
+            },
+            "ensemble_without_ae": {
+              "recall_held_out_type": 0.831,
+              "test_fpr_legit": 0.01074,
+              "recall_at_test_fpr_1pct": 0.831
+            },
+            "ensemble": {
+              "recall_held_out_type": 0.838,
+              "test_fpr_legit": 0.01072,
+              "recall_at_test_fpr_1pct": 0.831
+            }
+          },
+          "seen_in_training": {
+            "hgb": {
+              "recall_held_out_type": 0.993,
+              "test_fpr_legit": 0.0108,
+              "recall_at_test_fpr_1pct": 0.993
+            },
+            "mlp": {
+              "recall_held_out_type": 0.993,
+              "test_fpr_legit": 0.01214,
+              "recall_at_test_fpr_1pct": 0.993
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.9437,
+              "test_fpr_legit": 0.01045,
+              "recall_at_test_fpr_1pct": 0.9437
+            },
+            "ensemble": {
+              "recall_held_out_type": 1.0,
+              "test_fpr_legit": 0.0121,
+              "recall_at_test_fpr_1pct": 1.0
+            }
+          },
+          "seconds": 26.9
+        },
+        "mimicry": {
+          "test_rows_of_type": 160,
+          "train_rows_removed": 280,
+          "valid_rows_removed": 64,
+          "held_out": {
+            "hgb": {
+              "recall_held_out_type": 0.05,
+              "test_fpr_legit": 0.01045,
+              "recall_at_test_fpr_1pct": 0.05
+            },
+            "mlp": {
+              "recall_held_out_type": 0.0938,
+              "test_fpr_legit": 0.01076,
+              "recall_at_test_fpr_1pct": 0.0875
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.0813,
+              "test_fpr_legit": 0.01081,
+              "recall_at_test_fpr_1pct": 0.0688
+            },
+            "ensemble_without_ae": {
+              "recall_held_out_type": 0.075,
+              "test_fpr_legit": 0.0108,
+              "recall_at_test_fpr_1pct": 0.0688
+            },
+            "ensemble": {
+              "recall_held_out_type": 0.0813,
+              "test_fpr_legit": 0.0108,
+              "recall_at_test_fpr_1pct": 0.075
+            }
+          },
+          "seen_in_training": {
+            "hgb": {
+              "recall_held_out_type": 0.8438,
+              "test_fpr_legit": 0.0108,
+              "recall_at_test_fpr_1pct": 0.8313
+            },
+            "mlp": {
+              "recall_held_out_type": 0.8063,
+              "test_fpr_legit": 0.01214,
+              "recall_at_test_fpr_1pct": 0.775
+            },
+            "autoencoder": {
+              "recall_held_out_type": 0.0625,
+              "test_fpr_legit": 0.01045,
+              "recall_at_test_fpr_1pct": 0.0563
+            },
+            "ensemble": {
+              "recall_held_out_type": 0.8187,
+              "test_fpr_legit": 0.0121,
+              "recall_at_test_fpr_1pct": 0.7937
+            }
+          },
+          "seconds": 24.7
+        }
+      }
+    },
+    "temporal_reference": {
+      "model": "hgb",
+      "ranking_eventual": {
+        "pr_auc": 0.72178,
+        "roc_auc": 0.9891,
+        "recall_at_fpr_0.001": 0.87582,
+        "recall_at_fpr_0.005": 0.91817,
+        "recall_at_fpr_0.01": 0.92722
+      }
+    }
+  },
+  "host": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "machine": "arm64"
+  },
+  "wall_seconds": 387.8,
+  "registered_bundles": {
+    "degraded": "fb288f3c52ac2a1f"
+  }
+}

@@ -1,7 +1,7 @@
 """Online/offline feature parity and replay safety against a live Redis (ADR-0006, ADR-0016).
 
 The online path (T1 Lua script + T2 snapshot aggregator, read through one pipelined round
-trip) must reproduce the reference engine's 34 features **bit for bit** for every
+trip) must reproduce every feature of the reference engine **bit for bit** for every
 transaction whose T2 snapshot was published in time. Duplicate deliveries must return the
 first delivery's features and leave state untouched.
 

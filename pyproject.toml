@@ -88,7 +88,8 @@ ignore = [
 # ML convention: X is a matrix
 "src/riskpulse/ml/**" = ["N803", "N806"]
 "src/riskpulse/external/**" = ["N803", "N806"]
-"src/riskpulse/online/scoring.py" = ["N806"]
+"src/riskpulse/monitoring/**" = ["N803", "N806"]
+"src/riskpulse/online/scoring.py" = ["N803", "N806"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -111,6 +112,11 @@ ignore_missing_imports = true
 module = ["cassandra.*", "pyarrow.*", "sklearn.*", "joblib.*", "threadpoolctl.*", "keras.*", "tensorflow.*"]  # no type stubs published
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# The optional spark extra (ADR-0023); typed when installed, absent in the default install.
+module = ["pyspark", "pyspark.*"]
+ignore_missing_imports = true
+
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 minversion = "8.0"
@@ -120,6 +126,7 @@ addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importli
 markers = [
   "integration: needs the docker compose 'core' stack (Kafka, Redis, Cassandra)",
   "slow: long-running statistical tests",
+  "spark: needs the spark extra and a Java runtime (skipped without them)",
 ]
 timeout = 300
 filterwarnings = ["error", "ignore::DeprecationWarning:cassandra.*"]

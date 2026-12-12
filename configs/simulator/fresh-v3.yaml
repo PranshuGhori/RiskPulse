@@ -1,0 +1,10 @@
+# Fresh holdout for promotion policy v3 (ADR-0024): never generated before the
+# pre-registration was written. Same population and behaviour as `default`, a new seed, and
+# the 77 days the v3 layout needs (train 7-35, valid 35-42, stability 49-56, test 63-77).
+name: fresh-v3
+seed: 20261212
+start_date: 2026-01-05
+days: 77
+population:
+  n_customers: 50000
+  n_merchants: 8000

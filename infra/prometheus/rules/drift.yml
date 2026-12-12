@@ -1,0 +1,52 @@
+# Drift alerting policy (ADR-0021). Thresholds were fixed before any alert was observed.
+# PSI bands: < 0.1 stable, 0.1-0.25 moderate, > 0.25 significant. Decision-rate band: the
+# same 1.25 factor as promotion gate G7 (ADR-0020), in both directions. Every rule waits
+# for a full window, so start-up and the first rows after a model swap never alert.
+groups:
+  - name: riskpulse-drift
+    rules:
+      - alert: RiskPulseFeatureDriftSignificant
+        expr: |
+          max by (feature) (riskpulse_drift_psi{feature!="score"}) > 0.25
+          and on () max(riskpulse_drift_window_rows) >= 10000
+        for: 15m
+        labels: { severity: page }
+        annotations:
+          summary: "Input {{ $labels.feature }} has drifted (PSI {{ $value | printf \"%.2f\" }})"
+          description: >-
+            The champion's recent inputs no longer look like the window its thresholds were
+            set on. Check the upstream source of the feature, then the decision-rate panels;
+            run `riskpulse monitor drift` offline for KS and per-day detail.
+      - alert: RiskPulseFeatureDriftModerate
+        expr: |
+          max by (feature) (riskpulse_drift_psi{feature!="score"}) > 0.1
+          and on () max(riskpulse_drift_window_rows) >= 10000
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Input {{ $labels.feature }} is drifting (PSI {{ $value | printf \"%.2f\" }})"
+      - alert: RiskPulseScoreDrift
+        expr: |
+          riskpulse_drift_psi{feature="score"} > 0.1
+          and on () max(riskpulse_drift_window_rows) >= 10000
+        for: 30m
+        labels: { severity: ticket }
+        annotations:
+          summary: "Score distribution has moved (PSI {{ $value | printf \"%.2f\" }})"
+      - alert: RiskPulseDecisionRateShift
+        # Live share of review-or-decline (and of decline) vs the validation window's share.
+        expr: |
+          (
+            riskpulse_drift_flag_rate / on (level) riskpulse_drift_flag_rate_reference > 1.25
+            or
+            riskpulse_drift_flag_rate / on (level) riskpulse_drift_flag_rate_reference < 0.8
+          )
+          and on () max(riskpulse_drift_window_rows) >= 10000
+        for: 30m
+        labels: { severity: page }
+        annotations:
+          summary: "{{ $labels.level }} rate is {{ $value | printf \"%.2f\" }}x its reference"
+          description: >-
+            Thresholds are frozen at training time. A sustained change in how much traffic
+            they flag is either a change in fraud or a change in inputs; either way the
+            alert budget the thresholds were set for no longer holds.

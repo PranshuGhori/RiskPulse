@@ -5,7 +5,7 @@ production system would be: streaming ingestion, online feature computation, sup
 anomaly models, low-latency scoring, historical storage, drift monitoring, and automated
 retraining with rollback.
 
-> **Status:** Phases 0–5 are complete:
+> **Status:** Phases 0–6 are complete:
 > - foundations and the transaction simulator;
 > - point-in-time features and calibrated baselines under a pre-registered promotion policy;
 > - the streaming path (Kafka → Redis online features → scoring → Kafka → Cassandra), with
@@ -14,18 +14,28 @@ retraining with rollback.
 >   ([ADR-0018](docs/adr/0018-deep-models-ensemble-and-decision-rules.md));
 > - `rp_native`, a C++ inference engine held to a numerical parity contract with the Python
 >   reference, 104× faster per transaction
->   ([ADR-0019](docs/adr/0019-native-inference-engine.md)), and `make demo`.
+>   ([ADR-0019](docs/adr/0019-native-inference-engine.md)), and `make demo`;
+> - drift detection against a reference frozen with each model, with tested alert rules
+>   ([ADR-0021](docs/adr/0021-drift-detection-and-alerting.md)); feature spec v3
+>   ([ADR-0022](docs/adr/0022-feature-spec-v3-stationary-card-history.md)); and a Spark
+>   backfill whose output is bit-identical to the reference engine's
+>   ([ADR-0023](docs/adr/0023-spark-batch-backfill.md));
+> - a pre-registered fresh-holdout run under promotion policy v3. It **promoted no
+>   champion**: the leading models failed the threshold-stability gate, and the gate's
+>   verdict matched what happened on test
+>   ([ADR-0024](docs/adr/0024-fresh-holdout-evaluation-under-policy-v3.md)).
 >
 > Known gaps are tracked as
 > [open issues before final completion](docs/PLAN.md#open-issues-before-final-completion):
-> - the ensemble overshoots its review FPR budget on test because of a drifting feature
->   (promotion policy v3 adds a threshold-stability gate, [ADR-0020](docs/adr/0020-promotion-policy-v3-latency-and-threshold-stability.md));
+> - which FPR the budgets should hold, as labelled or true, is an open owner decision
+>   (OI-13);
+> - the retraining controller, automatic rollback and the drift experiment are Phase 6b;
 > - the HTTP serving API is Phase 5b;
 > - TabFormer and IEEE-CIS are not yet evaluated;
 > - CI has not run yet.
 >
-> Spark serves batch processing; the online T2 path is an exact snapshot aggregator
-> ([ADR-0016](docs/adr/0016-online-feature-path.md)).
+> Spark serves batch processing (ADR-0023); the online T2 path is an exact snapshot
+> aggregator ([ADR-0016](docs/adr/0016-online-feature-path.md)).
 
 | | |
 |---|---|
@@ -91,6 +101,13 @@ make bench-stream                  # or: the measured end-to-end benchmark
 make native                        # build and install rp_native
 make native-test                   # C++ tests under ASan/UBSan, incl. 20k fuzzed blobs
 make bench-inference               # Python vs native vs standalone C++
+
+# Phase 6: Spark (in Docker; no local JRE needed), drift, alert rules
+make spark-image                   # JRE 17 + the spark extra
+make spark-test                    # Spark backfill of the small dataset, bit for bit vs the reference
+make backfill-spark DATASET=default
+make drift-report FEATURES=data/features/default DAYS=7:35 REFERENCE=28:35 BY=7
+make alerts-test                   # promtool: config check + alert-rule unit tests
 ```
 
 If a port clashes with another local service, see [CONTRIBUTING.md](CONTRIBUTING.md#development-setup).
@@ -103,10 +120,17 @@ From [docs/BENCHMARKS.md](docs/BENCHMARKS.md), measured on an 8 GB M3 under memo
 |---|---|
 | Dataset generation | 4.47M transactions (8 weeks, 50k customers) in **21 s**, 224 MB peak RSS, reproducible down to the byte |
 | Kafka production (`acks=all`, idempotent) | **59k events/s** maximum. At a sustained 10k/s: ack p50 6.4 ms, p99 39 ms |
-| Online/offline feature parity | All 34 features **bit for bit** equal between the Redis online path and the offline reference (about 19.5k transactions; duplicate-delivery property and crash-before-commit tests included) |
+| Spark batch backfill | **Bit-identical** to the reference engine on all 6,114,697 rows of the fresh-v3 dataset. 357 s in local mode on 4 cores, against 228 s for the single-threaded reference: slower on one machine ([ADR-0023](docs/adr/0023-spark-batch-backfill.md), OI-14) |
+| Online/offline feature parity | Every feature **bit for bit** (34 in spec v2; re-verified on spec v3's 32 in Phase 6) equal between the Redis online path and the offline reference (about 19.5k transactions; duplicate-delivery property and crash-before-commit tests included) |
 | Scoring, one transaction, in process incl. Redis | Ensemble champion on the native engine: p50 **0.386 ms**, p99 **1.29 ms** (3 runs; target 1 ms / 5 ms). On the Python path it was 2.25 ms, which missed the target |
 | Model inference, one transaction (component) | Ensemble: **11.0 µs** p50, **13.6 µs** p99 in C++ (target p99 ≤ 50 µs); 14.6 µs through Python including the decision policy, against 1,527 µs for the Python reference. Native batch throughput 110k rows/s. Native/Python parity on all 557,877 validation rows: trees bit-exact, probabilities within the [pre-registered contract](docs/adr/0019-native-inference-engine.md#3-numerics-and-the-parity-contract-fixed-before-measurement) |
 | End to end (producer → Kafka → T2 + scorer → Kafka → consumer), logreg champion | **5,029 transactions/s** with 2 scorers, 0 lost; p50 35 ms. At 2,000/s: p50 19 ms, p99 63 ms. Tails at 5k/s are queueing on a contended laptop ([details](docs/BENCHMARKS.md#phase-3-streaming-path)) |
+
+**Fresh holdout, policy v3, spec v3** (new seed, pre-registered, opened once;
+[ADR-0024](docs/adr/0024-fresh-holdout-evaluation-under-policy-v3.md)). No champion was
+promoted. The two tied leaders failed G7 at the decline level. Test PR-AUC on eventual
+labels: ensemble 0.738 [0.690, 0.784], MLP 0.733, HGB 0.722. The ensemble's decline FPR on
+test is 1.56× its budget on labels and 1.06× on ground truth.
 
 Detection quality, with a temporal split and label cutoff, thresholds fixed on validation,
 and 95 % card-level bootstrap CIs. All simulator rows come from one run, the

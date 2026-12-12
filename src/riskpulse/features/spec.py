@@ -113,9 +113,9 @@ FEATURES: tuple[Feature, ...] = (
     Feature("is_ecom", T0, "binary", 0.0, "card not present"),
     Feature("is_cross_border", T0, "binary", 0.0, "issuer country != merchant country"),
     Feature("mcc", T0, "categorical", 0.0, "merchant category code"),
-    # ---- T1: card history strictly before this transaction
-    Feature("card_log_txn_count", T1, "numeric", 0.0, "log1p(prior transactions on card)"),
-    Feature("card_age_days", T1, "numeric", 0.0, "days since the card was first seen"),
+    # ---- T1: card history strictly before this transaction. Spec v3 (ADR-0022) removed
+    # card_age_days and card_log_txn_count: both measured time since observation began, so
+    # they drift for the life of any dataset (and of any deployment) with no stable version.
     Feature("is_first_card_txn", T1, "binary", 1.0, "no prior transaction on card"),
     Feature(
         "log_secs_since_last",
@@ -168,4 +168,4 @@ def _spec_hash() -> str:
     return hashlib.sha256(payload.encode()).hexdigest()[:10]
 
 
-FEATURE_SPEC_VERSION = f"2-{_spec_hash()}"
+FEATURE_SPEC_VERSION = f"3-{_spec_hash()}"

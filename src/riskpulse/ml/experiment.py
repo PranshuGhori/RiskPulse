@@ -46,7 +46,7 @@ from riskpulse.features.spec import FEATURE_SPEC_VERSION, Tier
 from riskpulse.ml import models as zoo
 from riskpulse.ml.calibration import select_calibrator
 from riskpulse.ml.data import SplitData, TemporalSplit, load_split, load_splits, start_ms_of
-from riskpulse.ml.decision import ESCALATION_RULES, REVIEW, fit_policy
+from riskpulse.ml.decision import DECLINE, ESCALATION_RULES, REVIEW, fit_policy
 from riskpulse.ml.deep import AutoencoderConfig, AutoencoderModel, MLPConfig, MLPModel
 from riskpulse.ml.ensemble import StackedEnsemble, crossfit_ensemble
 from riskpulse.ml.metrics import (
@@ -76,6 +76,7 @@ from riskpulse.ml.promotion import (
 )
 from riskpulse.ml.registry import Registry, Stage
 from riskpulse.ml.scorer import Scorer
+from riskpulse.monitoring.drift import build_profile
 from riskpulse.observability.logging import get_logger
 
 log = get_logger(__name__)
@@ -141,6 +142,21 @@ def _feasibility(
         }
         feas[n] = {**gates, "passed": all(g["passed"] for g in gates.values())}
     return feas, serving
+
+
+def _reference_profile(scorer: Scorer, va: SplitData, days: tuple[int, int]) -> dict[str, Any]:
+    """ADR-0021: what serving is monitored against, frozen from the validation window."""
+    p = scorer.predict_proba(va.X)
+    profile = build_profile(
+        va.X,
+        window=f"valid days {days[0]}-{days[1]}",
+        feature_spec_version=FEATURE_SPEC_VERSION,
+        scores=p,
+        decisions=scorer.decide(p, va.X),
+        review_code=REVIEW,
+        decline_code=DECLINE,
+    )
+    return profile.to_dict()
 
 
 def _decide(
@@ -653,6 +669,9 @@ def run_experiment(
             }
             if cfg.deep:
                 card["tensorflow_version_trained_with"] = metadata.version("tensorflow")
+            card["reference_profile"] = _reference_profile(
+                scorers[model_name], splits["valid"], cfg.split.valid_days
+            )
             bundle = reg.register(scorers[model_name], card)
             stage = Stage.CHAMPION if role == "champion" else Stage.DEGRADED
             reg.promote(bundle.bundle_id, stage, reason=f"ADR-0015 {promotion[role]['kind']}")

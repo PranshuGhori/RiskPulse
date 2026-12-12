@@ -35,8 +35,8 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 from numpy.typing import NDArray
 
-from riskpulse.features.backfill import DAY_MS, FEATURES_FILE
-from riskpulse.features.spec import FEATURE_NAMES
+from riskpulse.features.backfill import DAY_MS, FEATURES_FILE, load_features_manifest
+from riskpulse.features.spec import FEATURE_NAMES, FEATURE_SPEC_VERSION
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,6 +123,20 @@ def start_ms_of(features_dir: Path) -> int:
     return ((ts - day * DAY_MS) // DAY_MS) * DAY_MS  # datasets start at 00:00 UTC
 
 
+def check_spec(features_dir: Path) -> None:
+    """Refuse a backfill built under another feature spec.
+
+    Columns are read by name, so an older backfill would otherwise load as the current
+    spec's features minus whatever was removed, mislabelled and silently wrong.
+    """
+    built = load_features_manifest(features_dir)["feature_spec_version"]
+    if built != FEATURE_SPEC_VERSION:
+        raise ValueError(
+            f"{features_dir} was built with feature spec {built}, the code is "
+            f"{FEATURE_SPEC_VERSION}: re-run the backfill"
+        )
+
+
 def load_split(
     features_dir: Path,
     name: str,
@@ -138,6 +152,7 @@ def load_split(
     weighted loss is an unbiased estimate of the loss on the full window. Sampling uses
     a seeded RNG over rows in canonical order, so it is reproducible.
     """
+    check_spec(features_dir)
     # Read and sample one day at a time (one row group each), so peak memory is a day of
     # rows plus the sampled result rather than the whole window.
     rng = np.random.default_rng(seed)

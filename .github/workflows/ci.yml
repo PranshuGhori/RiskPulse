@@ -71,6 +71,24 @@ jobs:
       # valid checksum: each must be rejected or scored, never read out of bounds.
       - run: make native-test
 
+  spark:
+    name: Spark backfill parity (ADR-0023)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - run: uv sync --extra ml --extra spark  # ml: the test session's ledger guard imports it
+      # Generates a tiny dataset, backfills it with the reference engine and with Spark, and
+      # requires every row and column to be identical, bit for bit.
+      - run: uv run pytest -m spark tests/unit/features/test_spark_backfill.py -rs
+
   integration:
     name: Integration tests (Kafka, Redis, Cassandra)
     runs-on: ubuntu-24.04
@@ -86,6 +104,8 @@ jobs:
       - run: uv sync --extra ml --extra native
       - name: Validate compose file (all profiles)
         run: docker compose -f infra/docker-compose.yml --profile core --profile observability --profile app config -q
+      - name: Prometheus config and alert-rule tests (ADR-0021)
+        run: make alerts-test
       - name: Start core stack
         run: docker compose -f infra/docker-compose.yml --profile core up -d --wait --wait-timeout 300
       - run: uv run riskpulse infra bootstrap

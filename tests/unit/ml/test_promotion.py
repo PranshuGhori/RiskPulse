@@ -10,6 +10,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from riskpulse.features.spec import N_FEATURES
 from riskpulse.ml.calibration import Calibrator
 from riskpulse.ml.decision import DecisionPolicy
 from riskpulse.ml.metrics import ranking_metrics
@@ -92,7 +93,11 @@ def test_serving_gate_applies_to_the_pick_in_cost_order() -> None:
         "random_forest": {"passed": True},
     }
     assert first_selection(boot, serving, POLICY.eligible).selected == "hgb"
-    assert first_selection(boot, {}, POLICY.eligible).selected is None
+    none = first_selection(boot, {"logreg": {"passed": False}}, POLICY.eligible)
+    assert none.selected is None
+    # Same shape as a selection: the report must still show why every candidate failed.
+    assert none.details["candidates"]["logreg"]["serving"] == {"passed": False}
+    assert set(none.details["candidates"]) == set(tied)
 
 
 def test_challenge_requires_every_gate() -> None:
@@ -139,7 +144,7 @@ def test_serving_check_measures_a_single_thread_batch() -> None:
             return 1 / (1 + np.exp(-X[:, 0]))
 
     scorer = Scorer(Fast(), Calibrator("none"))
-    out = serving_check(scorer, np.zeros((300, 34), np.float32))
+    out = serving_check(scorer, np.zeros((300, N_FEATURES), np.float32))
     assert out["batch_rows"] == 256
     assert out["passed"]
     assert out["spec_ok"]
@@ -160,7 +165,7 @@ def _scorer(review: float = 0.9, decline: float = 0.99) -> Scorer:
 
 def test_single_row_gate_times_the_serving_engine_and_applies_both_bounds() -> None:
     policy = dataclasses.replace(POLICY_V3, single_row_warmup=5, single_row_calls=200)
-    X = np.zeros((300, 34), np.float32)
+    X = np.zeros((300, N_FEATURES), np.float32)
     out = single_row_check(_scorer(), X, policy)
     # this toy model has no native implementation, so the gate times the Python path
     assert out["engine"] == "python"
@@ -174,7 +179,7 @@ def test_single_row_gate_times_the_serving_engine_and_applies_both_bounds() -> N
 
 
 def _window(x: np.ndarray, y: np.ndarray) -> SimpleNamespace:
-    X = np.zeros((len(x), 34), np.float32)
+    X = np.zeros((len(x), N_FEATURES), np.float32)
     X[:, 0] = x
     return SimpleNamespace(X=X, y_asof=y, y_true=y)
 

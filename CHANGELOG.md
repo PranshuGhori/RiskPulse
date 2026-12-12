@@ -7,6 +7,49 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Phase 6, drift detection** (ADR-0021).
+  - Every registered bundle's card carries a reference profile from its validation window:
+    quantile bins with point masses separated, binary and top-20 categorical bins, score
+    bins and flag rates.
+  - The scorer keeps a sliding 50k-row window of champion inputs, updated after each commit
+    (0.29 µs on the scoring path). It exports `riskpulse_drift_psi{feature}`, score PSI and
+    flag rates against the card's.
+  - Four Prometheus alert rules, unit-tested with promtool (`make alerts-test`, in CI), and a
+    Grafana drift row.
+  - `riskpulse monitor drift` gives offline PSI and KS by day or week (`make drift-report`).
+- **Feature spec v3** (`3-7939b9d7da`, ADR-0022). `card_age_days` and `card_log_txn_count`
+  are removed: both grow without bound with observation time (OI-6). The evidence comes from
+  unburned days only (`scripts/drift_spec_v2_evidence.py`,
+  `reports/phase6/drift/`). The change is transform-only; T1 state and the Lua script are
+  unchanged.
+- **Spark batch backfill** (ADR-0023).
+  - `riskpulse features backfill-spark` partitions by entity (card, merchant with its labels,
+    device, IP) and replays each group with the reference engine itself.
+  - Its output is bit-identical to the reference backfill: on 4,465,717 rows (default) and
+    6,114,697 rows (fresh-v3), checked by `riskpulse features compare` or `--check-against`.
+  - `Dockerfile.spark` (JRE 17), `make spark-image`, `spark-test` and `backfill-spark`, and a
+    CI `spark` job. The single-process `replay_partitioned` tests the plan without a JVM.
+- **Fresh-holdout evaluation under policy v3** (ADR-0024), pre-registered and hash-checked.
+  - The run: a new seed, 77 days, opened once, with its own registry.
+  - **No champion was promoted.** The tied leaders (ensemble, MLP) fail G7 at decline
+    (1.51×, 1.49×), and G7's verdict matched the realised label-based test outcome for all
+    five candidates. On ground truth, the decline excess is mostly unreported fraud (OI-13).
+- `benchmarks/bench_drift.py`, with the Phase 6 benchmarks in BENCHMARKS.md.
+
+### Changed
+- **Breaking: spec v2 data and bundles are incompatible with v3 code.** `load_split` refuses
+  a backfill built under another feature spec (columns are read by name, so an older file
+  would otherwise load silently minus the removed columns). Re-run `make features` and
+  training. Phase 2–5 records stay valid as v2 results.
+- `first_selection` keeps every candidate's gates in its record when nothing is promotable.
+- The shared `features_dir` test fixture moved to `tests/unit/conftest.py` (session scope).
+
+### Fixed
+- The drift binning merged a point mass with every value below it, which hid shifts under
+  a cap. Point masses now get their own bin, and there is a test for it.
+- The backfill comparison loaded both files whole and was killed at 3 GB on 6.1M rows. It
+  now streams day by day and is tested against a one-ulp change.
+
 - **Phase 5, native inference engine `rp_native`** (ADR-0019, contract fixed before
   measurement): C++20 engine for HGB trees, the logreg pipeline, the MLP and autoencoder
   forward passes, the stacker, and Platt/isotonic calibration. pybind11 binding with the GIL

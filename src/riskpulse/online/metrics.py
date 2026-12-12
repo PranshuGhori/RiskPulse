@@ -31,7 +31,7 @@ SCORER_BATCH = Histogram(
 SCORER_STAGE = Histogram(
     "riskpulse_scorer_stage_seconds",
     "Wall time per micro-batch stage",
-    ["stage"],  # decode | features | model | produce | commit
+    ["stage"],  # decode | features | model | drift | produce | commit
     buckets=LATENCY_BUCKETS_S,
 )
 SCORER_BATCH_SIZE = Histogram(
@@ -50,6 +50,25 @@ SCORER_NATIVE_PARITY = Gauge(
 )
 SCORER_REPLAYS = Counter(
     "riskpulse_scorer_replays_total", "Deliveries answered from the T1 de-dup store"
+)
+# ---------------------------------------------------------------- drift (ADR-0021)
+DRIFT_PSI = Gauge(
+    "riskpulse_drift_psi",
+    "PSI of the champion's recent inputs (and score) against its frozen reference profile",
+    ["feature"],  # a feature name, or "score"
+)
+DRIFT_FLAG_RATE = Gauge(
+    "riskpulse_drift_flag_rate",
+    "Share of the champion's recent transactions flagged at each level (review = review+)",
+    ["level"],
+)
+DRIFT_FLAG_RATE_REFERENCE = Gauge(
+    "riskpulse_drift_flag_rate_reference",
+    "The same share on the champion's validation window, from its model card",
+    ["level"],
+)
+DRIFT_WINDOW_ROWS = Gauge(
+    "riskpulse_drift_window_rows", "Transactions in the drift window (0: no profile loaded)"
 )
 BREAKER_OPEN = Gauge(
     "riskpulse_scorer_redis_breaker_open", "1 while the Redis circuit breaker is open"

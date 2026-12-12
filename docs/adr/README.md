@@ -22,5 +22,9 @@
 | [0018](0018-deep-models-ensemble-and-decision-rules.md) | Deep models, stacked ensemble and decision rules, pre-registered | accepted |
 | [0019](0019-native-inference-engine.md) | Native inference engine (`rp_native`) and its parity contract | accepted |
 | [0020](0020-promotion-policy-v3-latency-and-threshold-stability.md) | Promotion policy v3: single-transaction latency (G6) and threshold stability (G7) | accepted |
+| [0021](0021-drift-detection-and-alerting.md) | Drift detection against a frozen reference profile; alerting policy | accepted |
+| [0022](0022-feature-spec-v3-stationary-card-history.md) | Feature spec v3: no features that grow with observation time | accepted |
+| [0023](0023-spark-batch-backfill.md) | Spark batch backfill, entity-partitioned, bit-identical to the reference | accepted |
+| [0024](0024-fresh-holdout-evaluation-under-policy-v3.md) | Fresh-holdout evaluation under policy v3 (pre-registration and results) | accepted |
 
 New ADRs: copy [0000-template.md](0000-template.md).

@@ -16,21 +16,10 @@ from riskpulse.ml.data import TemporalSplit, load_split, load_splits, start_ms_o
 from riskpulse.ml.experiment import ExperimentConfig, run_experiment
 from riskpulse.ml.promotion import POLICY, POLICY_V2, POLICY_V3, policy_version
 from riskpulse.ml.registry import Registry
-from riskpulse.simulator.sinks.parquet import generate_dataset
-from tests.helpers import tiny_config
+from riskpulse.monitoring.drift import ReferenceProfile
 
 SPLIT = TemporalSplit((2, 5), (5, 7), (8, 10), 8)
 DAY = 86_400_000
-
-
-@pytest.fixture(scope="module")
-def features_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    root = tmp_path_factory.mktemp("pipeline")
-    # Short label delays so a 10-day dataset has matured labels in train and validation.
-    cfg = tiny_config(labels={"delay_median_days": 1.0, "min_delay_hours": 2.0})
-    generate_dataset(cfg, root / "sim")
-    backfill(root / "sim", root / "features")
-    return root / "features"
 
 
 def test_backfill_output(features_dir: Path) -> None:
@@ -118,6 +107,13 @@ def test_experiment_end_to_end(features_dir: Path, tmp_path: Path) -> None:
     assert reg.champion() == r["registered_bundles"]["champion"]
     assert reg.degraded() == r["registered_bundles"]["degraded"]
     scorer = reg.load(r["registered_bundles"]["champion"])
+    # ADR-0021: every bundle carries the drift reference it is monitored against.
+    card = reg.get(r["registered_bundles"]["champion"]).card
+    profile = ReferenceProfile.from_dict(card["reference_profile"])
+    assert profile.feature_spec_version == FEATURE_SPEC_VERSION
+    assert profile.rows == load_splits(features_dir, SPLIT)["valid"].n
+    assert profile.score is not None
+    assert 0 <= profile.flag_rates["decline"] <= profile.flag_rates["review"] <= 1
     test = load_splits(features_dir, SPLIT)["test"]
     p = scorer.predict_proba(test.X)
     assert p.shape == (test.n,)

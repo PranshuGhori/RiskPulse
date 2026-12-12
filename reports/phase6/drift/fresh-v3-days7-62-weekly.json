@@ -1,0 +1,2366 @@
+{
+ "features_dir": "data/features/fresh-v3",
+ "feature_spec_version": "3-7939b9d7da",
+ "reference": "days 35-42",
+ "reference_rows": 556427,
+ "windows_read": [
+  [
+   7,
+   14
+  ],
+  [
+   14,
+   21
+  ],
+  [
+   21,
+   28
+  ],
+  [
+   28,
+   35
+  ],
+  [
+   35,
+   42
+  ],
+  [
+   42,
+   49
+  ],
+  [
+   49,
+   56
+  ],
+  [
+   56,
+   63
+  ]
+ ],
+ "thresholds": {
+  "moderate": 0.1,
+  "significant": 0.25
+ },
+ "flagged": [
+  {
+   "feature": "merchant_cb_rate_30d",
+   "window": "days 7-14",
+   "psi": 0.67371,
+   "severity": "significant",
+   "ks": 0.2983
+  },
+  {
+   "feature": "card_log_devices",
+   "window": "days 7-14",
+   "psi": 0.29215,
+   "severity": "significant",
+   "ks": 0.17556
+  }
+ ],
+ "rows": [
+  {
+   "window": "days 7-14",
+   "feature": "log_amount",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00324,
+   "rows": 556123,
+   "mean": 3.6147
+  },
+  {
+   "window": "days 7-14",
+   "feature": "hour_sin",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00413,
+   "rows": 556123,
+   "mean": -0.15994
+  },
+  {
+   "window": "days 7-14",
+   "feature": "hour_cos",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.00292,
+   "rows": 556123,
+   "mean": -0.4008
+  },
+  {
+   "window": "days 7-14",
+   "feature": "dow_sin",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00144,
+   "rows": 556123,
+   "mean": -0.01461
+  },
+  {
+   "window": "days 7-14",
+   "feature": "dow_cos",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00206,
+   "rows": 556123,
+   "mean": -0.04279
+  },
+  {
+   "window": "days 7-14",
+   "feature": "is_ecom",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00154,
+   "rows": 556123,
+   "mean": 0.29067
+  },
+  {
+   "window": "days 7-14",
+   "feature": "is_cross_border",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00065,
+   "rows": 556123,
+   "mean": 0.037
+  },
+  {
+   "window": "days 7-14",
+   "feature": "mcc",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.00259,
+   "rows": 556123,
+   "mean": 5573.65381
+  },
+  {
+   "window": "days 7-14",
+   "feature": "is_first_card_txn",
+   "psi": 0.00902,
+   "severity": "stable",
+   "ks": 0.00238,
+   "rows": 556123,
+   "mean": 0.0028
+  },
+  {
+   "window": "days 7-14",
+   "feature": "log_secs_since_last",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.00431,
+   "rows": 556123,
+   "mean": 10.01839
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_count_10m",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00103,
+   "rows": 556123,
+   "mean": 0.03254
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_count_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00338,
+   "rows": 556123,
+   "mean": 0.16694
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_count_24h",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00222,
+   "rows": 556123,
+   "mean": 2.08334
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_log_amount_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00366,
+   "rows": 556123,
+   "mean": 0.52558
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_log_amount_24h",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.0046,
+   "rows": 556123,
+   "mean": 3.54101
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_small_count_10m",
+   "psi": 0.0001,
+   "severity": "stable",
+   "ks": 0.00043,
+   "rows": 556123,
+   "mean": 0.00644
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_distinct_merchants_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00363,
+   "rows": 556123,
+   "mean": 0.16847
+  },
+  {
+   "window": "days 7-14",
+   "feature": "amount_zscore",
+   "psi": 0.00674,
+   "severity": "stable",
+   "ks": 0.01473,
+   "rows": 556123,
+   "mean": 0.00955
+  },
+  {
+   "window": "days 7-14",
+   "feature": "hour_deviation",
+   "psi": 0.00373,
+   "severity": "stable",
+   "ks": 0.02127,
+   "rows": 556123,
+   "mean": 3.18307
+  },
+  {
+   "window": "days 7-14",
+   "feature": "log_km_from_last",
+   "psi": 0.00013,
+   "severity": "stable",
+   "ks": 0.00455,
+   "rows": 556123,
+   "mean": 2.38164
+  },
+  {
+   "window": "days 7-14",
+   "feature": "log_speed_kmh",
+   "psi": 0.00022,
+   "severity": "stable",
+   "ks": 0.0048,
+   "rows": 556123,
+   "mean": 1.26788
+  },
+  {
+   "window": "days 7-14",
+   "feature": "log_km_from_centroid",
+   "psi": 0.07677,
+   "severity": "stable",
+   "ks": 0.09923,
+   "rows": 556123,
+   "mean": 2.47117
+  },
+  {
+   "window": "days 7-14",
+   "feature": "is_new_device",
+   "psi": 0.03906,
+   "severity": "stable",
+   "ks": 0.02541,
+   "rows": 556123,
+   "mean": 0.03103
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_log_devices",
+   "psi": 0.29215,
+   "severity": "significant",
+   "ks": 0.17556,
+   "rows": 556123,
+   "mean": 0.85194
+  },
+  {
+   "window": "days 7-14",
+   "feature": "is_new_merchant",
+   "psi": 0.0353,
+   "severity": "stable",
+   "ks": 0.07191,
+   "rows": 556123,
+   "mean": 0.84935
+  },
+  {
+   "window": "days 7-14",
+   "feature": "is_new_country",
+   "psi": 0.00251,
+   "severity": "stable",
+   "ks": 0.00748,
+   "rows": 556123,
+   "mean": 0.02504
+  },
+  {
+   "window": "days 7-14",
+   "feature": "device_cards_24h",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00121,
+   "rows": 556123,
+   "mean": 0.11294
+  },
+  {
+   "window": "days 7-14",
+   "feature": "ip_cards_24h",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00146,
+   "rows": 556123,
+   "mean": 0.14576
+  },
+  {
+   "window": "days 7-14",
+   "feature": "merchant_log_count_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00238,
+   "rows": 556123,
+   "mean": 0.64953
+  },
+  {
+   "window": "days 7-14",
+   "feature": "merchant_cb_rate_30d",
+   "psi": 0.67371,
+   "severity": "significant",
+   "ks": 0.2983,
+   "rows": 556123,
+   "mean": 0.00173
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_log_count_7d",
+   "psi": 0.00029,
+   "severity": "stable",
+   "ks": 0.00433,
+   "rows": 556123,
+   "mean": 2.48488
+  },
+  {
+   "window": "days 7-14",
+   "feature": "card_log_amount_7d",
+   "psi": 0.00015,
+   "severity": "stable",
+   "ks": 0.00417,
+   "rows": 556123,
+   "mean": 6.30783
+  },
+  {
+   "window": "days 14-21",
+   "feature": "log_amount",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00362,
+   "rows": 555375,
+   "mean": 3.61324
+  },
+  {
+   "window": "days 14-21",
+   "feature": "hour_sin",
+   "psi": 6e-05,
+   "severity": "stable",
+   "ks": 0.00294,
+   "rows": 555375,
+   "mean": -0.15994
+  },
+  {
+   "window": "days 14-21",
+   "feature": "hour_cos",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00229,
+   "rows": 555375,
+   "mean": -0.40325
+  },
+  {
+   "window": "days 14-21",
+   "feature": "dow_sin",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00205,
+   "rows": 555375,
+   "mean": -0.01601
+  },
+  {
+   "window": "days 14-21",
+   "feature": "dow_cos",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00315,
+   "rows": 555375,
+   "mean": -0.04109
+  },
+  {
+   "window": "days 14-21",
+   "feature": "is_ecom",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00033,
+   "rows": 555375,
+   "mean": 0.29131
+  },
+  {
+   "window": "days 14-21",
+   "feature": "is_cross_border",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00054,
+   "rows": 555375,
+   "mean": 0.03714
+  },
+  {
+   "window": "days 14-21",
+   "feature": "mcc",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00246,
+   "rows": 555375,
+   "mean": 5573.76562
+  },
+  {
+   "window": "days 14-21",
+   "feature": "is_first_card_txn",
+   "psi": 0.00118,
+   "severity": "stable",
+   "ks": 0.00049,
+   "rows": 555375,
+   "mean": 0.0007
+  },
+  {
+   "window": "days 14-21",
+   "feature": "log_secs_since_last",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00459,
+   "rows": 555375,
+   "mean": 10.01741
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_count_10m",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00076,
+   "rows": 555375,
+   "mean": 0.03233
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_count_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00298,
+   "rows": 555375,
+   "mean": 0.16799
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_count_24h",
+   "psi": 9e-05,
+   "severity": "stable",
+   "ks": 0.00362,
+   "rows": 555375,
+   "mean": 2.07447
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_log_amount_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00324,
+   "rows": 555375,
+   "mean": 0.52723
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_log_amount_24h",
+   "psi": 6e-05,
+   "severity": "stable",
+   "ks": 0.00534,
+   "rows": 555375,
+   "mean": 3.53364
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_small_count_10m",
+   "psi": 7e-05,
+   "severity": "stable",
+   "ks": 0.00038,
+   "rows": 555375,
+   "mean": 0.00626
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_distinct_merchants_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.0037,
+   "rows": 555375,
+   "mean": 0.16938
+  },
+  {
+   "window": "days 14-21",
+   "feature": "amount_zscore",
+   "psi": 0.00117,
+   "severity": "stable",
+   "ks": 0.01003,
+   "rows": 555375,
+   "mean": 0.00521
+  },
+  {
+   "window": "days 14-21",
+   "feature": "hour_deviation",
+   "psi": 0.00032,
+   "severity": "stable",
+   "ks": 0.00718,
+   "rows": 555375,
+   "mean": 3.17111
+  },
+  {
+   "window": "days 14-21",
+   "feature": "log_km_from_last",
+   "psi": 6e-05,
+   "severity": "stable",
+   "ks": 0.00333,
+   "rows": 555375,
+   "mean": 2.38498
+  },
+  {
+   "window": "days 14-21",
+   "feature": "log_speed_kmh",
+   "psi": 6e-05,
+   "severity": "stable",
+   "ks": 0.00477,
+   "rows": 555375,
+   "mean": 1.26701
+  },
+  {
+   "window": "days 14-21",
+   "feature": "log_km_from_centroid",
+   "psi": 0.0364,
+   "severity": "stable",
+   "ks": 0.0736,
+   "rows": 555375,
+   "mean": 2.56475
+  },
+  {
+   "window": "days 14-21",
+   "feature": "is_new_device",
+   "psi": 0.00895,
+   "severity": "stable",
+   "ks": 0.0097,
+   "rows": 555375,
+   "mean": 0.01617
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_log_devices",
+   "psi": 0.08604,
+   "severity": "stable",
+   "ks": 0.09539,
+   "rows": 555375,
+   "mean": 0.91996
+  },
+  {
+   "window": "days 14-21",
+   "feature": "is_new_merchant",
+   "psi": 0.007,
+   "severity": "stable",
+   "ks": 0.03256,
+   "rows": 555375,
+   "mean": 0.8103
+  },
+  {
+   "window": "days 14-21",
+   "feature": "is_new_country",
+   "psi": 0.00069,
+   "severity": "stable",
+   "ks": 0.00335,
+   "rows": 555375,
+   "mean": 0.02145
+  },
+  {
+   "window": "days 14-21",
+   "feature": "device_cards_24h",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00088,
+   "rows": 555375,
+   "mean": 0.11372
+  },
+  {
+   "window": "days 14-21",
+   "feature": "ip_cards_24h",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00047,
+   "rows": 555375,
+   "mean": 0.14707
+  },
+  {
+   "window": "days 14-21",
+   "feature": "merchant_log_count_1h",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00176,
+   "rows": 555375,
+   "mean": 0.65077
+  },
+  {
+   "window": "days 14-21",
+   "feature": "merchant_cb_rate_30d",
+   "psi": 0.19376,
+   "severity": "moderate",
+   "ks": 0.14434,
+   "rows": 555375,
+   "mean": 0.00178
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_log_count_7d",
+   "psi": 8e-05,
+   "severity": "stable",
+   "ks": 0.00328,
+   "rows": 555375,
+   "mean": 2.48439
+  },
+  {
+   "window": "days 14-21",
+   "feature": "card_log_amount_7d",
+   "psi": 0.00026,
+   "severity": "stable",
+   "ks": 0.00493,
+   "rows": 555375,
+   "mean": 6.30853
+  },
+  {
+   "window": "days 21-28",
+   "feature": "log_amount",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00459,
+   "rows": 555043,
+   "mean": 3.61385
+  },
+  {
+   "window": "days 21-28",
+   "feature": "hour_sin",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00337,
+   "rows": 555043,
+   "mean": -0.15995
+  },
+  {
+   "window": "days 21-28",
+   "feature": "hour_cos",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00224,
+   "rows": 555043,
+   "mean": -0.40169
+  },
+  {
+   "window": "days 21-28",
+   "feature": "dow_sin",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00347,
+   "rows": 555043,
+   "mean": -0.01682
+  },
+  {
+   "window": "days 21-28",
+   "feature": "dow_cos",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00289,
+   "rows": 555043,
+   "mean": -0.04344
+  },
+  {
+   "window": "days 21-28",
+   "feature": "is_ecom",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00201,
+   "rows": 555043,
+   "mean": 0.29087
+  },
+  {
+   "window": "days 21-28",
+   "feature": "is_cross_border",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00026,
+   "rows": 555043,
+   "mean": 0.03687
+  },
+  {
+   "window": "days 21-28",
+   "feature": "mcc",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.0017,
+   "rows": 555043,
+   "mean": 5573.77051
+  },
+  {
+   "window": "days 21-28",
+   "feature": "is_first_card_txn",
+   "psi": 0.00014,
+   "severity": "stable",
+   "ks": 0.00021,
+   "rows": 555043,
+   "mean": 0.00025
+  },
+  {
+   "window": "days 21-28",
+   "feature": "log_secs_since_last",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.0047,
+   "rows": 555043,
+   "mean": 10.01919
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_count_10m",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00067,
+   "rows": 555043,
+   "mean": 0.03113
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_count_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00349,
+   "rows": 555043,
+   "mean": 0.16618
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_count_24h",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00218,
+   "rows": 555043,
+   "mean": 2.08257
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_log_amount_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00426,
+   "rows": 555043,
+   "mean": 0.52604
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_log_amount_24h",
+   "psi": 6e-05,
+   "severity": "stable",
+   "ks": 0.00409,
+   "rows": 555043,
+   "mean": 3.53572
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_small_count_10m",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00013,
+   "rows": 555043,
+   "mean": 0.00484
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_distinct_merchants_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00402,
+   "rows": 555043,
+   "mean": 0.16878
+  },
+  {
+   "window": "days 21-28",
+   "feature": "amount_zscore",
+   "psi": 0.00029,
+   "severity": "stable",
+   "ks": 0.00619,
+   "rows": 555043,
+   "mean": 0.00421
+  },
+  {
+   "window": "days 21-28",
+   "feature": "hour_deviation",
+   "psi": 0.00013,
+   "severity": "stable",
+   "ks": 0.00829,
+   "rows": 555043,
+   "mean": 3.1707
+  },
+  {
+   "window": "days 21-28",
+   "feature": "log_km_from_last",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00295,
+   "rows": 555043,
+   "mean": 2.38972
+  },
+  {
+   "window": "days 21-28",
+   "feature": "log_speed_kmh",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00479,
+   "rows": 555043,
+   "mean": 1.26948
+  },
+  {
+   "window": "days 21-28",
+   "feature": "log_km_from_centroid",
+   "psi": 0.01527,
+   "severity": "stable",
+   "ks": 0.04749,
+   "rows": 555043,
+   "mean": 2.63748
+  },
+  {
+   "window": "days 21-28",
+   "feature": "is_new_device",
+   "psi": 0.00156,
+   "severity": "stable",
+   "ks": 0.00318,
+   "rows": 555043,
+   "mean": 0.01003
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_log_devices",
+   "psi": 0.02584,
+   "severity": "stable",
+   "ks": 0.05499,
+   "rows": 555043,
+   "mean": 0.9541
+  },
+  {
+   "window": "days 21-28",
+   "feature": "is_new_merchant",
+   "psi": 0.00139,
+   "severity": "stable",
+   "ks": 0.0138,
+   "rows": 555043,
+   "mean": 0.79178
+  },
+  {
+   "window": "days 21-28",
+   "feature": "is_new_country",
+   "psi": 0.00014,
+   "severity": "stable",
+   "ks": 0.00159,
+   "rows": 555043,
+   "mean": 0.01942
+  },
+  {
+   "window": "days 21-28",
+   "feature": "device_cards_24h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00079,
+   "rows": 555043,
+   "mean": 0.11358
+  },
+  {
+   "window": "days 21-28",
+   "feature": "ip_cards_24h",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00104,
+   "rows": 555043,
+   "mean": 0.14668
+  },
+  {
+   "window": "days 21-28",
+   "feature": "merchant_log_count_1h",
+   "psi": 8e-05,
+   "severity": "stable",
+   "ks": 0.00208,
+   "rows": 555043,
+   "mean": 0.64828
+  },
+  {
+   "window": "days 21-28",
+   "feature": "merchant_cb_rate_30d",
+   "psi": 0.03663,
+   "severity": "stable",
+   "ks": 0.0405,
+   "rows": 555043,
+   "mean": 0.0018
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_log_count_7d",
+   "psi": 0.00016,
+   "severity": "stable",
+   "ks": 0.0025,
+   "rows": 555043,
+   "mean": 2.48412
+  },
+  {
+   "window": "days 21-28",
+   "feature": "card_log_amount_7d",
+   "psi": 0.00035,
+   "severity": "stable",
+   "ks": 0.00633,
+   "rows": 555043,
+   "mean": 6.30612
+  },
+  {
+   "window": "days 28-35",
+   "feature": "log_amount",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00238,
+   "rows": 555456,
+   "mean": 3.6136
+  },
+  {
+   "window": "days 28-35",
+   "feature": "hour_sin",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00301,
+   "rows": 555456,
+   "mean": -0.15891
+  },
+  {
+   "window": "days 28-35",
+   "feature": "hour_cos",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00234,
+   "rows": 555456,
+   "mean": -0.40232
+  },
+  {
+   "window": "days 28-35",
+   "feature": "dow_sin",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00347,
+   "rows": 555456,
+   "mean": -0.01478
+  },
+  {
+   "window": "days 28-35",
+   "feature": "dow_cos",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00279,
+   "rows": 555456,
+   "mean": -0.04322
+  },
+  {
+   "window": "days 28-35",
+   "feature": "is_ecom",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00212,
+   "rows": 555456,
+   "mean": 0.29023
+  },
+  {
+   "window": "days 28-35",
+   "feature": "is_cross_border",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00118,
+   "rows": 555456,
+   "mean": 0.03775
+  },
+  {
+   "window": "days 28-35",
+   "feature": "mcc",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00273,
+   "rows": 555456,
+   "mean": 5574.0957
+  },
+  {
+   "window": "days 28-35",
+   "feature": "is_first_card_txn",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 8e-05,
+   "rows": 555456,
+   "mean": 0.00014
+  },
+  {
+   "window": "days 28-35",
+   "feature": "log_secs_since_last",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00551,
+   "rows": 555456,
+   "mean": 10.01523
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_count_10m",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00039,
+   "rows": 555456,
+   "mean": 0.03267
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_count_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00297,
+   "rows": 555456,
+   "mean": 0.16742
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_count_24h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00127,
+   "rows": 555456,
+   "mean": 2.08728
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_log_amount_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00349,
+   "rows": 555456,
+   "mean": 0.52663
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_log_amount_24h",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00406,
+   "rows": 555456,
+   "mean": 3.53988
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_small_count_10m",
+   "psi": 0.00011,
+   "severity": "stable",
+   "ks": 0.00056,
+   "rows": 555456,
+   "mean": 0.00637
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_distinct_merchants_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00301,
+   "rows": 555456,
+   "mean": 0.16918
+  },
+  {
+   "window": "days 28-35",
+   "feature": "amount_zscore",
+   "psi": 7e-05,
+   "severity": "stable",
+   "ks": 0.00357,
+   "rows": 555456,
+   "mean": 0.00162
+  },
+  {
+   "window": "days 28-35",
+   "feature": "hour_deviation",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00313,
+   "rows": 555456,
+   "mean": 3.15403
+  },
+  {
+   "window": "days 28-35",
+   "feature": "log_km_from_last",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00277,
+   "rows": 555456,
+   "mean": 2.39057
+  },
+  {
+   "window": "days 28-35",
+   "feature": "log_speed_kmh",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00564,
+   "rows": 555456,
+   "mean": 1.27019
+  },
+  {
+   "window": "days 28-35",
+   "feature": "log_km_from_centroid",
+   "psi": 0.00315,
+   "severity": "stable",
+   "ks": 0.02126,
+   "rows": 555456,
+   "mean": 2.7092
+  },
+  {
+   "window": "days 28-35",
+   "feature": "is_new_device",
+   "psi": 0.00025,
+   "severity": "stable",
+   "ks": 0.00124,
+   "rows": 555456,
+   "mean": 0.00781
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_log_devices",
+   "psi": 0.00513,
+   "severity": "stable",
+   "ks": 0.02495,
+   "rows": 555456,
+   "mean": 0.97709
+  },
+  {
+   "window": "days 28-35",
+   "feature": "is_new_merchant",
+   "psi": 0.00026,
+   "severity": "stable",
+   "ks": 0.00599,
+   "rows": 555456,
+   "mean": 0.78314
+  },
+  {
+   "window": "days 28-35",
+   "feature": "is_new_country",
+   "psi": 0.0001,
+   "severity": "stable",
+   "ks": 0.00162,
+   "rows": 555456,
+   "mean": 0.01919
+  },
+  {
+   "window": "days 28-35",
+   "feature": "device_cards_24h",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00062,
+   "rows": 555456,
+   "mean": 0.11287
+  },
+  {
+   "window": "days 28-35",
+   "feature": "ip_cards_24h",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00083,
+   "rows": 555456,
+   "mean": 0.14593
+  },
+  {
+   "window": "days 28-35",
+   "feature": "merchant_log_count_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00117,
+   "rows": 555456,
+   "mean": 0.64844
+  },
+  {
+   "window": "days 28-35",
+   "feature": "merchant_cb_rate_30d",
+   "psi": 0.00224,
+   "severity": "stable",
+   "ks": 0.01802,
+   "rows": 555456,
+   "mean": 0.00188
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_log_count_7d",
+   "psi": 8e-05,
+   "severity": "stable",
+   "ks": 0.00344,
+   "rows": 555456,
+   "mean": 2.48679
+  },
+  {
+   "window": "days 28-35",
+   "feature": "card_log_amount_7d",
+   "psi": 0.00012,
+   "severity": "stable",
+   "ks": 0.00464,
+   "rows": 555456,
+   "mean": 6.30814
+  },
+  {
+   "window": "days 35-42",
+   "feature": "log_amount",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00348,
+   "rows": 556427,
+   "mean": 3.61441
+  },
+  {
+   "window": "days 35-42",
+   "feature": "hour_sin",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00263,
+   "rows": 556427,
+   "mean": -0.15869
+  },
+  {
+   "window": "days 35-42",
+   "feature": "hour_cos",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00321,
+   "rows": 556427,
+   "mean": -0.40288
+  },
+  {
+   "window": "days 35-42",
+   "feature": "dow_sin",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00128,
+   "rows": 556427,
+   "mean": -0.01523
+  },
+  {
+   "window": "days 35-42",
+   "feature": "dow_cos",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.0018,
+   "rows": 556427,
+   "mean": -0.04381
+  },
+  {
+   "window": "days 35-42",
+   "feature": "is_ecom",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.0014,
+   "rows": 556427,
+   "mean": 0.29003
+  },
+  {
+   "window": "days 35-42",
+   "feature": "is_cross_border",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00095,
+   "rows": 556427,
+   "mean": 0.03671
+  },
+  {
+   "window": "days 35-42",
+   "feature": "mcc",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00155,
+   "rows": 556427,
+   "mean": 5574.1084
+  },
+  {
+   "window": "days 35-42",
+   "feature": "is_first_card_txn",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 1e-05,
+   "rows": 556427,
+   "mean": 8e-05
+  },
+  {
+   "window": "days 35-42",
+   "feature": "log_secs_since_last",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00468,
+   "rows": 556427,
+   "mean": 10.0162
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_count_10m",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.0001,
+   "rows": 556427,
+   "mean": 0.03094
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_count_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00033,
+   "rows": 556427,
+   "mean": 0.16608
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_count_24h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00277,
+   "rows": 556427,
+   "mean": 2.0902
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_log_amount_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00117,
+   "rows": 556427,
+   "mean": 0.52922
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_log_amount_24h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00341,
+   "rows": 556427,
+   "mean": 3.54135
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_small_count_10m",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 9e-05,
+   "rows": 556427,
+   "mean": 0.00418
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_distinct_merchants_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00042,
+   "rows": 556427,
+   "mean": 0.1699
+  },
+  {
+   "window": "days 35-42",
+   "feature": "amount_zscore",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00366,
+   "rows": 556427,
+   "mean": 0.00245
+  },
+  {
+   "window": "days 35-42",
+   "feature": "hour_deviation",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00256,
+   "rows": 556427,
+   "mean": 3.14569
+  },
+  {
+   "window": "days 35-42",
+   "feature": "log_km_from_last",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00237,
+   "rows": 556427,
+   "mean": 2.38876
+  },
+  {
+   "window": "days 35-42",
+   "feature": "log_speed_kmh",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.0038,
+   "rows": 556427,
+   "mean": 1.27149
+  },
+  {
+   "window": "days 35-42",
+   "feature": "log_km_from_centroid",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00385,
+   "rows": 556427,
+   "mean": 2.75875
+  },
+  {
+   "window": "days 35-42",
+   "feature": "is_new_device",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.0001,
+   "rows": 556427,
+   "mean": 0.00648
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_log_devices",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00075,
+   "rows": 556427,
+   "mean": 0.99613
+  },
+  {
+   "window": "days 35-42",
+   "feature": "is_new_merchant",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00063,
+   "rows": 556427,
+   "mean": 0.77647
+  },
+  {
+   "window": "days 35-42",
+   "feature": "is_new_country",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00043,
+   "rows": 556427,
+   "mean": 0.01782
+  },
+  {
+   "window": "days 35-42",
+   "feature": "device_cards_24h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00033,
+   "rows": 556427,
+   "mean": 0.1124
+  },
+  {
+   "window": "days 35-42",
+   "feature": "ip_cards_24h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00032,
+   "rows": 556427,
+   "mean": 0.14544
+  },
+  {
+   "window": "days 35-42",
+   "feature": "merchant_log_count_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.002,
+   "rows": 556427,
+   "mean": 0.64979
+  },
+  {
+   "window": "days 35-42",
+   "feature": "merchant_cb_rate_30d",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00375,
+   "rows": 556427,
+   "mean": 0.00203
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_log_count_7d",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00296,
+   "rows": 556427,
+   "mean": 2.48622
+  },
+  {
+   "window": "days 35-42",
+   "feature": "card_log_amount_7d",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00292,
+   "rows": 556427,
+   "mean": 6.30906
+  },
+  {
+   "window": "days 42-49",
+   "feature": "log_amount",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00417,
+   "rows": 557240,
+   "mean": 3.61351
+  },
+  {
+   "window": "days 42-49",
+   "feature": "hour_sin",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00267,
+   "rows": 557240,
+   "mean": -0.15991
+  },
+  {
+   "window": "days 42-49",
+   "feature": "hour_cos",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00284,
+   "rows": 557240,
+   "mean": -0.40183
+  },
+  {
+   "window": "days 42-49",
+   "feature": "dow_sin",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00356,
+   "rows": 557240,
+   "mean": -0.01558
+  },
+  {
+   "window": "days 42-49",
+   "feature": "dow_cos",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.0029,
+   "rows": 557240,
+   "mean": -0.04341
+  },
+  {
+   "window": "days 42-49",
+   "feature": "is_ecom",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00172,
+   "rows": 557240,
+   "mean": 0.29039
+  },
+  {
+   "window": "days 42-49",
+   "feature": "is_cross_border",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00054,
+   "rows": 557240,
+   "mean": 0.03735
+  },
+  {
+   "window": "days 42-49",
+   "feature": "mcc",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.0015,
+   "rows": 557240,
+   "mean": 5573.01807
+  },
+  {
+   "window": "days 42-49",
+   "feature": "is_first_card_txn",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 4e-05,
+   "rows": 557240,
+   "mean": 3e-05
+  },
+  {
+   "window": "days 42-49",
+   "feature": "log_secs_since_last",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.0034,
+   "rows": 557240,
+   "mean": 10.01419
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_count_10m",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00113,
+   "rows": 557240,
+   "mean": 0.03101
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_count_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00299,
+   "rows": 557240,
+   "mean": 0.16696
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_count_24h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00157,
+   "rows": 557240,
+   "mean": 2.08724
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_log_amount_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00346,
+   "rows": 557240,
+   "mean": 0.52819
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_log_amount_24h",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.0036,
+   "rows": 557240,
+   "mean": 3.53892
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_small_count_10m",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00016,
+   "rows": 557240,
+   "mean": 0.00469
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_distinct_merchants_1h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00299,
+   "rows": 557240,
+   "mean": 0.16981
+  },
+  {
+   "window": "days 42-49",
+   "feature": "amount_zscore",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00411,
+   "rows": 557240,
+   "mean": 0.00089
+  },
+  {
+   "window": "days 42-49",
+   "feature": "hour_deviation",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.00272,
+   "rows": 557240,
+   "mean": 3.13798
+  },
+  {
+   "window": "days 42-49",
+   "feature": "log_km_from_last",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.0029,
+   "rows": 557240,
+   "mean": 2.39021
+  },
+  {
+   "window": "days 42-49",
+   "feature": "log_speed_kmh",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00424,
+   "rows": 557240,
+   "mean": 1.2712
+  },
+  {
+   "window": "days 42-49",
+   "feature": "log_km_from_centroid",
+   "psi": 0.00295,
+   "severity": "stable",
+   "ks": 0.02505,
+   "rows": 557240,
+   "mean": 2.81185
+  },
+  {
+   "window": "days 42-49",
+   "feature": "is_new_device",
+   "psi": 0.00011,
+   "severity": "stable",
+   "ks": 0.00087,
+   "rows": 557240,
+   "mean": 0.00568
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_log_devices",
+   "psi": 0.00354,
+   "severity": "stable",
+   "ks": 0.02193,
+   "rows": 557240,
+   "mean": 1.01204
+  },
+  {
+   "window": "days 42-49",
+   "feature": "is_new_merchant",
+   "psi": 0.0001,
+   "severity": "stable",
+   "ks": 0.00477,
+   "rows": 557240,
+   "mean": 0.77235
+  },
+  {
+   "window": "days 42-49",
+   "feature": "is_new_country",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00083,
+   "rows": 557240,
+   "mean": 0.01722
+  },
+  {
+   "window": "days 42-49",
+   "feature": "device_cards_24h",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00249,
+   "rows": 557240,
+   "mean": 0.11293
+  },
+  {
+   "window": "days 42-49",
+   "feature": "ip_cards_24h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00225,
+   "rows": 557240,
+   "mean": 0.14627
+  },
+  {
+   "window": "days 42-49",
+   "feature": "merchant_log_count_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00117,
+   "rows": 557240,
+   "mean": 0.64922
+  },
+  {
+   "window": "days 42-49",
+   "feature": "merchant_cb_rate_30d",
+   "psi": 0.00023,
+   "severity": "stable",
+   "ks": 0.00765,
+   "rows": 557240,
+   "mean": 0.00208
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_log_count_7d",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.00467,
+   "rows": 557240,
+   "mean": 2.48604
+  },
+  {
+   "window": "days 42-49",
+   "feature": "card_log_amount_7d",
+   "psi": 0.0002,
+   "severity": "stable",
+   "ks": 0.00689,
+   "rows": 557240,
+   "mean": 6.30679
+  },
+  {
+   "window": "days 49-56",
+   "feature": "log_amount",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00245,
+   "rows": 555130,
+   "mean": 3.61274
+  },
+  {
+   "window": "days 49-56",
+   "feature": "hour_sin",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.0039,
+   "rows": 555130,
+   "mean": -0.15999
+  },
+  {
+   "window": "days 49-56",
+   "feature": "hour_cos",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.00338,
+   "rows": 555130,
+   "mean": -0.40081
+  },
+  {
+   "window": "days 49-56",
+   "feature": "dow_sin",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00319,
+   "rows": 555130,
+   "mean": -0.01505
+  },
+  {
+   "window": "days 49-56",
+   "feature": "dow_cos",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00499,
+   "rows": 555130,
+   "mean": -0.04237
+  },
+  {
+   "window": "days 49-56",
+   "feature": "is_ecom",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00186,
+   "rows": 555130,
+   "mean": 0.29029
+  },
+  {
+   "window": "days 49-56",
+   "feature": "is_cross_border",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00098,
+   "rows": 555130,
+   "mean": 0.03723
+  },
+  {
+   "window": "days 49-56",
+   "feature": "mcc",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00265,
+   "rows": 555130,
+   "mean": 5573.12109
+  },
+  {
+   "window": "days 49-56",
+   "feature": "is_first_card_txn",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 1e-05,
+   "rows": 555130,
+   "mean": 3e-05
+  },
+  {
+   "window": "days 49-56",
+   "feature": "log_secs_since_last",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00575,
+   "rows": 555130,
+   "mean": 10.01944
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_count_10m",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00081,
+   "rows": 555130,
+   "mean": 0.03133
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_count_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00412,
+   "rows": 555130,
+   "mean": 0.16584
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_count_24h",
+   "psi": 7e-05,
+   "severity": "stable",
+   "ks": 0.00373,
+   "rows": 555130,
+   "mean": 2.07656
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_log_amount_1h",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00449,
+   "rows": 555130,
+   "mean": 0.52362
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_log_amount_24h",
+   "psi": 0.00011,
+   "severity": "stable",
+   "ks": 0.0051,
+   "rows": 555130,
+   "mean": 3.52937
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_small_count_10m",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00033,
+   "rows": 555130,
+   "mean": 0.00548
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_distinct_merchants_1h",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00448,
+   "rows": 555130,
+   "mean": 0.16798
+  },
+  {
+   "window": "days 49-56",
+   "feature": "amount_zscore",
+   "psi": 8e-05,
+   "severity": "stable",
+   "ks": 0.00413,
+   "rows": 555130,
+   "mean": 0.00082
+  },
+  {
+   "window": "days 49-56",
+   "feature": "hour_deviation",
+   "psi": 7e-05,
+   "severity": "stable",
+   "ks": 0.00332,
+   "rows": 555130,
+   "mean": 3.1405
+  },
+  {
+   "window": "days 49-56",
+   "feature": "log_km_from_last",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.00264,
+   "rows": 555130,
+   "mean": 2.39071
+  },
+  {
+   "window": "days 49-56",
+   "feature": "log_speed_kmh",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00559,
+   "rows": 555130,
+   "mean": 1.2678
+  },
+  {
+   "window": "days 49-56",
+   "feature": "log_km_from_centroid",
+   "psi": 0.01128,
+   "severity": "stable",
+   "ks": 0.04504,
+   "rows": 555130,
+   "mean": 2.85784
+  },
+  {
+   "window": "days 49-56",
+   "feature": "is_new_device",
+   "psi": 0.00042,
+   "severity": "stable",
+   "ks": 0.00108,
+   "rows": 555130,
+   "mean": 0.00494
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_log_devices",
+   "psi": 0.01317,
+   "severity": "stable",
+   "ks": 0.03724,
+   "rows": 555130,
+   "mean": 1.02699
+  },
+  {
+   "window": "days 49-56",
+   "feature": "is_new_merchant",
+   "psi": 0.00024,
+   "severity": "stable",
+   "ks": 0.00697,
+   "rows": 555130,
+   "mean": 0.76997
+  },
+  {
+   "window": "days 49-56",
+   "feature": "is_new_country",
+   "psi": 8e-05,
+   "severity": "stable",
+   "ks": 0.00077,
+   "rows": 555130,
+   "mean": 0.01663
+  },
+  {
+   "window": "days 49-56",
+   "feature": "device_cards_24h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00035,
+   "rows": 555130,
+   "mean": 0.11222
+  },
+  {
+   "window": "days 49-56",
+   "feature": "ip_cards_24h",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00033,
+   "rows": 555130,
+   "mean": 0.14542
+  },
+  {
+   "window": "days 49-56",
+   "feature": "merchant_log_count_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00251,
+   "rows": 555130,
+   "mean": 0.64908
+  },
+  {
+   "window": "days 49-56",
+   "feature": "merchant_cb_rate_30d",
+   "psi": 0.00069,
+   "severity": "stable",
+   "ks": 0.00794,
+   "rows": 555130,
+   "mean": 0.00211
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_log_count_7d",
+   "psi": 0.00017,
+   "severity": "stable",
+   "ks": 0.0032,
+   "rows": 555130,
+   "mean": 2.48438
+  },
+  {
+   "window": "days 49-56",
+   "feature": "card_log_amount_7d",
+   "psi": 0.00033,
+   "severity": "stable",
+   "ks": 0.007,
+   "rows": 555130,
+   "mean": 6.30568
+  },
+  {
+   "window": "days 56-63",
+   "feature": "log_amount",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00423,
+   "rows": 556765,
+   "mean": 3.61393
+  },
+  {
+   "window": "days 56-63",
+   "feature": "hour_sin",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00491,
+   "rows": 556765,
+   "mean": -0.15912
+  },
+  {
+   "window": "days 56-63",
+   "feature": "hour_cos",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00224,
+   "rows": 556765,
+   "mean": -0.40219
+  },
+  {
+   "window": "days 56-63",
+   "feature": "dow_sin",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.0029,
+   "rows": 556765,
+   "mean": -0.01471
+  },
+  {
+   "window": "days 56-63",
+   "feature": "dow_cos",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00374,
+   "rows": 556765,
+   "mean": -0.04188
+  },
+  {
+   "window": "days 56-63",
+   "feature": "is_ecom",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00149,
+   "rows": 556765,
+   "mean": 0.2905
+  },
+  {
+   "window": "days 56-63",
+   "feature": "is_cross_border",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 0.00031,
+   "rows": 556765,
+   "mean": 0.03678
+  },
+  {
+   "window": "days 56-63",
+   "feature": "mcc",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00247,
+   "rows": 556765,
+   "mean": 5573.80859
+  },
+  {
+   "window": "days 56-63",
+   "feature": "is_first_card_txn",
+   "psi": 0.0,
+   "severity": "stable",
+   "ks": 2e-05,
+   "rows": 556765,
+   "mean": 2e-05
+  },
+  {
+   "window": "days 56-63",
+   "feature": "log_secs_since_last",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00617,
+   "rows": 556765,
+   "mean": 10.01556
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_count_10m",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00073,
+   "rows": 556765,
+   "mean": 0.03186
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_count_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00367,
+   "rows": 556765,
+   "mean": 0.16627
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_count_24h",
+   "psi": 6e-05,
+   "severity": "stable",
+   "ks": 0.00343,
+   "rows": 556765,
+   "mean": 2.08252
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_log_amount_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00418,
+   "rows": 556765,
+   "mean": 0.5256
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_log_amount_24h",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00362,
+   "rows": 556765,
+   "mean": 3.53965
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_small_count_10m",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.00023,
+   "rows": 556765,
+   "mean": 0.00586
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_distinct_merchants_1h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00407,
+   "rows": 556765,
+   "mean": 0.16842
+  },
+  {
+   "window": "days 56-63",
+   "feature": "amount_zscore",
+   "psi": 0.00012,
+   "severity": "stable",
+   "ks": 0.00412,
+   "rows": 556765,
+   "mean": 0.00144
+  },
+  {
+   "window": "days 56-63",
+   "feature": "hour_deviation",
+   "psi": 4e-05,
+   "severity": "stable",
+   "ks": 0.00385,
+   "rows": 556765,
+   "mean": 3.13403
+  },
+  {
+   "window": "days 56-63",
+   "feature": "log_km_from_last",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00293,
+   "rows": 556765,
+   "mean": 2.39108
+  },
+  {
+   "window": "days 56-63",
+   "feature": "log_speed_kmh",
+   "psi": 5e-05,
+   "severity": "stable",
+   "ks": 0.00553,
+   "rows": 556765,
+   "mean": 1.26942
+  },
+  {
+   "window": "days 56-63",
+   "feature": "log_km_from_centroid",
+   "psi": 0.0232,
+   "severity": "stable",
+   "ks": 0.06221,
+   "rows": 556765,
+   "mean": 2.89544
+  },
+  {
+   "window": "days 56-63",
+   "feature": "is_new_device",
+   "psi": 0.0005,
+   "severity": "stable",
+   "ks": 0.00169,
+   "rows": 556765,
+   "mean": 0.00481
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_log_devices",
+   "psi": 0.02758,
+   "severity": "stable",
+   "ks": 0.05142,
+   "rows": 556765,
+   "mean": 1.04114
+  },
+  {
+   "window": "days 56-63",
+   "feature": "is_new_merchant",
+   "psi": 0.00029,
+   "severity": "stable",
+   "ks": 0.0075,
+   "rows": 556765,
+   "mean": 0.76935
+  },
+  {
+   "window": "days 56-63",
+   "feature": "is_new_country",
+   "psi": 0.00025,
+   "severity": "stable",
+   "ks": 0.00115,
+   "rows": 556765,
+   "mean": 0.01577
+  },
+  {
+   "window": "days 56-63",
+   "feature": "device_cards_24h",
+   "psi": 2e-05,
+   "severity": "stable",
+   "ks": 0.00039,
+   "rows": 556765,
+   "mean": 0.11333
+  },
+  {
+   "window": "days 56-63",
+   "feature": "ip_cards_24h",
+   "psi": 1e-05,
+   "severity": "stable",
+   "ks": 0.00115,
+   "rows": 556765,
+   "mean": 0.14622
+  },
+  {
+   "window": "days 56-63",
+   "feature": "merchant_log_count_1h",
+   "psi": 3e-05,
+   "severity": "stable",
+   "ks": 0.00241,
+   "rows": 556765,
+   "mean": 0.65227
+  },
+  {
+   "window": "days 56-63",
+   "feature": "merchant_cb_rate_30d",
+   "psi": 0.001,
+   "severity": "stable",
+   "ks": 0.00778,
+   "rows": 556765,
+   "mean": 0.0021
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_log_count_7d",
+   "psi": 0.00014,
+   "severity": "stable",
+   "ks": 0.00261,
+   "rows": 556765,
+   "mean": 2.48558
+  },
+  {
+   "window": "days 56-63",
+   "feature": "card_log_amount_7d",
+   "psi": 0.00023,
+   "severity": "stable",
+   "ks": 0.00647,
+   "rows": 556765,
+   "mean": 6.3082
+  }
+ ]
+}

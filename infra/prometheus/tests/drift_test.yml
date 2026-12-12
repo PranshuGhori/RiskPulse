@@ -1,0 +1,87 @@
+# promtool test rules (make alerts-test): the ADR-0021 alert semantics.
+rule_files: [../rules/drift.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      # Significant drift, full window: pages after 15 minutes.
+      - series: 'riskpulse_drift_psi{feature="card_count_24h"}'
+        values: "0.4x40"
+      - series: 'riskpulse_drift_psi{feature="score"}'
+        values: "0.02x40"
+      - series: "riskpulse_drift_window_rows"
+        values: "50000x40"
+      # Review rate 1.5x its reference; decline rate within the band.
+      - series: 'riskpulse_drift_flag_rate{level="review"}'
+        values: "0.015x40"
+      - series: 'riskpulse_drift_flag_rate_reference{level="review"}'
+        values: "0.01x40"
+      - series: 'riskpulse_drift_flag_rate{level="decline"}'
+        values: "0.0011x40"
+      - series: 'riskpulse_drift_flag_rate_reference{level="decline"}'
+        values: "0.001x40"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: RiskPulseFeatureDriftSignificant
+        exp_alerts: []  # pending: not yet 15 minutes
+      - eval_time: 20m
+        alertname: RiskPulseFeatureDriftSignificant
+        exp_alerts:
+          - exp_labels: { severity: page, feature: card_count_24h }
+            exp_annotations:
+              summary: "Input card_count_24h has drifted (PSI 0.40)"
+              description: >-
+                The champion's recent inputs no longer look like the window its thresholds were
+                set on. Check the upstream source of the feature, then the decision-rate panels;
+                run `riskpulse monitor drift` offline for KS and per-day detail.
+      - eval_time: 35m
+        alertname: RiskPulseScoreDrift
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: RiskPulseDecisionRateShift
+        exp_alerts:
+          - exp_labels: { severity: page, level: review }
+            exp_annotations:
+              summary: "review rate is 1.50x its reference"
+              description: >-
+                Thresholds are frozen at training time. A sustained change in how much traffic
+                they flag is either a change in fraud or a change in inputs; either way the
+                alert budget the thresholds were set for no longer holds.
+  - interval: 1m
+    input_series:
+      # Same drift, but the window is not yet full (start-up, or just after a model swap).
+      - series: 'riskpulse_drift_psi{feature="card_count_24h"}'
+        values: "0.9x60"
+      - series: "riskpulse_drift_window_rows"
+        values: "2000x60"
+      - series: 'riskpulse_drift_flag_rate{level="review"}'
+        values: "0.002x60"
+      - series: 'riskpulse_drift_flag_rate_reference{level="review"}'
+        values: "0.01x60"
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: RiskPulseFeatureDriftSignificant
+        exp_alerts: []
+      - eval_time: 55m
+        alertname: RiskPulseDecisionRateShift
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      # A collapse in the review rate is a shift too (missed fraud), not good news.
+      - series: 'riskpulse_drift_flag_rate{level="review"}'
+        values: "0.005x60"
+      - series: 'riskpulse_drift_flag_rate_reference{level="review"}'
+        values: "0.01x60"
+      - series: "riskpulse_drift_window_rows"
+        values: "50000x60"
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RiskPulseDecisionRateShift
+        exp_alerts:
+          - exp_labels: { severity: page, level: review }
+            exp_annotations:
+              summary: "review rate is 0.50x its reference"
+              description: >-
+                Thresholds are frozen at training time. A sustained change in how much traffic
+                they flag is either a change in fraud or a change in inputs; either way the
+                alert budget the thresholds were set for no longer holds.

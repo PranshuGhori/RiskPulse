@@ -138,6 +138,32 @@ native-tools: ## Build the standalone C++ benchmark and tests (Release) into bui
 	$(CMAKE) -S native -B build/native-release -DRP_BUILD_PYTHON=OFF -DRP_BUILD_TOOLS=ON -DCMAKE_BUILD_TYPE=Release
 	$(CMAKE) --build build/native-release
 
+SPARK_IMAGE ?= riskpulse-spark:dev
+# The image holds the JRE and dependencies; the code is the working tree's (mounted).
+SPARK_RUN = docker run --rm -m 3g --cpus 4 -e PYTHONPATH=/app/src -v "$(CURDIR)/data:/app/data" -v "$(CURDIR)/src:/app/src:ro" $(SPARK_IMAGE)
+
+.PHONY: spark-image
+spark-image: ## Build the Spark batch image (JRE 17 + spark extra; ADR-0023)
+	docker build -f Dockerfile.spark -t $(SPARK_IMAGE) .
+
+.PHONY: backfill-spark
+backfill-spark: ## Spark backfill, checked bit for bit: make backfill-spark DATASET=default
+	$(SPARK_RUN) features backfill-spark data/sim/$(or $(DATASET),default) -o data/features/$(or $(DATASET),default)-spark --check-against data/features/$(or $(DATASET),default)
+
+.PHONY: spark-test
+spark-test: ## Spark backfill of the small dataset, checked bit for bit against the reference
+	uv run riskpulse features backfill data/sim/small -o data/features/small-reference
+	$(SPARK_RUN) features backfill-spark data/sim/small -o data/features/small-spark --master "local[4]" --check-against data/features/small-reference
+
+.PHONY: alerts-test
+alerts-test: ## Validate the Prometheus config and unit-test the alert rules (ADR-0021)
+	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/prometheus:/etc/prometheus:ro" prom/prometheus:v3.5.0 check config /etc/prometheus/prometheus.yml
+	docker run --rm --entrypoint promtool -v "$(CURDIR)/infra/prometheus:/etc/prometheus:ro" -w /etc/prometheus/tests prom/prometheus:v3.5.0 test rules drift_test.yml
+
+.PHONY: drift-report
+drift-report: ## Offline drift report: make drift-report FEATURES=... DAYS=a:b REFERENCE=c:d [BY=7]
+	uv run riskpulse monitor drift $(FEATURES) --days $(DAYS) --reference $(REFERENCE) --by $(or $(BY),1) --out reports/drift/$(notdir $(FEATURES))-$(subst :,-,$(DAYS)).json
+
 .PHONY: native-test
 native-test: ## C++ tests (incl. 20k fuzzed blobs) under AddressSanitizer + UBSan
 	$(CMAKE) -S native -B build/native-asan -DRP_BUILD_PYTHON=OFF -DRP_BUILD_TOOLS=ON -DRP_SANITIZE=ON -DCMAKE_BUILD_TYPE=Debug

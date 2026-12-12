@@ -221,6 +221,46 @@ def features_backfill(
     typer.echo(json.dumps(m, indent=2))
 
 
+@features_app.command("backfill-spark")
+def features_backfill_spark(
+    dataset: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
+    out: Annotated[Path, typer.Option("--out", "-o", help="Feature output directory")],
+    master: Annotated[str, typer.Option(help="Spark master URL")] = "local[*]",
+    driver_memory: Annotated[str, typer.Option(help="Spark driver JVM heap")] = "2g",
+    check_against: Annotated[
+        Path | None,
+        typer.Option(help="A reference backfill to compare with, bit for bit (exit 1 if not)"),
+    ] = None,
+) -> None:
+    """The same backfill, distributed by entity on Spark (ADR-0023; needs a JRE)."""
+    from riskpulse.features.spark_backfill import compare_backfills, spark_backfill
+
+    m = spark_backfill(dataset, out, master=master, driver_memory=driver_memory)
+    m.pop("features")
+    if check_against is not None:
+        m["parity"] = compare_backfills(check_against, out)
+        m["parity"]["columns"] = {
+            k: v for k, v in m["parity"]["columns"].items() if v["rows_differing"]
+        }
+    typer.echo(json.dumps(m, indent=2))
+    if check_against is not None and not m["parity"]["identical"]:
+        raise typer.Exit(1)
+
+
+@features_app.command("compare")
+def features_compare(
+    a: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
+    b: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
+) -> None:
+    """Compare two backfills row by row, bit for bit (exit 1 unless identical)."""
+    from riskpulse.features.spark_backfill import compare_backfills
+
+    r = compare_backfills(a, b)
+    typer.echo(json.dumps(r, indent=2))
+    if not r["identical"]:
+        raise typer.Exit(1)
+
+
 @train_app.command("baselines")
 def train_baselines(
     features: Annotated[Path, typer.Argument(exists=True, file_okay=False)],
@@ -522,6 +562,9 @@ def stream_score(
     offset_reset: Annotated[str, typer.Option(help="earliest | latest")] = "earliest",
     max_events: Annotated[int | None, typer.Option(help="Stop after N events")] = None,
     idle_exit: IdleExitOpt = None,
+    drift_window: Annotated[
+        int, typer.Option(help="Rows in the drift monitor's window (0: off; ADR-0021)")
+    ] = 50_000,
 ) -> None:
     """Score txn.raw into txn.scored (at-least-once, idempotent; ADR-0017)."""
     from riskpulse.features.spec import FEATURE_SPEC_VERSION
@@ -534,6 +577,7 @@ def stream_score(
         group=group, namespace=namespace or FEATURE_SPEC_VERSION, batch_max=batch_max,
         offset_reset=offset_reset, redis_timeout_s=s.redis.socket_timeout_s,
         max_events=max_events, idle_exit_s=idle_exit, engine=s.scoring.engine,
+        drift_window=drift_window,
     )  # fmt: skip
     worker.install_signal_handlers()
     typer.echo(json.dumps({"handled": worker.run()}))
@@ -585,6 +629,50 @@ def stream_persist(
 
 
 # --------------------------------------------------------------------------- demo
+monitor_app = typer.Typer(no_args_is_help=True, help="Drift monitoring (ADR-0021)")
+app.add_typer(monitor_app, name="monitor")
+
+
+@monitor_app.command("drift")
+def monitor_drift(
+    features: Annotated[Path, typer.Argument(exists=True, file_okay=False, help="Backfill")],
+    days: Annotated[
+        str, typer.Option(help="Days to read, a:b (end exclusive); never a burned test window")
+    ],
+    reference: Annotated[
+        str | None, typer.Option(help="Fit the reference on these days, a:b")
+    ] = None,
+    bundle: Annotated[
+        str | None, typer.Option(help="Use this bundle's stored reference profile instead")
+    ] = None,
+    registry: RegistryOpt = DEFAULT_REGISTRY,
+    by: Annotated[int, typer.Option(help="Window length in days")] = 1,
+    out: Annotated[Path | None, typer.Option(help="Write the full report (JSON)")] = None,
+) -> None:
+    """PSI and KS of every feature, per window, against a frozen reference."""
+    from riskpulse.ml.registry import Registry
+    from riskpulse.monitoring.drift import ReferenceProfile, offline_report
+
+    if (reference is None) == (bundle is None):
+        raise typer.BadParameter("give exactly one of --reference and --bundle")
+    lo, hi = _days(days)
+    windows = [(a, min(a + by, hi)) for a in range(lo, hi, by)]
+    profile = None
+    if bundle is not None:
+        card = Registry(registry).get(bundle).card
+        if "reference_profile" not in card:
+            raise typer.BadParameter(f"bundle {bundle} has no reference profile (pre-ADR-0021)")
+        profile = ReferenceProfile.from_dict(card["reference_profile"])
+    report = offline_report(
+        features, windows, reference_days=_days(reference) if reference else None, profile=profile
+    )
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(report, indent=1) + "\n", "utf-8")
+    summary = {k: v for k, v in report.items() if k != "rows"}
+    typer.echo(json.dumps(summary, indent=2))
+
+
 demo_app = typer.Typer(no_args_is_help=True, help="`make demo`: the running stack at a glance")
 app.add_typer(demo_app, name="demo")
 

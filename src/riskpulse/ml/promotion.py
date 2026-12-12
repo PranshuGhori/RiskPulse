@@ -337,9 +337,11 @@ def first_selection(
         if ok and serving.get(n, {}).get("passed", False):
             tied.append(n)
     if not tied:
+        # Same shape as a selection, so reports show every candidate's gates in the case
+        # that needs them most: nothing was promotable.
         return Decision(
-            "first_selection", None, "no candidate passed the serving gates", rows,
-            policy_version=version,
+            "first_selection", None, "no candidate passed the serving gates",
+            {"leader": leader, "candidates": rows}, policy_version=version,
         )  # fmt: skip
     pick = tied[0]  # ``cands`` follows the cost order
     reason = (

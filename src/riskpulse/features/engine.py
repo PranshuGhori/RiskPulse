@@ -137,13 +137,11 @@ def t0_features(t: TxnIn) -> tuple[float, ...]:
 def t1_features(t: TxnIn, s: T1Snapshot, p: FeatureParams = PARAMS) -> tuple[float, ...]:
     n = s.n
     if n:
-        age_days = (t.ts - s.first_ts) / _DAY_MS
         gap_s = max(0.0, (t.ts - s.last_ts) / 1000.0)
         km_last = haversine_km(s.last_lat, s.last_lon, t.lat, t.lon)
         speed = km_last / max(gap_s / 3600.0, p.speed_min_hours)
         km_centroid = haversine_km(s.sum_lat / n, s.sum_lon / n, t.lat, t.lon)
     else:
-        age_days = 0.0
         gap_s = p.first_txn_gap_s
         km_last = speed = km_centroid = 0.0
 
@@ -158,8 +156,6 @@ def t1_features(t: TxnIn, s: T1Snapshot, p: FeatureParams = PARAMS) -> tuple[flo
 
     new_device = 1.0 if t.ecom and (t.device is None or not s.device_known) else 0.0
     return (
-        math.log1p(n),
-        age_days,
         0.0 if n else 1.0,
         math.log1p(gap_s),
         float(s.c10),
@@ -425,6 +421,20 @@ class FeatureEngine:
             self._seen_order.append((t.ts, t.txn_id))
         return feats
 
+    def on_transaction_t2(self, t: TxnIn) -> T2Values:
+        """The T2 half of :meth:`on_transaction` alone: advance, query, then queue ``t``.
+
+        For entity-partitioned replays (ADR-0023). Fed only one merchant's (or device's, or
+        IP's) events, the engine returns that entity's T2 quantities exactly as a full
+        replay would, because every T2 query depends only on the queried entity's events
+        with timestamp ``<= ref`` (see :class:`T2State`). T1 state is not touched.
+        """
+        ref = t2_ref(t.ts, self.p)
+        self._advance_t2(ref)
+        values = self.t2.values(t, ref)
+        self._pending_txns.append(t)
+        return values
+
     @property
     def n_cards(self) -> int:
         return len(self._cards)
@@ -498,5 +508,5 @@ class FeatureEngine:
             self._seen.pop(tid, None)
 
 
-if N_FEATURES != 8 + 20 + 6:  # pragma: no cover - guards spec/engine drift at import
+if N_FEATURES != 8 + 18 + 6:  # pragma: no cover - guards spec/engine drift at import
     raise ImportError("engine output layout must match spec.FEATURES")

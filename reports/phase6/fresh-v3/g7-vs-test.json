@@ -1,0 +1,152 @@
+{
+ "ensemble": {
+  "g7_review_ratio": 1.1384,
+  "g7_decline_ratio": 1.514,
+  "test_review_ratio_eventual": 1.259,
+  "test_review_ratio_ground_truth": 1.21,
+  "test_decline_ratio_eventual": 1.558,
+  "test_decline_ratio_ground_truth": 1.063,
+  "test_pr_auc_eventual": 0.73846,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.888158,
+  "passed_serving_gates": false
+ },
+ "mlp": {
+  "g7_review_ratio": 1.1511,
+  "g7_decline_ratio": 1.4941,
+  "test_review_ratio_eventual": 1.263,
+  "test_review_ratio_ground_truth": 1.214,
+  "test_decline_ratio_eventual": 1.518,
+  "test_decline_ratio_ground_truth": 1.022,
+  "test_pr_auc_eventual": 0.73275,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.885691,
+  "passed_serving_gates": false
+ },
+ "hgb": {
+  "g7_review_ratio": 0.9546,
+  "g7_decline_ratio": 1.2144,
+  "test_review_ratio_eventual": 0.833,
+  "test_review_ratio_ground_truth": 0.783,
+  "test_decline_ratio_eventual": 1.058,
+  "test_decline_ratio_ground_truth": 0.575,
+  "test_pr_auc_eventual": 0.72178,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.88199,
+  "passed_serving_gates": true
+ },
+ "logreg": {
+  "g7_review_ratio": 1.1011,
+  "g7_decline_ratio": 1.5031,
+  "test_review_ratio_eventual": 1.149,
+  "test_review_ratio_ground_truth": 1.101,
+  "test_decline_ratio_eventual": 1.324,
+  "test_decline_ratio_ground_truth": 0.846,
+  "test_pr_auc_eventual": 0.65276,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.798931,
+  "passed_serving_gates": false
+ },
+ "random_forest": {
+  "g7_review_ratio": 0.9699,
+  "g7_decline_ratio": 1.1964,
+  "test_review_ratio_eventual": 0.936,
+  "test_review_ratio_ground_truth": 0.886,
+  "test_decline_ratio_eventual": 0.955,
+  "test_decline_ratio_ground_truth": 0.467,
+  "test_pr_auc_eventual": 0.66647,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.822368,
+  "passed_serving_gates": false
+ },
+ "autoencoder": {
+  "g7_review_ratio": null,
+  "g7_decline_ratio": null,
+  "test_review_ratio_eventual": 0.903,
+  "test_review_ratio_ground_truth": 0.858,
+  "test_decline_ratio_eventual": 0.609,
+  "test_decline_ratio_ground_truth": 0.273,
+  "test_pr_auc_eventual": 0.45077,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.45477,
+  "passed_serving_gates": null
+ },
+ "isolation_forest": {
+  "g7_review_ratio": null,
+  "g7_decline_ratio": null,
+  "test_review_ratio_eventual": 0.987,
+  "test_review_ratio_ground_truth": 0.941,
+  "test_decline_ratio_eventual": 1.082,
+  "test_decline_ratio_ground_truth": 0.702,
+  "test_pr_auc_eventual": 0.50251,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.569901,
+  "passed_serving_gates": null
+ },
+ "rules": {
+  "g7_review_ratio": null,
+  "g7_decline_ratio": null,
+  "test_review_ratio_eventual": 0.736,
+  "test_review_ratio_ground_truth": 0.703,
+  "test_decline_ratio_eventual": 0.414,
+  "test_decline_ratio_ground_truth": 0.139,
+  "test_pr_auc_eventual": 0.33448,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.404194,
+  "passed_serving_gates": null
+ },
+ "hgb_t0": {
+  "g7_review_ratio": null,
+  "g7_decline_ratio": null,
+  "test_review_ratio_eventual": 1.052,
+  "test_review_ratio_ground_truth": 1.016,
+  "test_decline_ratio_eventual": 1.254,
+  "test_decline_ratio_ground_truth": 1.041,
+  "test_pr_auc_eventual": 0.26379,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.343339,
+  "passed_serving_gates": null
+ },
+ "hgb_t0_t1": {
+  "g7_review_ratio": null,
+  "g7_decline_ratio": null,
+  "test_review_ratio_eventual": 0.982,
+  "test_review_ratio_ground_truth": 0.932,
+  "test_decline_ratio_eventual": 1.168,
+  "test_decline_ratio_ground_truth": 0.677,
+  "test_pr_auc_eventual": 0.69701,
+  "test_pr_auc_ci": [
+   null,
+   null
+  ],
+  "recall_at_decline_eventual": 0.865132,
+  "passed_serving_gates": null
+ }
+}

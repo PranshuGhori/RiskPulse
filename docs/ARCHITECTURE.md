@@ -406,6 +406,28 @@ scikit-learn and TF models → **champion/challenger evaluation on the same most
 window** → gates (PR-AUC no worse than the champion minus ε, recall at FPR no worse than the
 champion's, C++ latency within budget, parity tests pass) → register → shadow → promote.
 
+**As built (Phase 6, [ADR-0021](adr/0021-drift-detection-and-alerting.md)):**
+
+- **Reference profile.** Every bundle's model card carries a reference profile fitted on
+  its validation window: quantile bins with point masses separated, binary and top-20
+  categorical bins, score bins, and the decision policy's flag rates.
+- **Online monitor.** The scorer keeps a sliding window of the last 50,000 champion rows,
+  degraded rows excluded, and updates it after each commit, off the latency path. It exports
+  `riskpulse_drift_psi{feature}`, score PSI and the review and decline flag rates against
+  the card's.
+- **Alerting.** Four Prometheus rules, unit-tested with promtool: PSI > 0.25 pages, PSI > 0.1
+  and score PSI > 0.1 open tickets, and a review or decline rate outside 0.8–1.25× its
+  reference pages. All of them wait for a full window.
+- **Offline report.** `riskpulse monitor drift` gives PSI and KS per day or week, for any
+  days the caller may read.
+- **Sampling difference.** The hourly windows in the table above became a row-count window,
+  so the monitor's sample size does not depend on traffic.
+- **Calendar features** are excluded online, because their PSI over less than a period
+  measures the window.
+- **Not built yet:** the retraining controller and the drift experiment (OI-11, Phase 6b).
+  The Spark extract exists ([ADR-0023](adr/0023-spark-batch-backfill.md)): it is
+  entity-partitioned and bit-identical to the reference backfill.
+
 Note that not all drift is harmful: a seasonal change in spending shifts feature
 distributions without hurting accuracy. The simulator's drift schedule includes both benign
 drift and a new attack type, so the policy can be checked for both false alarms and missed
@@ -540,14 +562,16 @@ RiskPulse/
 │   ├── config/        # typed settings (pydantic-settings), one per environment
 │   ├── schemas/       # event contracts (Pydantic), versioned
 │   ├── simulator/     # agent-based generator, fraud scenarios, drift schedule
-│   ├── features/      # feature spec, reference engine (executable spec), backfill, Lua scripts
-│   ├── streaming/     # Spark jobs (T2 streaming, backfill, training extracts)
+│   ├── features/      # feature spec, reference engine (executable spec), backfill,
+│   │                  #   entity-partitioned plan and its Spark backfill (ADR-0023)
+│   ├── streaming/     # (planned) Spark streaming jobs; the batch backfill is in features/
 │   ├── storage/       # Redis and Cassandra clients, CQL migrations
 │   ├── ml/            # splits, metrics, calibration, model zoo, experiment, registry
 │   ├── external/      # public-dataset registry and adapters (Phase 2b)
 │   ├── scoring/       # scoring core, decision policy, Kafka worker
 │   ├── api/           # FastAPI app
-│   ├── monitoring/    # PSI/KS, label-based metrics, Prometheus exporters
+│   ├── monitoring/    # reference profiles, PSI/KS, sliding drift window (ADR-0021);
+│   │                  #   label-based metrics planned
 │   ├── retraining/    # controller, gates, promotion
 │   └── sagemaker/     # BYOC entry points, deploy scripts
 ├── native/            # rp_native: C++ engine, pybind11 binding, CMake, C++ tests and bench

@@ -1,0 +1,310 @@
+{
+  "champion": {
+    "decided_at": "2026-12-12T02:42:37.812929+00:00",
+    "details": {
+      "candidates": {
+        "ensemble": {
+          "not_significantly_worse": true,
+          "primary": 0.85701,
+          "serving": {
+            "G5_serving": {
+              "batch_rows": 256,
+              "max_ms": 3.404,
+              "p50_ms": 3.245,
+              "p95_ms": 3.367,
+              "passed": true,
+              "spec_ok": true
+            },
+            "G6_single_row": {
+              "calls": 3000,
+              "engine": "native",
+              "engine_reason": null,
+              "host": "macOS-26.6.2-arm64-arm-64bit",
+              "max_ms": 0.0181,
+              "p50_ms": 0.0117,
+              "p99_ms": 0.0152,
+              "passed": true
+            },
+            "G7_threshold_stability": {
+              "decline_fpr": 0.001514,
+              "decline_ratio": 1.514,
+              "evaluable": true,
+              "legit_rows_asof": 554179,
+              "passed": false,
+              "ratio_max": 1.25,
+              "review_fpr": 0.011384,
+              "review_fpr_ground_truth": 0.010727,
+              "review_ratio": 1.1384,
+              "rows": 555130
+            },
+            "passed": false
+          },
+          "vs_leader": {
+            "delta": 0.0,
+            "p05": 0.0,
+            "p95": 0.0
+          }
+        },
+        "hgb": {
+          "not_significantly_worse": false,
+          "primary": 0.83258,
+          "serving": {
+            "G5_serving": {
+              "batch_rows": 256,
+              "max_ms": 3.259,
+              "p50_ms": 2.963,
+              "p95_ms": 3.15,
+              "passed": true,
+              "spec_ok": true
+            },
+            "G6_single_row": {
+              "calls": 3000,
+              "engine": "native",
+              "engine_reason": null,
+              "host": "macOS-26.6.2-arm64-arm-64bit",
+              "max_ms": 0.0185,
+              "p50_ms": 0.0121,
+              "p99_ms": 0.0158,
+              "passed": true
+            },
+            "G7_threshold_stability": {
+              "decline_fpr": 0.001214,
+              "decline_ratio": 1.2144,
+              "evaluable": true,
+              "legit_rows_asof": 554179,
+              "passed": true,
+              "ratio_max": 1.25,
+              "review_fpr": 0.009546,
+              "review_fpr_ground_truth": 0.00889,
+              "review_ratio": 0.9546,
+              "rows": 555130
+            },
+            "passed": true
+          },
+          "vs_leader": {
+            "delta": -0.02443,
+            "p05": -0.03961,
+            "p95": -0.00878
+          }
+        },
+        "logreg": {
+          "not_significantly_worse": false,
+          "primary": 0.77828,
+          "serving": {
+            "G5_serving": {
+              "batch_rows": 256,
+              "max_ms": 0.769,
+              "p50_ms": 0.427,
+              "p95_ms": 0.453,
+              "passed": true,
+              "spec_ok": true
+            },
+            "G6_single_row": {
+              "calls": 3000,
+              "engine": "native",
+              "engine_reason": null,
+              "host": "macOS-26.6.2-arm64-arm-64bit",
+              "max_ms": 0.0104,
+              "p50_ms": 0.003,
+              "p99_ms": 0.0034,
+              "passed": true
+            },
+            "G7_threshold_stability": {
+              "decline_fpr": 0.001503,
+              "decline_ratio": 1.5031,
+              "evaluable": true,
+              "legit_rows_asof": 554179,
+              "passed": false,
+              "ratio_max": 1.25,
+              "review_fpr": 0.011011,
+              "review_fpr_ground_truth": 0.01038,
+              "review_ratio": 1.1011,
+              "rows": 555130
+            },
+            "passed": false
+          },
+          "vs_leader": {
+            "delta": -0.07873,
+            "p05": -0.10254,
+            "p95": -0.05813
+          }
+        },
+        "mlp": {
+          "not_significantly_worse": true,
+          "primary": 0.8552,
+          "serving": {
+            "G5_serving": {
+              "batch_rows": 256,
+              "max_ms": 0.141,
+              "p50_ms": 0.119,
+              "p95_ms": 0.127,
+              "passed": true,
+              "spec_ok": true
+            },
+            "G6_single_row": {
+              "calls": 3000,
+              "engine": "native",
+              "engine_reason": null,
+              "host": "macOS-26.6.2-arm64-arm-64bit",
+              "max_ms": 0.0085,
+              "p50_ms": 0.0041,
+              "p99_ms": 0.005,
+              "passed": true
+            },
+            "G7_threshold_stability": {
+              "decline_fpr": 0.001494,
+              "decline_ratio": 1.4941,
+              "evaluable": true,
+              "legit_rows_asof": 554179,
+              "passed": false,
+              "ratio_max": 1.25,
+              "review_fpr": 0.011511,
+              "review_fpr_ground_truth": 0.010851,
+              "review_ratio": 1.1511,
+              "rows": 555130
+            },
+            "passed": false
+          },
+          "vs_leader": {
+            "delta": -0.00181,
+            "p05": -0.00649,
+            "p95": 0.00286
+          }
+        },
+        "random_forest": {
+          "not_significantly_worse": false,
+          "primary": 0.81176,
+          "serving": {
+            "G5_serving": {
+              "batch_rows": 256,
+              "max_ms": 7.369,
+              "p50_ms": 6.584,
+              "p95_ms": 6.985,
+              "passed": true,
+              "spec_ok": true
+            },
+            "G6_single_row": {
+              "calls": 3000,
+              "engine": "python",
+              "engine_reason": "no native implementation for 'random_forest'",
+              "host": "macOS-26.6.2-arm64-arm-64bit",
+              "max_ms": 4.4482,
+              "p50_ms": 3.9495,
+              "p99_ms": 4.1054,
+              "passed": false
+            },
+            "G7_threshold_stability": {
+              "decline_fpr": 0.001196,
+              "decline_ratio": 1.1964,
+              "evaluable": true,
+              "legit_rows_asof": 554179,
+              "passed": true,
+              "ratio_max": 1.25,
+              "review_fpr": 0.009699,
+              "review_fpr_ground_truth": 0.009057,
+              "review_ratio": 0.9699,
+              "rows": 555130
+            },
+            "passed": false
+          },
+          "vs_leader": {
+            "delta": -0.04525,
+            "p05": -0.06604,
+            "p95": -0.03295
+          }
+        }
+      },
+      "leader": "ensemble"
+    },
+    "feature_spec_version": "3-7939b9d7da",
+    "kind": "first_selection",
+    "policy_version": "3-3657b0aef2",
+    "reason": "no candidate passed the serving gates",
+    "selected": null
+  },
+  "degraded": {
+    "decided_at": "2026-12-12T02:42:37.813023+00:00",
+    "details": {
+      "candidates": {
+        "hgb_t0": {
+          "not_significantly_worse": true,
+          "primary": 0.32217,
+          "serving": {
+            "G5_serving": {
+              "batch_rows": 256,
+              "max_ms": 2.402,
+              "p50_ms": 2.254,
+              "p95_ms": 2.338,
+              "passed": true,
+              "spec_ok": true
+            },
+            "G6_single_row": {
+              "calls": 3000,
+              "engine": "native",
+              "engine_reason": null,
+              "host": "macOS-26.6.2-arm64-arm-64bit",
+              "max_ms": 0.0356,
+              "p50_ms": 0.0077,
+              "p99_ms": 0.0128,
+              "passed": true
+            },
+            "G7_threshold_stability": {
+              "decline_fpr": 0.001227,
+              "decline_ratio": 1.227,
+              "evaluable": true,
+              "legit_rows_asof": 554179,
+              "passed": true,
+              "ratio_max": 1.25,
+              "review_fpr": 0.010592,
+              "review_fpr_ground_truth": 0.010192,
+              "review_ratio": 1.0592,
+              "rows": 555130
+            },
+            "passed": true
+          },
+          "vs_leader": {
+            "delta": 0.0,
+            "p05": 0.0,
+            "p95": 0.0
+          }
+        }
+      },
+      "leader": "hgb_t0"
+    },
+    "feature_spec_version": "3-7939b9d7da",
+    "kind": "first_selection",
+    "policy_version": "3-3657b0aef2",
+    "reason": "leader by recall_at_fpr_0.001 is hgb_t0; 1 candidate(s) not significantly worse; cheapest in the fixed cost order is hgb_t0",
+    "selected": "hgb_t0"
+  },
+  "ensemble_vs_best_single": {
+    "best_single_by_pr_auc": "mlp",
+    "pr_auc": {
+      "best_single": 0.79466,
+      "delta": -0.01087,
+      "ensemble": 0.78379,
+      "p05": -0.02493,
+      "p95": 0.00139,
+      "significantly_better": false
+    },
+    "recall_at_fpr_0.001": {
+      "best_single": 0.8552,
+      "delta": 0.00181,
+      "ensemble": 0.85701,
+      "p05": -0.00286,
+      "p95": 0.00649,
+      "significantly_better": false
+    },
+    "recall_at_fpr_0.01": {
+      "best_single": 0.91131,
+      "delta": 0.00271,
+      "ensemble": 0.91403,
+      "p05": -0.00193,
+      "p95": 0.00701,
+      "significantly_better": false
+    }
+  },
+  "policy_version": "3-3657b0aef2",
+  "validation_positives_asof": 1105,
+  "validation_rows": 556427
+}

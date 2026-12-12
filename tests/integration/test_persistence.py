@@ -8,6 +8,7 @@ import orjson
 from confluent_kafka import Producer
 
 from riskpulse.config.settings import Settings
+from riskpulse.features.spec import N_FEATURES
 from riskpulse.infra.bootstrap import bootstrap_cassandra, cassandra_cluster
 from riskpulse.infra.topics import TXN_LABELS, TXN_RAW, TXN_SCORED
 from riskpulse.online.kafka_util import end_offsets, start_group_at
@@ -22,7 +23,7 @@ def _scored(txn: dict[str, object]) -> bytes:
             "schema_version": 1, "event_type": "scored", "txn_id": txn["txn_id"],
             "card_id": txn["card_id"], "event_ts": txn["event_ts"],
             "scored_at": "2026-12-11T00:00:00.000Z", "score": 0.5, "decision": "review",
-            "model_version": "m1", "feature_spec_version": "2-test", "features": [0.0] * 34,
+            "model_version": "m1", "feature_spec_version": "2-test", "features": [0.0] * N_FEATURES,
             "degraded": False, "latency_us": 10,
         }
     )  # fmt: skip

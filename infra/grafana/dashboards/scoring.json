@@ -460,6 +460,157 @@
           }
         }
       ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Input drift: PSI vs reference (top 8 features)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 8,
+        "h": 8
+      },
+      "description": "Population stability index of the champion's last 50k inputs against the validation-window profile in its model card (ADR-0021). 0.1 moderate, 0.25 significant. Calendar features are excluded online.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholdsStyle": {
+            "mode": "line"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "red",
+                "value": 0.25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(8, riskpulse_drift_psi{feature!=\"score\"})",
+          "legendFormat": "{{feature}}"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Score drift: PSI vs reference",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 38,
+        "w": 8,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholdsStyle": {
+            "mode": "line"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "red",
+                "value": 0.25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "riskpulse_drift_psi{feature=\"score\"}",
+          "legendFormat": "score"
+        },
+        {
+          "refId": "B",
+          "expr": "riskpulse_drift_window_rows",
+          "legendFormat": "window rows (right)"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Decision rate vs reference (threshold stability)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 38,
+        "w": 8,
+        "h": 8
+      },
+      "description": "Share of recent traffic flagged at review-or-above and at decline, divided by the same share on the validation window. The alert band is 0.8-1.25 (G7's factor).",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "thresholdsStyle": {
+            "mode": "line"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.8
+              },
+              {
+                "color": "red",
+                "value": 1.25
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "riskpulse_drift_flag_rate / on (level) riskpulse_drift_flag_rate_reference",
+          "legendFormat": "{{level}} / reference"
+        }
+      ]
     }
   ]
 }

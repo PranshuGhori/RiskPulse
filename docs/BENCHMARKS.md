@@ -367,3 +367,61 @@ degraded) on a 5,000-customer population, simulator offering 500 events/s of an 
   training excludes). After about 14 simulated days, the last 2 minutes showed 1.09 % review
   and 0.24 % decline over 60k transactions. The cold start is OI-6's mechanism, seen from the
   stream.
+
+## Phase 6
+
+Measured 2026-12-12 on the same laptop: 8 GB M3, swapping as in every earlier phase. The
+Docker VM has 6 CPUs and 4.1 GB, shared with nothing else during these runs.
+
+### Feature backfill: reference engine vs Spark (pipeline)
+
+Both write the same `features.parquet`. Spark's output was compared with the reference's on
+every row and column, **bit for bit** ([ADR-0023](adr/0023-spark-batch-backfill.md)).
+
+- **Reference:** one Python thread on the host.
+- **Spark 4.3.0:** local mode, `local[4]`, in `Dockerfile.spark`, with a 3 GB container
+  limit, 4 CPUs and a 1.5 GB driver heap. Its wall time is from the job's manifest. It
+  includes JVM start, the shuffle and publishing the file, and excludes the comparison.
+
+| dataset | transactions | reference wall | Spark wall | parity |
+|---|---|---|---|---|
+| small (14 d, 3k customers) | 67,756 | 1.5 s | 26.7 s | identical |
+| default (56 d, 50k), spec v3 | 4,465,717 | 187.9 s (23.8k rows/s) | 276.3 s (16.2k rows/s) | identical |
+| fresh-v3 (77 d, 50k) | 6,114,697 | 228.2 s (26.8k rows/s) | 347.1 s / 356.6 s, two runs (17.4k rows/s) | identical |
+
+Records: [`reports/phase6/spark/`](../reports/phase6/spark/).
+
+- **Spark is slower on this machine,** by 1.5× on the full datasets. Every transaction
+  passes through the reference engine in Python four times (once per entity), plus the
+  Arrow serialisation in and out of the JVM. The reference uses one core and cannot use
+  more. The Spark job's groups are independent, so it scales with executors. Local mode on 4
+  cores of a swapping laptop is the configuration where that advantage cannot show. The
+  numbers are reported as measured. Reaching the reference's speed would mean
+  re-implementing features outside the reference engine, which would give up bit-identity
+  (ADR-0023 §2).
+- **The first fresh-v3 run was killed** by the container's 3 GB limit (exit 137). The
+  backfill had already finished and published its output. The kill came afterwards, while
+  the comparison was loading both 6.1M-row files whole. The comparison now streams one day
+  at a time. It has a test that it catches a one-ulp change, a metadata change and a
+  reordering. The whole job was then rerun inside the same limit.
+
+### Drift monitor in the scorer (component)
+
+`benchmarks/bench_drift.py`, profile from the default spec-v3 validation window, rows from
+training days 14–20 with seed 20261212, window of 50,000 rows pre-filled, 32 features.
+
+| version | on the scoring path, 1-row batch | p99 | work after the commit |
+|---|---|---|---|
+| first, inline ([`drift-20261212T021929Z`](../benchmarks/results/drift-20261212T021929Z.json)) | **117.8 µs** | 132.6 µs | none |
+| as built ([`drift-20261212T022124Z`](../benchmarks/results/drift-20261212T022124Z.json)) | **0.29 µs** | 1.25 µs | 250 µs per 256 rows (0.98 µs/row); 375 µs with the PSI export (at most every 5 s) |
+
+- **The first version updated the window inline,** inside `score()`. Its fixed per-call
+  cost was dominated by per-column NumPy calls. On a one-row batch that is about 30 % of the
+  0.386 ms single-transaction pipeline p50 measured in Phase 5. That was not acceptable, so
+  it was changed rather than reported as a cost:
+  - `observe()` on the scoring path now only keeps a reference to the batch's arrays;
+  - the window is updated after the batch's outputs are acknowledged and its offsets
+    committed, once 256 rows or 1 s have accumulated;
+  - the counts are updated with one `bincount` across all columns.
+- **What remains** is about 1 µs of throughput per row, and at most a 0.4 ms delay to the
+  next poll once every 256 rows. `riskpulse_scorer_stage_seconds{stage="drift"}` exposes it.

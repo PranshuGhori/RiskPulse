@@ -24,7 +24,9 @@ biggest risks first**:
 | 4 TensorFlow models and ensemble | ✅ Done (2026-12-11); ensemble promoted under policy v2; see OI-6, OI-7 |
 | 5 Native inference engine, policy v3, `make demo` | ✅ Done (2026-12-12); OI-7 closed. Serving API, tracing and hot reload moved to 5b (OI-8) |
 | 5b Serving API (FastAPI), tracing, hot reload | Planned |
-| 6–8 | Planned |
+| 6 Drift detection, feature spec v3, Spark backfill, fresh-holdout v3 run | ✅ Done (2026-12-12); no champion promoted under policy v3 ([ADR-0024](adr/0024-fresh-holdout-evaluation-under-policy-v3.md)). Retraining controller and drift experiment moved to 6b (OI-11) |
+| 6b Retraining controller, automatic rollback, drift experiment | Planned |
+| 7–8 | Planned |
 
 ### Open issues before final completion
 
@@ -37,12 +39,17 @@ of them is claimed as a result anywhere in the docs. Targets that do not exist y
 | OI-1 | **End-to-end latency tail** | At 5,000/s the end-to-end p99 is 842 ms with 2 scorers and 1,037 ms with 1 (p50 35–51 ms). At 2,000/s it is 63 ms. Measured on the 8 GB laptop under swap, with one scorer near its capacity ([BENCHMARKS](BENCHMARKS.md#phase-3-streaming-path)). §11 has no end-to-end p99 target yet. | Fix an end-to-end p99 target in ARCHITECTURE §11. Then measure 5,000/s on a host that is not swapping (CI's 16 GB runner, or the laptop with nothing else running), with the scorer count chosen from the measured per-scorer capacity, and with the champion of the time on the native engine (the Phase 3 runs used logreg on Python). | 8 |
 | OI-2 | **T2 feature freshness in real time** | Exact T2 reads were measured only under replays compressed 60–5,400× in time. That compression turns tens of milliseconds of aggregator lag into seconds or minutes of event time. The real-time behaviour is inferred from a model that matched the 60× run, not measured. The most contended run had 3 late events. | Two runs with time compression c ≈ 1, each at least 30 minutes long. The first is a replay at real-time rate; with the default population that is only about 1 transaction/s. The second uses a population large enough that thousands of transactions per second are real time, so freshness is measured under load without compression. Each run reports the exact-read share, the staleness distribution against spec v2's 5–10 s design bound, and the late events. Close it with 0 late events and staleness inside the bound, or explain each departure. | 8 |
 | OI-3 | **Public dataset validation** | ULB done (Phase 2b). The TabFormer and IEEE-CIS adapters are ready but not run: both are manual downloads under their owners' terms, and the project never uses anyone's Kaggle credentials. Both sets stay sealed (ADR-0015). | Once you have downloaded them: `riskpulse external prepare <name> && riskpulse external run <name>`, with the protocol and candidate list frozen before the run, and the run recorded in the evaluation ledger. | when the data is available |
-| OI-4 | **CI verification** | Nothing has been pushed, so CI has run none of the following: the 11 Phase 3 integration tests (parity, duplicate delivery, crash recovery, DLQ, degraded mode, persistence), the TensorFlow unit tests and the coverage gate with them (Phase 4 adds the `deep` extra to the unit job), and the image build. Phase 5 adds the native extra to the unit and integration jobs, a C++ sanitizer job, and an image build that compiles `rp_native`. All of them pass locally. | A green CI run on the pushed commit, linked here. | next push |
+| OI-4 | **CI verification** | Nothing has been pushed, so CI has run none of the following: the 11 Phase 3 integration tests (parity, duplicate delivery, crash recovery, DLQ, degraded mode, persistence), the TensorFlow unit tests and the coverage gate with them (Phase 4 adds the `deep` extra to the unit job), and the image build. Phase 5 adds the native extra to the unit and integration jobs, a C++ sanitizer job, and an image build that compiles `rp_native`. Phase 6 adds a Spark parity job (Temurin 17 through `setup-java`) and promtool alert-rule tests in the integration job. All of them pass locally; the Spark test was run in a JRE container, not with `setup-java`. | A green CI run on the pushed commit, linked here. | next push |
 | OI-5 | ~~`make demo`~~ **Closed 2026-12-12** | `make demo` runs from a clean state: demo models (27 s) into `data/demo/registry`, the image with `rp_native`, the full stack as the isolated compose project `riskpulse-demo`, and an unseen population streamed at 500/s. Scorer on the native engine for both roles (self-check Δp 1e-15 and 0), T2 and persistence running with no restarts, and a summary from Prometheus. Memory at about 350/s: T2 66 MB, scorer 180 MB, persist 149 MB, simulator 235 MB. | Met. | 5 ✅ |
-| OI-6 | **Non-stationary `card_age_days`; threshold stability** | The feature is "days since the card was first seen", which the dataset's start bounds, so its mean drifts upward through the 56 days. That drift is visible from train to validation, not only on test. It makes the autoencoder's 1 % validation threshold produce 28–37 % FPR on test. Through the autoencoder's stacker input, it pushes the champion ensemble to 1.18 % review FPR on test, against a 1 % budget; the decline FPR holds at 0.073 % ([ADR-0018 results](adr/0018-deep-models-ensemble-and-decision-rules.md#results-2026-12-11-appended-after-the-run-the-decisions-above-are-unchanged)). | (1) Feature spec v3 with a stationary card-age feature, for example capped at the burn-in length or a "new card" indicator, through the online Lua path and the parity tests. (2) ~~A threshold-stability gate, fixed in an ADR before it is applied, and only to sealed sets~~ done: G7 in policy v3 ([ADR-0020](adr/0020-promotion-policy-v3-latency-and-threshold-stability.md), `3-3657b0aef2`), not yet applied to any data. (3) Re-run selection, then evaluate the frozen choice once on a sealed set (fresh seed). Until then, Phase 6 drift monitoring should alert on the review rate. | 6 (before retraining automation) |
+| OI-6 | ~~Non-stationary `card_age_days`; threshold stability~~ **Closed 2026-12-12** | (1) Feature spec v3 removes `card_age_days` and `card_log_txn_count`, both unbounded in observation time, on evidence from the unburned days 0–41 only ([ADR-0022](adr/0022-feature-spec-v3-stationary-card-history.md), `3-7939b9d7da`). Capped replacements were measured and rejected: in a closed population their only variation is warm-up. (2) G7 in policy v3 ([ADR-0020](adr/0020-promotion-policy-v3-latency-and-threshold-stability.md)). (3) The fresh-seed run, pre-registered and opened once ([ADR-0024](adr/0024-fresh-holdout-evaluation-under-policy-v3.md)): no champion. The two tied leaders, the ensemble and the MLP, fail G7 at decline (1.51 and 1.49). G7 matched the realised label-based test outcome at decline for all five candidates. On ground truth, the decline excess is mostly unreported fraud (OI-13). The ensemble's test review FPR still overran slightly (1.26× on eventual labels). | Done as specified. What remains is tracked as OI-10, OI-12 and OI-13. | 6 ✅ |
 | OI-7 | ~~In-process scoring latency with the ensemble champion~~ **Closed 2026-12-12** | Phase 4: p50 2.25 ms against the 1 ms target. Phase 5 native engine ([ADR-0019](adr/0019-native-inference-engine.md)), 3 runs of `bench_scoring` with the ensemble: one transaction including Redis p50 **0.386 ms** [0.375–0.406], p99 **1.29 ms** [1.22–1.32]; model step 21 µs ([BENCHMARKS](BENCHMARKS.md#phase-5-native-inference-engine-rp_native)). The single-row check is now gate G6 of promotion policy v3 ([ADR-0020](adr/0020-promotion-policy-v3-latency-and-threshold-stability.md)), fixed before any v3 evaluation. The end-to-end re-run with the ensemble moves to OI-1. | Met in every run; G6 by ADR. | 5 ✅ |
 | OI-8 | **Serving API, tracing, hot reload (Phase 5b)** | Deferred from Phase 5 by the Phase 5 brief: FastAPI endpoints, OpenTelemetry through Kafka headers, hot reload of the champion pointer, `models promote` and `rollback` with a CI rollback test, an ONNX Runtime or Treelite reference point. The §11 HTTP target (p99 ≤ 15 ms at 500 requests/s) is unmeasured. | Delivered and measured against §11, or each item explicitly re-scoped by ADR. | 5b |
-| OI-9 | **T2 aggregator memory when replaying a backlog** | Found while building `make demo`: with no checkpoint, T2 starts from the earliest offset. On the development stack's `txn.raw` (5.02M events from several Phase 3 runs and populations), it grew past 256 and then 512 MiB and was killed (exit 137), restarting in a loop. After restarts it restored a checkpoint, but that did not stop the next kill. On a clean topic it uses 66 MB. Phase 3 measured 320–394 MB at 5,000/s. The demo now runs isolated, so it is not affected. | Measure T2's RSS through a full replay of the default dataset. Show memory is bounded by the retention window, or bound it. Make sure a restart cannot fall into the same kill loop. Set the container limit from the measurement. | 6 |
+| OI-9 | **T2 aggregator memory when replaying a backlog** | Found while building `make demo`: with no checkpoint, T2 starts from the earliest offset. On the development stack's `txn.raw` (5.02M events from several Phase 3 runs and populations), it grew past 256 and then 512 MiB and was killed (exit 137), restarting in a loop. After restarts it restored a checkpoint, but that did not stop the next kill. On a clean topic it uses 66 MB. Phase 3 measured 320–394 MB at 5,000/s. The demo now runs isolated, so it is not affected. | Measure T2's RSS through a full replay of the default dataset. Show memory is bounded by the retention window, or bound it. Make sure a restart cannot fall into the same kill loop. Set the container limit from the measurement. | 6b |
+| OI-10 | **Warm-up inside the v3 training window** | The v3 layout trains from day 7, while the 30-day merchant window and label delay fill until about day 24–28. On fresh-v3, `merchant_cb_rate_30d` has PSI 0.67 in days 7–13 and `card_log_devices` 0.29 ([drift report](../reports/phase6/drift/fresh-v3-days7-62-weekly.json)). That part of training sees a regime that does not recur. It was left in the fresh run because the layout was pre-registered (ADR-0020, ADR-0024). | A data layout whose burn-in is at least the longest window plus the label delay, fixed by ADR before any data it applies to is generated. Report the effect on an unburned dataset. | 6b |
+| OI-11 | **Retraining controller, automatic rollback, drift experiment** | Phase 6's exit criterion ("the drift experiment is reproducible from one command") is not met. Phase 6 delivered detection (ADR-0021) and the Spark extract (ADR-0023). The trigger policy, shadow, promotion with guardrails, automatic rollback and the `drift.yaml` experiment are not built. | Built, with the drift experiment run from one command and its alarms, retrain and recovery documented with charts. | 6b |
+| OI-12 | **`card_log_devices` trends slowly upward** | It is bounded (a capped LRU of devices), but device churn keeps filling it. On fresh-v3 its PSI against validation is 0.004, then 0.013, then 0.028 over the three weeks after validation: monotone, still "stable". Over months it may cross 0.1. | Measure it on a longer unburned run. If it keeps rising, replace it in a spec v4 with a windowed count, for example devices in 30 days, by ADR. | 6b |
+| OI-13 | **G7 at the decline level measures label completeness as much as stability** | On fresh-v3's test window, the ensemble's decline FPR is 1.56× its budget on eventual labels and 1.06× on ground truth. Among the top 0.1 % of scores, a large share of "legitimate" rows are unreported fraud. Every candidate's decline ratio on ground truth is ≤ 1.06. | Owner's decision: whether budgets, and G7, hold FPR as the operator sees it (labels, current) or estimate true FPR (for example with a label-completeness correction from matured cohorts). Any change is a policy v4, by ADR, applied only to unburned data. | owner decision, then 6b |
+| OI-14 | **Spark is slower than the reference on one machine** | The Spark job is 1.5× slower than the single-threaded reference (276 s against 188 s on 4.47M rows; 347–357 s against 228 s on 6.1M), with local mode at 4 cores in a 3 GB container. Every transaction is replayed four times (once per entity), plus the Arrow transfer. Its advantage, independent groups, needs more executors than this laptop has. | Measure it on a multi-executor cluster when one is available (AWS is optional and unpaid, so not now). Card groups could be made cheaper by skipping their unused T2 work, but only if parity stays bit-identical. | 8 |
 
 Public-dataset runs are **evaluations of the frozen protocol**, not tuning rounds. Their
 results do not feed back into model choices.
@@ -282,25 +289,48 @@ feature implementation would double the bit-exact parity surface.
 **Exit criteria:** native matches the reference within the contract ✅; native latency meets
 its target with a measured speed-up over the Phase 4 baseline ✅ (2.25 → 0.386 ms p50).
 
-## Phase 6 — Monitoring, drift, automated retraining
+## Phase 6 — Drift detection, feature spec v3, Spark backfill, fresh-holdout run ✅
 
-- Monitor service: PSI and KS against frozen reference bins, score drift, label-matured
-  PR-AUC and recall. Prometheus exporters and Grafana dashboards (operations, model quality,
-  drift).
-- **Spark batch backfill** (retained by the owner's decision of 2026-12-11): a PySpark job
-  computes the spec's features over the Parquet history, for retraining extracts and T3
-  profiles. It is checked against the reference engine with the parity test that the online
-  path passes; any tolerance it needs (floating-point summation order) is stated and
-  justified in an ADR.
-- Retraining controller: trigger policy with cooldown → Spark extract → train → gates →
-  register → shadow → promote. **Automatic rollback** when post-promotion guardrails are
-  breached (error rate, p99 latency, decline rate, score PSI against the shadow baseline).
-- **Drift experiment:** run the simulator with a drift schedule (benign seasonal shift, then
-  a new attack type), and show the monitor raising the right alarms, retraining, and recall
-  recovering.
+Priorities from the owner's Phase 6 brief: Spark batch processing, feature parity, drift
+detection, threshold stability, and evaluation on fresh holdout data under policy v3.
 
-**Exit criteria:** the drift experiment is reproducible from one command and documented with
-charts.
+- **Drift detection** ([ADR-0021](adr/0021-drift-detection-and-alerting.md)):
+  - **Reference profile:** frozen into every model card at training. It covers the
+    validation window: quantile bins with point masses separated, binary and top-K
+    categorical bins, score bins and flag rates.
+  - **Statistics:** PSI and offline KS. `riskpulse monitor drift` reports any days the
+    caller may read.
+  - **Online:** a sliding 50k-row window in the scorer, updated after each commit. It costs
+    0.29 µs on the scoring path, down from 117.8 µs in the first, inline version, which was
+    rejected.
+  - **Alerting:** four Prometheus rules, unit-tested with promtool, plus a Grafana drift row.
+- **Feature spec v3** ([ADR-0022](adr/0022-feature-spec-v3-stationary-card-history.md)):
+  removes the two features that grow without bound with observation time. The evidence came
+  from the unburned days 0–41 only and is reproducible with
+  `scripts/drift_spec_v2_evidence.py`. The change is transform-only, so the Lua state and
+  the parity contract are unchanged. `load_split` now refuses a backfill from another spec.
+- **Spark batch backfill** ([ADR-0023](adr/0023-spark-batch-backfill.md)):
+  - **Design:** entity-partitioned (card, merchant with its labels, device, IP). Each group
+    is replayed by the reference engine itself, so the output is **bit-identical** to the
+    reference backfill.
+  - **Parity:** identical on 4,465,717 rows (default) and on 6,114,697 rows (fresh-v3).
+  - **Tooling:** `Dockerfile.spark` with JRE 17, `make spark-image`, `spark-test` and
+    `backfill-spark`, and a CI job.
+  - **Speed:** slower than the reference on this laptop (OI-14).
+- **Threshold stability:** G7 applied for the first time, together with online flag-rate
+  monitoring against the card's rates (alert band 0.8–1.25×).
+- **Fresh-holdout evaluation under policy v3**
+  ([ADR-0024](adr/0024-fresh-holdout-evaluation-under-policy-v3.md)):
+  - **Protocol:** pre-registered and hash-checked, then a new seed and 77 days, opened once.
+  - **Outcome: no champion.** The tied leaders fail G7 at decline. G7's decline verdict
+    matched the realised label-based test outcome for every candidate. On ground truth, most
+    of the decline excess is unreported fraud (OI-13).
+
+**Not done, moved to Phase 6b (OI-11):** the retraining controller (trigger policy with
+cooldown → Spark extract → train → gates → register → shadow → promote), automatic rollback
+on post-promotion guardrails, and the reproducible drift experiment, which was Phase 6's
+original exit criterion. Label-matured PR-AUC and recall monitoring belongs with the
+controller.
 
 ## Phase 7 — AWS SageMaker
 
@@ -366,3 +396,11 @@ link to raw results.
    established before evaluation on fresh holdout data.** This is ADR-0020 (policy v3). No
    tuning against previously evaluated test data, and model correctness is never traded for
    a performance target.
+
+### 2026-12-12 (Phase 6 brief)
+
+7. **Phase 6 prioritises Spark batch processing, feature parity, drift detection, threshold
+   stability, and evaluation on fresh holdout data under policy v3.** Remaining open issues
+   stay tracked. Correctness is not compromised to meet benchmark targets, and measured
+   results and trade-offs are documented. The retraining controller and the drift experiment
+   therefore move to Phase 6b.

@@ -1,0 +1,22 @@
+{
+  "feature_spec_version": "3-7939b9d7da",
+  "dataset": "fresh-v3",
+  "dataset_fingerprint": "af7d6df30c662c5bf0bb692c21501e8bc0b8c509fdba46692d5fed451f922fba",
+  "rows": 6114697,
+  "wall_seconds": 356.56,
+  "backfill_engine": "spark",
+  "spark": {
+    "version": "4.3.0",
+    "master": "local[4]",
+    "driver_memory": "1536m"
+  },
+  "created_at": "2026-12-12T02:39:14+00:00",
+  "parity": {
+    "rows": [
+      6114697,
+      6114697
+    ],
+    "columns": {},
+    "identical": true
+  }
+}

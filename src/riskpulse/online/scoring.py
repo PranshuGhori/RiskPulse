@@ -32,6 +32,7 @@ import numpy as np
 import orjson
 import redis
 from confluent_kafka import Consumer, KafkaError, Message, Producer, TopicPartition
+from numpy.typing import NDArray
 from pydantic import ValidationError
 from threadpoolctl import threadpool_limits
 
@@ -42,6 +43,7 @@ from riskpulse.ml.decision import APPROVE, DECLINE, REVIEW
 from riskpulse.ml.native import EngineMode, NativeScorer, select_engine
 from riskpulse.ml.registry import Registry
 from riskpulse.ml.scorer import Scorer
+from riskpulse.monitoring.drift import DriftWindow, ReferenceProfile
 from riskpulse.observability.logging import get_logger
 from riskpulse.online import metrics as m
 from riskpulse.online.events import decode_txn
@@ -88,6 +90,7 @@ class Models:
     degraded: ServingScorer
     degraded_id: str
     engines: dict[str, dict[str, Any]] = field(default_factory=dict)  # role -> selection report
+    profile: ReferenceProfile | None = None  # the champion's drift reference (ADR-0021)
 
     @classmethod
     def from_registry(cls, root: Path, engine: EngineMode = "auto") -> Models:
@@ -111,7 +114,83 @@ class Models:
                 "model_loaded", role=role, model_id=bid, engine=report["engine"],
                 reason=report.get("reason"),
             )  # fmt: skip
-        return cls(loaded["champion"], cid, loaded["degraded"], did, reports)
+        return cls(
+            loaded["champion"], cid, loaded["degraded"], did, reports, _profile(reg.get(cid).card)
+        )
+
+
+def _profile(card: dict[str, Any]) -> ReferenceProfile | None:
+    """The champion's reference profile; bundles trained before Phase 6 have none."""
+    raw = card.get("reference_profile")
+    if raw is None:
+        log.warning("drift_profile_missing", reason="bundle predates ADR-0021")
+        return None
+    profile = ReferenceProfile.from_dict(raw)
+    if profile.feature_spec_version != FEATURE_SPEC_VERSION:
+        log.warning("drift_profile_spec_mismatch", profile=profile.feature_spec_version)
+        return None
+    return profile
+
+
+class DriftMonitor:
+    """Feeds the champion's scored rows to a sliding :class:`DriftWindow`; exports gauges.
+
+    Off the latency path (ADR-0021 §3): :meth:`observe` only keeps a reference to the
+    batch's arrays. The worker calls :meth:`flush` after the batch's outputs are acknowledged
+    and its offsets committed. The window is updated once at least ``flush_rows`` rows or
+    ``flush_every_s`` seconds have accumulated, which amortises its fixed per-call cost over
+    many micro-batches. PSI is recomputed at most every ``export_every_s``.
+
+    Degraded-mode rows are excluded: their T1/T2 columns are defaults, not inputs, so they
+    would read as drift.
+    """
+
+    def __init__(
+        self,
+        profile: ReferenceProfile,
+        window: int = 50_000,
+        *,
+        export_every_s: float = 5.0,
+        clock: Callable[[], float] = time.monotonic,
+        flush_rows: int = 256,
+        flush_every_s: float = 1.0,
+    ) -> None:
+        self.window = DriftWindow(profile, window)
+        self.export_every_s, self.clock = export_every_s, clock
+        self.flush_rows, self.flush_every_s = flush_rows, flush_every_s
+        self._pending: list[tuple[NDArray[Any], NDArray[Any], NDArray[Any]]] = []
+        self._pending_rows = 0
+        self._last_export = self._last_flush = -float("inf")
+        for level, rate in profile.flag_rates.items():
+            m.DRIFT_FLAG_RATE_REFERENCE.labels(level).set(rate)
+
+    def observe(self, X: NDArray[Any], p: NDArray[Any], codes: NDArray[Any]) -> None:
+        """O(1): the arrays are fresh per batch and never mutated after scoring."""
+        self._pending.append((X, p, codes))
+        self._pending_rows += len(X)
+
+    def flush(self, force: bool = False) -> bool:
+        """Apply the pending rows if enough have accumulated (or ``force``); True if applied."""
+        now = self.clock()
+        due = self._pending_rows >= self.flush_rows or now - self._last_flush >= self.flush_every_s
+        if not self._pending or not (due or force):
+            return False
+        X = np.concatenate([b[0] for b in self._pending])
+        p = np.concatenate([b[1] for b in self._pending])
+        codes = np.concatenate([b[2] for b in self._pending])
+        self._pending, self._pending_rows, self._last_flush = [], 0, now
+        self.window.add(X, p, codes >= REVIEW, codes >= DECLINE)
+        if now - self._last_export >= self.export_every_s:
+            self._last_export = now
+            self.export()
+        return True
+
+    def export(self) -> None:
+        for name, value in self.window.psi().items():
+            m.DRIFT_PSI.labels(name).set(value)
+        for level, rate in self.window.flag_rates().items():
+            m.DRIFT_FLAG_RATE.labels(level).set(rate)
+        m.DRIFT_WINDOW_ROWS.set(self.window.filled)
 
 
 DECISIONS: dict[int, Decision] = {
@@ -131,11 +210,16 @@ class ScoringCore:
     """Everything between decoded transactions and output payloads; no Kafka."""
 
     def __init__(
-        self, store: OnlineFeatureStore | None, models: Models, breaker: CircuitBreaker
+        self,
+        store: OnlineFeatureStore | None,
+        models: Models,
+        breaker: CircuitBreaker,
+        drift: DriftMonitor | None = None,
     ) -> None:
         self.store = store
         self.models = models
         self.breaker = breaker
+        self.drift = drift
 
     def features(self, txns: list[TxnIn]) -> list[OnlineFeatures] | None:
         if self.store is None or not self.breaker.allow():
@@ -173,6 +257,8 @@ class ScoringCore:
                 if n:
                     m.SCORER_RULE_ESCALATIONS.labels(rule.name).inc(n)
         m.SCORER_STAGE.labels("model").observe(time.perf_counter() - t)
+        if self.drift is not None and not degraded:
+            self.drift.observe(X, p, codes)  # O(1); applied after the commit
 
         now = datetime.now(UTC)
         scored_at = utc_iso(now)
@@ -252,6 +338,7 @@ class ScoringWorker:
         max_events: int | None = None,
         idle_exit_s: float | None = None,
         engine: EngineMode = "auto",
+        drift_window: int = 50_000,
     ) -> None:
         if not namespace.startswith(FEATURE_SPEC_VERSION):
             raise ValueError(f"namespace {namespace!r} must start with {FEATURE_SPEC_VERSION}")
@@ -265,7 +352,9 @@ class ScoringWorker:
             log.warning("redis_unavailable_at_start", error=str(exc)[:200])
             store = None
         self.breaker = CircuitBreaker(breaker_cooldown_s)
-        self.core = ScoringCore(store, self.models, self.breaker)
+        profile = self.models.profile
+        drift = DriftMonitor(profile, drift_window) if profile and drift_window > 0 else None
+        self.core = ScoringCore(store, self.models, self.breaker, drift)
         self.client, self.namespace, self._redis_url = client, namespace, redis_url
         self.consumer = Consumer(consumer_config(bootstrap, group, offset_reset))
         self.producer = Producer(producer_config(bootstrap, f"{group}-producer"))
@@ -348,6 +437,11 @@ class ScoringWorker:
         m.SCORER_STAGE.labels("commit").observe(time.perf_counter() - t)
         self.handled += len(msgs)
         m.SCORER_BATCH.observe(time.perf_counter() - started)
+        drift = self.core.drift
+        if drift is not None:  # after the outputs are acknowledged: off the latency path
+            t = time.perf_counter()
+            if drift.flush():
+                m.SCORER_STAGE.labels("drift").observe(time.perf_counter() - t)
 
     def _produce(self, topic: str, key: bytes, value: bytes, headers: list[Any]) -> None:
         while True:

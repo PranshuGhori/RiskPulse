@@ -1,0 +1,37 @@
+# syntax=docker/dockerfile:1.7
+# Spark batch image (ADR-0023): Python 3.12, a headless JRE 17 and the spark extra. It runs
+# `riskpulse features backfill-spark` in local mode against a mounted data directory.
+# Separate from the service image, which needs no JVM.
+
+ARG PYTHON_VERSION=3.12
+
+FROM ghcr.io/astral-sh/uv:0.11 AS uv
+
+FROM python:${PYTHON_VERSION}-slim-bookworm
+COPY --from=uv /uv /usr/local/bin/uv
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openjdk-17-jre-headless procps \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -s "$(dirname "$(dirname "$(readlink -f "$(command -v java)")")")" /opt/java
+ENV JAVA_HOME=/opt/java \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    PATH=/opt/venv/bin:$PATH \
+    PYTHONUNBUFFERED=1
+WORKDIR /src
+RUN --mount=type=cache,target=/root/.cache/uv \
+    --mount=type=bind,source=uv.lock,target=uv.lock \
+    --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
+    uv sync --frozen --no-dev --extra spark --no-install-project
+COPY pyproject.toml uv.lock README.md LICENSE ./
+COPY src ./src
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --frozen --no-dev --extra spark --no-editable \
+ && python -c "import pyspark, riskpulse.features.spark_backfill; print('spark', pyspark.__version__)" \
+ && java -version
+RUN useradd --uid 10001 --create-home riskpulse && mkdir -p /app && chown riskpulse /app
+USER riskpulse
+WORKDIR /app
+ENTRYPOINT ["riskpulse"]

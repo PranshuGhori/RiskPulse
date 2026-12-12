@@ -307,3 +307,17 @@ def test_store_assembles_one_round_trip_and_reloads_a_lost_script() -> None:
     assert keys.t2_watermark(spec) not in fake.kv
     reset_watermark(fake, 42, spec)  # type: ignore[arg-type]
     assert fake.kv[keys.t2_watermark(spec)] == b"42"
+
+
+def test_drift_monitor_sees_champion_rows_only(raw_events: list[tuple[bytes, bytes]]) -> None:
+    from riskpulse.monitoring.drift import build_profile
+    from riskpulse.online.scoring import DriftMonitor
+
+    txns, evs = _batch(raw_events)
+    X = np.random.default_rng(0).normal(size=(500, N_FEATURES)).astype(np.float32)
+    mon = DriftMonitor(build_profile(X, window="v", feature_spec_version="x"), window=100)
+    ScoringCore(_Store(), _models(), CircuitBreaker(), mon).score(txns, evs, 0.0)  # type: ignore[arg-type]
+    ScoringCore(None, _models(), CircuitBreaker(), mon).score(txns, evs, 0.0)  # degraded
+    assert mon.window.filled == 0  # nothing is applied on the scoring path
+    assert mon.flush(force=True)
+    assert mon.window.filled == len(txns)  # degraded rows (T0 defaults) were not kept
