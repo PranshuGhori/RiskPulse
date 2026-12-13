@@ -106,7 +106,7 @@ services:
   # ------------------------------------------------------------------ observability
   prometheus:
     <<: *defaults
-    image: prom/prometheus:v3.5.0
+    image: prom/prometheus:v3.16.0
     profiles: [observability]
     ports: ["${RISKPULSE_PROMETHEUS_PORT:-9090}:9090"]
     command:
