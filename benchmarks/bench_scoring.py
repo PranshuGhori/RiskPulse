@@ -2,7 +2,8 @@
 
 Measures what one scoring call costs once a transaction is decoded: the Redis round trip
 (T1 Lua script for every transaction + T2 snapshot reads, pipelined) plus feature assembly
-plus the champion model, for micro-batches of 1, 32 and 256 transactions. This is the
+plus the champion model, plus the decision-memo write (a second pipelined round trip,
+ADR-0032), for micro-batches of 1, 32 and 256 transactions. This is the
 ARCHITECTURE §11 target "in-process scoring including the Redis round trip".
 
 Card state is warmed first by replaying the first ``--warm-days`` of the dataset (T2
@@ -30,6 +31,7 @@ from riskpulse.features.backfill import load_labels
 from riskpulse.features.engine import TxnIn
 from riskpulse.features.spec import FEATURE_SPEC_VERSION, t2_snapshot
 from riskpulse.online import keys
+from riskpulse.online.memo import T2_SLICE, Memo
 from riskpulse.online.scoring import Models
 from riskpulse.online.store import OnlineFeatureStore, publish_t2
 from riskpulse.online.t2 import T2Aggregator
@@ -101,7 +103,7 @@ def main() -> None:  # noqa: PLR0915 - a linear benchmark script
     with threadpool_limits(1):
         for size in (1, 32, 256):
             n_calls = min(args.calls, (len(timed) - pos) // size)
-            feat_ns, model_ns, total_ns = [], [], []
+            feat_ns, model_ns, memo_ns, total_ns = [], [], [], []
             for _ in range(n_calls):
                 batch = timed[pos : pos + size]
                 pos += size
@@ -109,17 +111,28 @@ def main() -> None:  # noqa: PLR0915 - a linear benchmark script
                 online = store.compute(batch)
                 b = time.perf_counter_ns()
                 X = np.array([o.features for o in online], np.float32)
-                models.champion.decide(models.champion.predict_proba(X), X)
+                p = models.champion.predict_proba(X)
+                codes = models.champion.decide(p, X)
                 c = time.perf_counter_ns()
+                stamp = datetime.now(UTC).isoformat(timespec="milliseconds")
+                memos = [
+                    Memo(float(p[i]), int(codes[i]), 0, o.t2.stale_ms,
+                         tuple(float(v) for v in X[i, T2_SLICE]), stamp, models.champion_id)
+                    for i, o in enumerate(online)
+                ]  # fmt: skip
+                store.remember(batch, memos)
+                d = time.perf_counter_ns()
                 feat_ns.append(b - a)
                 model_ns.append(c - b)
-                total_ns.append(c - a)
+                memo_ns.append(d - c)
+                total_ns.append(d - a)
             tot = latency_summary(total_ns)
             results[f"batch_{size}"] = {
                 "calls": n_calls,
                 "per_call": tot,
                 "features_redis": latency_summary(feat_ns),
                 "model": latency_summary(model_ns),
+                "memo_redis": latency_summary(memo_ns),
                 "per_txn_mean_us": round(tot["mean_us"] / size, 2),
                 "txn_per_s_single_thread": round(size / (tot["mean_us"] / 1e6)),
             }
@@ -131,7 +144,8 @@ def main() -> None:  # noqa: PLR0915 - a linear benchmark script
         {
             "kind": "pipeline",
             "path": "decoded txns → Redis (T1 Lua + T2 reads, 1 pipelined round trip) → "
-            "features → champion model + decision policy (1 thread)",
+            "features → champion model + decision policy (1 thread) → decision memos "
+            "(1 pipelined round trip, ADR-0032)",
             "champion": models.champion_id,
             "champion_model": type(models.champion.model).__name__,
             "engine": models.engines["champion"]["engine"],

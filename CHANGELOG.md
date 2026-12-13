@@ -7,6 +7,29 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Final stabilization: immutable decision of record** (ADR-0032, closes OI-22).
+  - **Decision memo** (`online/memo.py`, 92 B): written `SET NX` next to the de-dup key
+    after scoring and before produce. The T1 Lua script returns it on redelivery in the same
+    round trip, and the scorer re-emits the first record unchanged except
+    `replayed: true`, whatever T2 or the champion now say.
+  - **`score_log_by_txn`** (migration `0003_score_log.cql`): every `txn.scored` record,
+    keyed by its log position, never overwritten. `persist.decision_of_record()` reads the
+    first row.
+  - **Metrics:** `riskpulse_scorer_replays_total{decision_source="memo"|"rescored"}`,
+    `riskpulse_scorer_stage_seconds{stage="memo"}` and
+    `riskpulse_scorer_errors_total{component="redis_memo"}`.
+- **Final stabilization: Redis namespace tooling** (closes OI-23).
+  - `riskpulse infra redis-namespaces` lists each namespace: key kinds, newest-write age
+    from TTLs, idle time and estimated size.
+  - `riskpulse infra purge-namespace` is a dry run by default. It refuses the serving
+    namespace, and any namespace written or read within `--min-idle-s`.
+  - The retired spec-v2 namespace was removed locally: 400,342 keys
+    (`reports/final/redis-purge-spec-v2.json`).
+- **`docs/EXPERIMENTS.md`:** every evaluation of held-out data, and the record of the three
+  unsuccessful recovery attempts.
+- **LIMITATIONS §7:** every unverified performance target. **BENCHMARKS:** a summary table
+  and the final-stabilization results (scoring with the memo, 3 runs; chaos with replay
+  identity, 33 of 33).
 - **Phase 8: policy v4 independent validation** (ADR-0030).
   - Pre-registered and hash-locked before generation, on fresh seed 20261214: the
     `exp8-*` configs and `riskpulse experiment v4-validation` (`make v4-validation`).
@@ -31,6 +54,15 @@ All notable changes to this project are documented here. The format follows
   - BENCHMARKS Phase 8.
 
 ### Changed
+- **Persistence:** scores are appended to `score_log_by_txn`. `scores_by_txn` (an upsert,
+  which kept the *last* record) is no longer written; its rows are kept.
+- **The bake guard skips `replayed` records:** each redelivery used to be counted a second
+  time.
+- **`make chaos`** writes `build/chaos.json` unless `CHAOS_OUT` is set, and refuses to
+  overwrite a file under `reports/`. The committed Phase 8 run is no longer at risk.
+- **`bench_scoring.py`** times the decision-memo write as part of the scoring path.
+- **README** rewritten for publication. Its diagram showed a FastAPI service in front of the
+  scorers, which was never built; it now shows the system as built.
 - **T2 container memory limit:** 512 MB → 768 MB. Measured peak at least 481 MB replaying a
   backlog (OI-9).
 - **ARCHITECTURE, as built:**
@@ -42,6 +74,12 @@ All notable changes to this project are documented here. The format follows
 - **ADR-0028:** the outcome is recorded. Status: rejected as default.
 
 ### Fixed
+- **Scorers and the persistence writer no longer exit when a broker restarts.**
+  - **Symptom:** a synchronous offset commit that met `COORDINATOR_LOAD_IN_PROGRESS` (or
+    another transient coordinator or transport error) raised, and the process exited. Found
+    by the chaos suite, in which both scorers died.
+  - **Fix:** `kafka_util.commit_sync` retries these errors with backoff for up to 30 s, and
+    counts each retry in `riskpulse_scorer_errors_total{component="commit_retry"}`.
 - **Integration rollback test:** no longer leaks about 8k Redis keys a run (de-dup snapshots
   for 24 h, card state for 30 days). New `redis_namespace` fixture.
 - **Chaos harness:** closes its log files.

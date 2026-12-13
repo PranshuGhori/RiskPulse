@@ -1,0 +1,45 @@
+# make demo, feature spec v3, second run, 2026-12-12 (working tree on top of 1fe2415)
+# Purpose: check whether the summary's gap between scored transactions and persisted rows is
+# processing lag. Host: M3, 8 GB, swap 4.5 -> 6.6 GB used during the run; Docker VM 4.1 GB, no other containers.
+
+## Summary printed by make demo (read as soon as scoring started)
+RiskPulse demo
+  services up      : persistence-writer=1, scorer=1, simulator=1, t2-aggregator=1
+  scored           : 8,437 transactions (112.9/s over 1 min)
+  decisions        : approve 8,384 (98.48%), decline 4 (0.05%), review 125 (1.47%)
+  engine           : champion=native (0f0c020526f2d763), degraded=native (3e5ec6ea20c22a97)
+  native parity    : {'champion': 6.661338147750939e-16, 'degraded': 0.0} (load-time self-check)
+  latency p99 (1m) : batch 5,000.00 ms, model 23.650 ms
+  T2 events        : 12,897
+  persisted rows   : score_log_by_txn 2,345, transactions_by_card 7,399, transactions_by_day 7,399
+  dashboards       : http://localhost:3001 (RiskPulse folder: Scoring, Pipeline)
+  metrics          : http://localhost:9091
+
+## While streaming (Prometheus counters, 10 s apart)
+scored=9937  persisted=4048   gap=5889
+scored=18437 persisted=4437   gap=14000
+scored=26437 persisted=4437   gap=22000
+scored=38111 persisted=8437   gap=29674
+scored=40582 persisted=13999  gap=26583
+scored=42822 persisted=15273  gap=27549
+The writer advances in steps (batches) and fell behind the scorer on a swapping host.
+
+## Restarts (not OOM kills: OOMKilled=false)
+Simulator stopped at about 18:00 local. Under memory pressure the scorer logged
+decision_memo_failed (Redis TimeoutError, 500 rows), then commit_retry (_WAIT_COORD) until the
+30 s commit deadline passed, and exited; Docker restarted it (restart: unless-stopped). The T2
+aggregator and the persistence writer (WriteTimeout retries, then _WAIT_COORD) restarted the
+same way. Prometheus counters reset with the processes, so they cannot be compared after this.
+
+## After draining (ground truth: Kafka offsets and Cassandra)
+riskpulse-scorer   txn.raw     committed=67,334 end=67,334 lag=0
+riskpulse-persist  txn.raw     committed=67,334 end=67,334 lag=0
+riskpulse-persist  txn.scored  committed=67,834 end=67,834 lag=0   (67,334 + 500 redelivered)
+score_log_by_txn: distinct txns 67,334; rows 67,834; txns with more than one row 500;
+  replayed rows 500; replayed rows whose decision, score or model differ from the first 0;
+  transactions whose first row is the original (not replayed) 67,334.
+transactions_by_day: 67,334 rows.
+
+## Conclusion
+The gap is processing lag: once the pipeline drained, every scored transaction was persisted,
+and the redelivered batch kept each transaction's first decision as its decision of record.

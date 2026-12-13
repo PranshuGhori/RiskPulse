@@ -8,6 +8,9 @@ The pipeline holds, in order:
 3. ``GET`` of each transaction's T2 entity keys.
 
 Features are then computed with the reference engine's own transforms.
+
+After scoring, :meth:`OnlineFeatureStore.remember` stores each fresh decision's memo
+(ADR-0032), so a redelivery re-emits it unchanged.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from redis.exceptions import NoScriptError
 from riskpulse.features.engine import TxnIn, t0_features, t1_features, t2_features
 from riskpulse.features.spec import FEATURE_SPEC_VERSION, PARAMS, FeatureParams
 from riskpulse.online import keys, t1, t2
+from riskpulse.online.memo import Memo
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +32,7 @@ class OnlineFeatures:
     features: tuple[float, ...]
     duplicate: bool  # T1 returned the snapshot stored at first delivery
     t2: t2.T2Read
+    memo: Memo | None = None  # the first delivery's decision, if it was stored (ADR-0032)
 
 
 class OnlineFeatureStore:
@@ -59,7 +64,7 @@ class OnlineFeatureStore:
         raws = iter(res[1 + n :])
         out = []
         for t, reply in zip(txns, replies, strict=True):
-            snap, dup = t1.parse_reply(reply)
+            snap, dup, raw_memo = t1.parse_reply(reply)
             ent = [next(raws) if k else None for k in t2.entity_keys(t, self.spec)]
             read = t2.assemble(t, wm, ent)
             feats = (
@@ -67,15 +72,28 @@ class OnlineFeatureStore:
                 *t1_features(t, snap, self.p),
                 *t2_features(read.values, self.p),
             )
-            out.append(OnlineFeatures(feats, dup, read))
+            memo = Memo.decode(raw_memo) if raw_memo is not None else None
+            out.append(OnlineFeatures(feats, dup, read, memo))
         return out
+
+    def remember(self, txns: list[TxnIn], memos: list[Memo]) -> None:
+        """Store decision memos, first one wins (``NX``), with the de-dup key's TTL."""
+        if not txns:
+            return
+        pipe = self.r.pipeline(transaction=False)
+        for t, memo in zip(txns, memos, strict=True):
+            pipe.set(
+                keys.decision(t.card, t.txn_id, self.spec), memo.encode(),
+                px=self.seen_ttl_ms, nx=True,
+            )  # fmt: skip
+        pipe.execute(raise_on_error=True)
 
     def _round_trip(self, txns: list[TxnIn]) -> list[Any]:
         pipe = self.r.pipeline(transaction=False)
         pipe.get(keys.t2_watermark(self.spec))
         for t in txns:
             args = t1.script_args(t, self.seen_ttl_ms)
-            pipe.evalsha(self.sha, 2, *t1.script_keys(t, self.spec), *args)
+            pipe.evalsha(self.sha, 3, *t1.script_keys(t, self.spec), *args)
         for t in txns:
             for k in t2.entity_keys(t, self.spec):
                 if k:

@@ -15,7 +15,7 @@ It also says plainly what is **built**, what is **designed but not built**, and 
 - [ARCHITECTURE.md](ARCHITECTURE.md): the design, section by section;
 - [PLAN.md](PLAN.md): phases, status and open issues (OI-n);
 - [BENCHMARKS.md](BENCHMARKS.md): every measured number, with its method;
-- [adr/](adr/README.md): 30 decision records, each with its context and alternatives.
+- [adr/](adr/README.md): 32 decision records, each with its context and alternatives.
 
 ---
 
@@ -32,7 +32,8 @@ Suggested order, about two days of focused reading:
 4. **Models and evaluation** (section 4, ADR-0010, 0011, 0012, 0015, 0018).
 5. **Governance** (section 5, ADR-0015, 0020, 0024–0028, 0030): how a model earns the
    right to serve, and how the project avoids fooling itself.
-6. **Serving and reliability** (sections 6–7, ADR-0017, 0019, 0026, 0029).
+6. **Serving and reliability** (sections 6–7, ADR-0006, 0017, 0019, 0026, 0029, 0031,
+   0032).
 7. **Run it** (section 10). Change one thing and watch the tests catch it.
 
 ---
@@ -70,11 +71,11 @@ flowchart LR
     SIM[Simulator<br/>riskpulse sim stream] -->|txn.raw key=card| K[(Kafka KRaft)]
     SIM -->|txn.labels delayed| K
     K --> SC[Scoring workers<br/>Python + rp_native C++ model engine]
-    SC <-->|T1: one Lua call per card txn<br/>T2: snapshot read, same round trip| R[(Redis)]
+    SC <-->|T1: one Lua call per card txn<br/>T2: snapshot read, same round trip<br/>decision memo before produce| R[(Redis)]
     K --> T2[T2 aggregator<br/>Python service, checkpointed]
     T2 -->|versioned snapshots| R
     SC -->|txn.scored| K
-    K --> PW[Persistence writer] --> C[(Cassandra)]
+    K --> PW[Persistence writer] -->|history, labels,<br/>append-only score log| C[(Cassandra)]
     SC -->|metrics| P[Prometheus/Grafana<br/>drift alerts]
     REG[(File registry<br/>champion/degraded pointers)] -->|hot reload 2 s| SC
     K -->|txn.scored| G[Bake guard] -->|rollback| REG
@@ -118,6 +119,8 @@ Follow this in the code:
        again, so its T0+T1 features are identical and nothing is counted twice (ADR-0006).
      - The snapshot is kept for the de-dup window, `redis.dedupe_window_s` (24 h by
        default). It costs about 300 B per transaction, which is what sizes Redis (ADR-0031).
+     - On a redelivery the script also returns the transaction's **decision memo**, if
+       one was stored (step 6).
      - Python then computes the T1 features from the snapshot with the *same* function the
        offline engine uses (`t1_features`). Only the state transition exists twice: in Lua
        and in Python.
@@ -133,12 +136,19 @@ Follow this in the code:
 5. **Decision.** `ml/decision.py` → `DecisionPolicy` holds two thresholds fixed on
    validation data (review, decline), plus escalation-only rules.
 6. **Output.**
-   - The worker produces a `ScoredTransaction` to `txn.scored`: score, decision, model
+   - **First** the worker stores a **decision memo** per freshly scored transaction, next to
+     its de-dup key (`online/memo.py`, 92 bytes: score, decision, model, `scored_at`, the
+     six T2 values). One pipelined round trip, `SET NX` (ADR-0032).
+   - **Then** it produces a `ScoredTransaction` to `txn.scored`: score, decision, model
      version, the feature vector, `degraded`, `t2_stale_ms`, `replayed`.
    - **Then** it commits the Kafka offset. This order means at-least-once delivery, made
-     safe by idempotency (ADR-0017).
+     safe by idempotency (ADR-0017). A redelivered transaction finds its memo and re-emits
+     the first record unchanged, even if T2 or the champion changed in between.
 7. **Off the hot path:**
-   - `online/persist.py` writes all three topics to Cassandra, with upserts by `txn_id`;
+   - `online/persist.py` writes all three topics to Cassandra: transactions and labels as
+     upserts by `txn_id`, scores **appended** to `score_log_by_txn`, keyed by their
+     position on `txn.scored`. The first row per `txn_id` is the decision of record, and
+     nothing overwrites it (ADR-0032);
    - Prometheus scrapes the workers, and the drift monitor in the scorer computes PSI
      against the champion's frozen reference profile (`monitoring/drift.py`, ADR-0021).
 
@@ -147,13 +157,18 @@ Follow this in the code:
   `degraded=true`.
 - **A worker killed:** its partitions move to the others after `session.timeout.ms` (about
   10 s), and the uncommitted events are redelivered.
-  - They get the stored T1 snapshot, so T0+T1 are identical.
-  - T2 is read again, so the score can differ. The first `txn.scored` record per `txn_id`
-    is the decision of record (ADR-0006 amendment, OI-22).
+  - They get the stored T1 snapshot and the decision memo, so the record they produce is
+    the first one again, with `replayed: true`.
+  - Without a memo (the de-dup window expired, or the first delivery was degraded) the
+    transaction is re-scored. The score log still keeps the first record as the decision
+    of record.
 - **Redis full:** at `maxmemory` (`noeviction`), every T1 call fails, so the breaker sends
   all traffic to the degraded model until memory is freed. This is alerted on
   (ADR-0031).
 - **The T2 aggregator down:** scoring continues on stale snapshots.
+- **The broker restarted:** producers retry, and offset commits retry the coordinator's
+  transient "loading" errors for up to 30 s (`online/kafka_util.py` → `commit_sync`). Before
+  the chaos suite found this, both scorers exited on it.
 
 ---
 
@@ -312,11 +327,14 @@ The pre-registrations are hashed in `reports/*/preregistration-*.sha256`.
 - **Replay safety** (ADR-0006):
   - deterministic `txn_id`s;
   - features in event time;
-  - Lua de-duplication that stores the first delivery's state snapshot. T0+T1 are exact on
-    replay; T2 is re-read (see the ADR-0006 amendment for what that does and does not
-    guarantee);
+  - Lua de-duplication that stores the first delivery's state snapshot, so T0+T1 are exact
+    on replay;
+  - a decision memo written before the record is produced, so a replay re-emits the first
+    decision. T2 and the model may have changed in between (ADR-0032; the ADR-0006
+    amendment records why it was needed);
   - versioned T2 snapshots;
-  - upserts by `txn_id`.
+  - upserts by `txn_id` for transactions and labels, an append-only score log for
+    decisions.
 - **Tests that kill things:**
   - `tests/integration/test_stream_recovery.py`: a crash between the state update and the
     commit; poison messages; a Redis outage;
@@ -324,8 +342,9 @@ The pre-registrations are hashed in `reports/*/preregistration-*.sha256`.
   - `tests/chaos/test_chaos.py` (Phase 8): SIGKILL a scorer or the T2 aggregator, and
     restart the broker or Redis, mid-stream. It checks that no transaction is lost, that
     every non-degraded transaction's T0+T1 features match the reference, and that nothing is
-    over-counted. It reports the event-time lag and T2 change of every redelivery. All four
-    pass (`reports/phase8/chaos.json`).
+    over-counted. Since ADR-0032 it also requires every redelivered record to equal its first
+    record in every field but `replayed`. Phase 8 run: `reports/phase8/chaos.json`; final
+    run: `reports/final/chaos.json`.
 
 ---
 
@@ -365,7 +384,7 @@ The pre-registrations are hashed in `reports/*/preregistration-*.sha256`.
 | `configs/` | Simulator and experiment configs; each experiment's arms are hashed | `simulator/*.yaml` |
 | `benchmarks/` | Every benchmark script; results in `benchmarks/results/` or `reports/` | `bench_stream.py` |
 | `scripts/` | Records verification (pre-registration hashes, append-only ledger; in CI), and one-off analyses kept for reproducibility | `verify_records.py`, `policy_v4_replay.py` |
-| `tests/unit` | About 290 tests; coverage gate 85 % | |
+| `tests/unit` | About 300 tests; coverage gate 85 % | |
 | `tests/integration` | Against a live stack (`make up`; `RISKPULSE_INTEGRATION=1`) | |
 | `tests/chaos` | Process kills and restarts (`make chaos`) | |
 | `reports/` | Committed experiment reports, the ledger, pre-registration hashes | `evaluation_ledger.jsonl` |
@@ -391,7 +410,8 @@ uv sync --inexact --extra ml --extra native --extra serve   # --inexact keeps ot
 make test                      # unit tests, coverage gate
 make up                        # Kafka, Redis, Cassandra (PROFILE=core)
 make test-integration          # parity, recovery, persistence, rollback
-make chaos                     # Phase 8 kills and restarts
+make chaos                     # kills and restarts; writes build/chaos.json
+uv run riskpulse infra redis-namespaces   # what is in Redis, per namespace
 make demo                      # the whole stack with live scoring and dashboards
 make down                      # volumes are kept; `make reset` deletes them
 ```
@@ -407,7 +427,8 @@ Each writes a report under `reports/`.
 1. Change one T1 parameter in `features/spec.py` and run `make test`. The spec version
    changes, and old artifacts are refused.
 2. In `test_online_parity.py`, raise the duplicate rate and read why replays never double
-   count.
+   count. Then, in `online/scoring.py`, stop applying the memo's T2 values on replay and
+   run `tests/unit/online`: the test that swaps the champion between deliveries fails.
 3. Read one `controller.jsonl` decision record from `models/exp6b/…` next to ADR-0027 and
    find which gate blocked it.
 4. Run `riskpulse sagemaker plan-deploy …` and read the planned calls. Nothing is sent.
@@ -422,6 +443,9 @@ Each writes a report under `reports/`.
 | `y_asof` / `y_eventual` / `y_true` | Label known at a cutoff (training) / ever reported (operator evaluation) / simulator truth (diagnostic) |
 | Burned | A test window whose labels have been looked at. It can report results, never select a model |
 | Champion / degraded | The serving model / the T0-only fallback for Redis outages |
+| Decision of record | The first `txn.scored` record of a transaction: the decision that was acted on (ADR-0032) |
+| Decision memo | The 92-byte record of a decision, stored in Redis before it is produced, so a redelivery re-emits it unchanged |
+| Namespace | The prefix `rp:<spec>[/<run>]:` of every Redis key; a new feature spec gets a new one |
 | Bake | The period after a promotion when the guard compares flag rates and may roll back |
 | Review / decline budget | 1 % / 0.1 % of legitimate traffic flagged |
 | G1–G8 | Promotion gates (section 5) |

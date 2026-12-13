@@ -46,9 +46,10 @@ test: ## Unit tests with coverage gate
 verify-records: ## Pre-registration hashes and the append-only evaluation ledger
 	uv run python scripts/verify_records.py
 
+CHAOS_OUT ?= build/chaos.json
 .PHONY: chaos
-chaos: ## Phase 8 chaos suite: kill/restart scorer, T2, broker, Redis mid-stream (make up first)
-	RISKPULSE_CHAOS=1 uv run --extra ml pytest tests/chaos -v
+chaos: ## Chaos suite: kill/restart scorer, T2, broker, Redis mid-stream (make up first)
+	RISKPULSE_CHAOS=1 RISKPULSE_CHAOS_OUT=$(CHAOS_OUT) uv run --extra ml pytest tests/chaos -v
 
 .PHONY: test-integration
 test-integration: ## Integration tests against the running stack (make up first)

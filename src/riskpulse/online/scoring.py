@@ -9,8 +9,12 @@ Delivery is at-least-once with idempotent effects:
 * offsets are committed only after every output of the batch is acknowledged, so a crash
   re-delivers the batch;
 * re-delivered transactions hit the T1 de-dup store, which returns the snapshot stored at
-  first delivery: velocity state is never double counted and the features are the same;
-* ``txn.scored`` is keyed by ``txn_id`` and every consumer upserts by ``txn_id``.
+  first delivery: velocity state is never double counted;
+* before a batch's records are produced, each fresh decision is stored as a memo next to
+  its de-dup key (ADR-0032). A redelivery re-emits the memo: the same score, decision,
+  model version and feature vector as the first record, flagged ``replayed=true``;
+* ``txn.scored`` is keyed by ``txn_id``. The first record per ``txn_id`` is the decision of
+  record, and Cassandra keeps every record in log order (``score_log_by_txn``).
 
 If Redis fails, a circuit breaker opens and the batch is scored by the **degraded model**
 (T0 features only, chosen by ADR-0015), flagged ``degraded=true``. Scoring never waits on
@@ -47,6 +51,8 @@ from riskpulse.monitoring.drift import DriftWindow, ReferenceProfile
 from riskpulse.observability.logging import get_logger
 from riskpulse.online import metrics as m
 from riskpulse.online.events import decode_txn
+from riskpulse.online.kafka_util import commit_sync
+from riskpulse.online.memo import T2_SLICE, Memo
 from riskpulse.online.store import OnlineFeatures, OnlineFeatureStore
 from riskpulse.schemas.events import Decision, utc_iso
 
@@ -243,60 +249,114 @@ class ScoringCore:
 
         t = time.perf_counter()
         degraded = online is None
+        memos: list[Memo | None] = [None] * len(txns)
         if online is None:
             X = np.array([(*t0_features(x), *_T0_DEFAULT_TAIL) for x in txns], np.float32)
             scorer, model_id = self.models.degraded, self.models.degraded_id
         else:
             X = np.array([o.features for o in online], np.float32)
             scorer, model_id = self.models.champion, self.models.champion_id
+            memos = [o.memo for o in online]
+            for i, memo in enumerate(memos):
+                if memo is not None:  # the first delivery's T2 values (ADR-0032)
+                    X[i, T2_SLICE] = memo.t2
         p = scorer.predict_proba(X)
         # Escalation rules need T1 features, so they are not applied in degraded mode.
         codes = scorer.decide(p, None if degraded else X)
+        fresh = np.array([memo is None for memo in memos], dtype=bool)
+        for i, memo in enumerate(memos):
+            if memo is not None:  # re-emit the decision of record, whatever the model now says
+                p[i], codes[i] = memo.score, memo.code
         if not degraded and scorer.policy is not None:
-            below = p <= scorer.policy.review_threshold
+            below = (p <= scorer.policy.review_threshold) & fresh
             for rule in scorer.policy.rules:
                 n = int((rule.hits(X) & below).sum())
                 if n:
                     m.SCORER_RULE_ESCALATIONS.labels(rule.name).inc(n)
         m.SCORER_STAGE.labels("model").observe(time.perf_counter() - t)
-        if self.drift is not None and not degraded:
-            self.drift.observe(X, p, codes)  # O(1); applied after the commit
+        if self.drift is not None and not degraded and fresh.any():
+            self.drift.observe(X[fresh], p[fresh], codes[fresh])  # applied after the commit
 
-        now = datetime.now(UTC)
-        scored_at = utc_iso(now)
+        out = self._payloads(
+            txns, events, online=online, memos=memos, X=X, p=p, codes=codes,
+            model_id=model_id, started=started,
+        )  # fmt: skip
+        m.SCORER_EVENTS.labels("degraded" if degraded else "scored").inc(len(txns))
+        return out
+
+    def _payloads(
+        self,
+        txns: list[TxnIn],
+        events: list[Any],
+        *,
+        online: list[OnlineFeatures] | None,
+        memos: list[Memo | None],
+        X: NDArray[Any],
+        p: NDArray[Any],
+        codes: NDArray[Any],
+        model_id: str,
+        started: float,
+    ) -> ScoredBatch:
+        """Build the records; store fresh decisions' memos before returning them."""
+        scored_at = utc_iso(datetime.now(UTC))
         latency_us = int((time.perf_counter() - started) * 1e6)
-        out = ScoredBatch(degraded=degraded)
+        out = ScoredBatch(degraded=online is None)
+        new_memos: list[tuple[TxnIn, Memo]] = []
         for i, (x, ev) in enumerate(zip(txns, events, strict=True)):
             d = DECISIONS[int(codes[i])]
             m.SCORER_DECISIONS.labels(d.value).inc()
             o = online[i] if online is not None else None
+            memo = memos[i]
             if o is not None:
                 status = "exact" if o.t2.exact else ("overrun" if o.t2.overrun else "stale")
                 m.T2_READS.labels(status).inc()
                 if o.t2.stale_ms:
                     m.T2_READ_STALENESS.observe(o.t2.stale_ms / 1000.0)
                 if o.duplicate:
-                    m.SCORER_REPLAYS.inc()
+                    m.SCORER_REPLAYS.labels("memo" if memo is not None else "rescored").inc()
+                if memo is None:  # a fresh decision: remember it before it is produced
+                    memo = Memo(
+                        float(p[i]), int(codes[i]), latency_us, o.t2.stale_ms,
+                        tuple(float(v) for v in X[i, T2_SLICE]), scored_at, model_id,
+                    )  # fmt: skip
+                    new_memos.append((x, memo))
             body = {
                 "schema_version": 1,
                 "event_type": "scored",
                 "txn_id": x.txn_id,
                 "card_id": x.card,
                 "event_ts": utc_iso(ev.event_ts),
-                "scored_at": scored_at,
-                "score": float(p[i]),
+                "scored_at": memo.scored_at if memo is not None else scored_at,
+                "score": memo.score if memo is not None else float(p[i]),
                 "decision": d.value,
-                "model_version": model_id,
+                "model_version": memo.model_version if memo is not None else model_id,
                 "feature_spec_version": FEATURE_SPEC_VERSION,
                 "features": X[i].tolist(),
-                "degraded": degraded,
-                "latency_us": latency_us,
-                "t2_stale_ms": o.t2.stale_ms if o is not None else None,
+                "degraded": o is None,
+                "latency_us": memo.latency_us if memo is not None else latency_us,
+                "t2_stale_ms": memo.t2_stale_ms if memo is not None else None,
                 "replayed": bool(o.duplicate) if o is not None else False,
             }
             out.payloads.append((x.txn_id, orjson.dumps(body)))
-        m.SCORER_EVENTS.labels("degraded" if degraded else "scored").inc(len(txns))
+        self._remember(new_memos)
         return out
+
+    def _remember(self, new: list[tuple[TxnIn, Memo]]) -> None:
+        """Store fresh decisions before their records are produced (ADR-0032).
+
+        A failure is not fatal: the records are still emitted and stay the first on the log,
+        but a later redelivery of these transactions is re-scored instead of re-emitted.
+        """
+        if not new or self.store is None:
+            return
+        t = time.perf_counter()
+        try:
+            self.store.remember([x for x, _ in new], [memo for _, memo in new])
+        except redis.RedisError as exc:
+            m.SCORER_ERRORS.labels("redis_memo").inc()
+            log.warning("decision_memo_failed", error=type(exc).__name__, rows=len(new))
+            self.breaker.failure()
+        m.SCORER_STAGE.labels("memo").observe(time.perf_counter() - t)
 
 
 def consumer_config(bootstrap: str, group: str, offset_reset: str) -> dict[str, Any]:
@@ -517,6 +577,11 @@ class ScoringWorker:
              ("source_offset", str(msg.offset()).encode())],
         )  # fmt: skip
 
+    @staticmethod
+    def _on_commit_retry(err: KafkaError) -> None:
+        m.SCORER_ERRORS.labels("commit_retry").inc()
+        log.warning("commit_retry", error=err.name())
+
     def _commit(self, msgs: list[Message]) -> None:
         """Wait for every output's acknowledgement, then commit the batch's offsets."""
         remaining = self.producer.flush(30)
@@ -531,9 +596,10 @@ class ScoringWorker:
                 key = (msg.topic() or "", msg.partition() or 0)
                 offsets[key] = max(offsets.get(key, -1), (msg.offset() or 0) + 1)
         if offsets:
-            self.consumer.commit(
-                offsets=[TopicPartition(tp, p, o) for (tp, p), o in offsets.items()],
-                asynchronous=False,
+            commit_sync(
+                self.consumer,
+                [TopicPartition(tp, p, o) for (tp, p), o in offsets.items()],
+                on_retry=self._on_commit_retry,
             )
 
 

@@ -5,7 +5,8 @@ before its offset commit, which is the window a real crash or rebalance exposes.
 worker in the same group then receives the batch again. The invariants (ADR-0006):
 
 * no transaction is lost;
-* a re-delivered transaction gets the features of its first delivery (``replayed=true``);
+* a re-delivered transaction re-emits its first record: same score, decision, model and
+  features (``replayed=true``, ADR-0032);
 * card state is never double counted: every transaction's T0+T1 features equal the
   reference engine's.
 """
@@ -160,8 +161,10 @@ def test_crash_between_state_update_and_commit_loses_nothing_and_double_counts_n
     redelivered = [v for v in by_id.values() if len(v) > 1]
     assert redelivered, "the crashed batch should have been re-delivered"
     for versions in redelivered:
-        assert all(v["features"] == versions[0]["features"] for v in versions)
-        assert any(v["replayed"] for v in versions[1:])
+        # ADR-0032: a redelivery re-emits the first record, all but ``replayed``
+        assert all({**v, "replayed": False} == versions[0] for v in versions)
+        assert not versions[0]["replayed"]
+        assert all(v["replayed"] for v in versions[1:])
     for tid, f in ref.items():
         got = np.asarray(by_id[tid][0]["features"][:N_T01], np.float32)
         assert np.array_equal(got, np.asarray(f[:N_T01], np.float32)), tid

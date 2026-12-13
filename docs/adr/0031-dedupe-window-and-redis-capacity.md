@@ -108,3 +108,24 @@ Nothing alerted on this. The only symptom was a recall drop.
   - Not automated (LIMITATIONS).
   - The local stack still holds spec v2's keys: they are cache data, left for the owner to
     remove.
+
+## Update (2026-12-12, final stabilization)
+
+- **Decision memos (ADR-0032).** Each scored transaction also gets a memo key in the same
+  window: `MEMORY USAGE` 208 B (92 B value). This changes the sizing:
+  - **T1 path:** about 300 B → **about 510 B per transaction** (seen key + memo);
+  - **full pipeline:** about 0.53 KB → **about 0.74 KB**;
+  - **formula:** `maxmemory ≥ 1.5 × (rate × window × 510 B + cards × 413 B)`;
+  - **5,000 tx/s over 24 h:** about **220 GB**, not 130 GB.
+
+  Not re-measured end to end with a stream benchmark: the 208 B is per key.
+- **Retiring a namespace** is now a command instead of the `redis-cli … | xargs DEL` line
+  above:
+  - `riskpulse infra redis-namespaces` lists each namespace with its key kinds, the age of
+    its newest write and an estimated size;
+  - `riskpulse infra purge-namespace <ns> [--execute]` is a dry run by default. It refuses
+    the serving namespace, and any namespace written or read within `--min-idle-s`
+    (default 1 h).
+- **The local spec-v2 namespace was removed** after these checks: 400,342 keys, and Redis
+  `used_memory` went from 148.7 MB to 1.3 MB. The record is
+  `reports/final/redis-purge-spec-v2.json`.

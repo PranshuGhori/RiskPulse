@@ -108,3 +108,18 @@ any of the 39 observed redeliveries, but nothing guarantees it.
 
 Neither is adopted without the owner's approval. The text of invariant 4 above stays as
 written, and this amendment governs.
+
+## Resolution (2026-12-12, final stabilization): ADR-0032
+
+The owner chose to fix the gap above rather than document it. ADR-0032 governs:
+
+- **Re-emitting the decision.** The scorer stores a **decision memo** next to the de-dup
+  key before producing each record. A redelivery inside the de-dup window then re-emits
+  the first record: same score, decision, model version and feature vector, T2 included.
+  Invariant 4 holds again for the whole record, not only T0+T1.
+- **Never overwriting the first decision.** Cassandra keeps every `txn.scored` record in
+  `score_log_by_txn`, keyed by its log position. The first row is the decision of record,
+  and a replay can no longer overwrite it.
+- **Residual cases.** A redelivery is still re-scored after the de-dup window expires,
+  after a degraded first delivery, or after Redis data loss. Even then the score log keeps
+  the first record.

@@ -12,17 +12,20 @@
 --
 -- KEYS[1] card state   {{PREFIX}}t1:{c:<card>}
 -- KEYS[2] de-dup key   {{PREFIX}}seen:{c:<card>}:<txn_id>
+-- KEYS[3] decision    {{PREFIX}}dec:{c:<card>}:<txn_id>  (written by the scorer, ADR-0032)
 -- ARGV    ts, amount_cents, log_amount, sin_hour, cos_hour, lat, lon, merchant,
 --         merchant_country, device ("" = none), ecom ("1"/"0"), seen_ttl_ms, state_ttl_ms
 --
 -- Returns {"new"|"dup", <22 snapshot fields as strings>}: the card's state *before* this
--- transaction (T1Snapshot). A duplicate returns the snapshot stored at first delivery and
--- changes nothing.
+-- transaction (T1Snapshot). A duplicate returns the snapshot stored at first delivery,
+-- followed by its decision memo ("" if the first delivery's decision was never stored),
+-- and changes nothing.
 
 local stored = redis.call('GET', KEYS[2])
 if stored then
   local out = cmsgpack.unpack(stored)
   out[1] = 'dup'
+  out[#out + 1] = redis.call('GET', KEYS[3]) or ''
   return out
 end
 

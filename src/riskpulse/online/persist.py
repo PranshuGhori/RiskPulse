@@ -1,7 +1,9 @@
 """Persistence writer: ``txn.raw`` / ``txn.scored`` / ``txn.labels`` → Cassandra.
 
-Off the scoring path (ARCHITECTURE §10). Every write is an idempotent upsert keyed by
-``txn_id`` (ADR-0006), prepared once and executed concurrently. Offsets are committed only
+Off the scoring path (ARCHITECTURE §10). Every write is idempotent (ADR-0006), prepared
+once and executed concurrently. Transactions and labels are upserts keyed by ``txn_id``.
+Scores are appended to ``score_log_by_txn`` keyed by their position on ``txn.scored``
+(ADR-0032), so a redelivered decision never overwrites the first one. Offsets are committed only
 after a batch's writes have all succeeded; on error the batch is retried with backoff and
 consumption pauses meanwhile, which is the backpressure: Kafka holds the data (7-day
 retention) until Cassandra recovers.
@@ -27,6 +29,7 @@ from riskpulse.infra.bootstrap import cassandra_cluster
 from riskpulse.infra.topics import TXN_LABELS, TXN_RAW, TXN_SCORED
 from riskpulse.observability.logging import get_logger
 from riskpulse.online import metrics as m
+from riskpulse.online.kafka_util import commit_sync
 from riskpulse.online.scoring import consumer_config
 from riskpulse.schemas.events import LabelEvent, ScoredTransaction, TransactionEvent
 
@@ -44,10 +47,10 @@ INSERTS = {
         "INSERT INTO transactions_by_day (day, bucket, event_ts, txn_id, payload) "
         "VALUES (?,?,?,?,?)"
     ),
-    "scores_by_txn": (
-        "INSERT INTO scores_by_txn (txn_id, card_id, event_ts, scored_at, score, decision, "
-        "model_version, feature_spec_version, features, degraded, latency_us) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+    "score_log_by_txn": (
+        "INSERT INTO score_log_by_txn (txn_id, log_partition, log_offset, card_id, event_ts, "
+        "scored_at, score, decision, model_version, feature_spec_version, features, degraded, "
+        "latency_us, t2_stale_ms, replayed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
     ),
     "labels_by_txn": (
         "INSERT INTO labels_by_txn (txn_id, card_id, is_fraud, source, label_ts, merchant_id) "
@@ -56,8 +59,24 @@ INSERTS = {
 }
 
 
-def rows_for(topic: str, value: bytes) -> list[tuple[str, tuple[Any, ...]]]:
-    """Map one message to (table, bound values) rows. Raises ValidationError if invalid."""
+DECISION_OF_RECORD = (
+    "SELECT txn_id, log_partition, log_offset, scored_at, score, decision, model_version, "
+    "features, degraded, replayed FROM score_log_by_txn WHERE txn_id = %s LIMIT 1"
+)
+
+
+def decision_of_record(session: Any, txn_id: str) -> Any:
+    """The first ``txn.scored`` record of a transaction (ADR-0032), or None."""
+    return session.execute(DECISION_OF_RECORD, (UUID(txn_id),)).one()
+
+
+def rows_for(
+    topic: str, value: bytes, partition: int | None = None, offset: int | None = None
+) -> list[tuple[str, tuple[Any, ...]]]:
+    """Map one message to (table, bound values) rows. Raises ValidationError if invalid.
+
+    A ``txn.scored`` message needs its ``partition`` and ``offset``: they key the audit log.
+    """
     if topic == TXN_RAW.name:
         e = TransactionEvent.model_validate_json(value)
         tid = UUID(e.txn_id)
@@ -73,11 +92,14 @@ def rows_for(topic: str, value: bytes) -> list[tuple[str, tuple[Any, ...]]]:
             )),
         ]  # fmt: skip
     if topic == TXN_SCORED.name:
+        if partition is None or offset is None:
+            raise ValueError("a txn.scored row needs its log position")
         s = ScoredTransaction.model_validate_json(value)
         return [
-            ("scores_by_txn", (
-                UUID(s.txn_id), s.card_id, s.event_ts, s.scored_at, s.score, s.decision.value,
-                s.model_version, s.feature_spec_version, s.features, s.degraded, s.latency_us,
+            ("score_log_by_txn", (
+                UUID(s.txn_id), partition, offset, s.card_id, s.event_ts, s.scored_at, s.score,
+                s.decision.value, s.model_version, s.feature_spec_version, s.features,
+                s.degraded, s.latency_us, s.t2_stale_ms, s.replayed,
             ))
         ]  # fmt: skip
     if topic == TXN_LABELS.name:
@@ -128,7 +150,8 @@ class PersistenceWriter:
             if msg.error():
                 continue
             try:
-                for table, row in rows_for(msg.topic() or "", msg.value() or b""):
+                topic, value = msg.topic() or "", msg.value() or b""
+                for table, row in rows_for(topic, value, msg.partition(), msg.offset()):
                     by_table.setdefault(table, []).append(row)
             except (ValidationError, ValueError):
                 m.PERSIST_INVALID.inc()  # the scorer dead-letters invalid transactions
@@ -159,9 +182,10 @@ class PersistenceWriter:
             if msg.error() is None:
                 k = (msg.topic() or "", msg.partition() or 0)
                 offsets[k] = max(offsets.get(k, -1), (msg.offset() or 0) + 1)
-        self.consumer.commit(
-            offsets=[TopicPartition(tp, p, o) for (tp, p), o in offsets.items()],
-            asynchronous=False,
+        commit_sync(
+            self.consumer,
+            [TopicPartition(tp, p, o) for (tp, p), o in offsets.items()],
+            on_retry=lambda err: log.warning("commit_retry", error=err.name()),
         )
         self.written += len(msgs)
 

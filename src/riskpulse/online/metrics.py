@@ -31,7 +31,7 @@ SCORER_BATCH = Histogram(
 SCORER_STAGE = Histogram(
     "riskpulse_scorer_stage_seconds",
     "Wall time per micro-batch stage",
-    ["stage"],  # decode | features | model | drift | produce | commit
+    ["stage"],  # decode | features | model | memo | drift | produce | commit
     buckets=LATENCY_BUCKETS_S,
 )
 SCORER_BATCH_SIZE = Histogram(
@@ -67,7 +67,10 @@ SCORER_NATIVE_PARITY = Gauge(
     ["role"],
 )
 SCORER_REPLAYS = Counter(
-    "riskpulse_scorer_replays_total", "Deliveries answered from the T1 de-dup store"
+    "riskpulse_scorer_replays_total",
+    "Redeliveries answered from the T1 de-dup store, by how the decision was produced: "
+    "memo = the first decision re-emitted (ADR-0032), rescored = no memo was stored",
+    ["decision_source"],
 )
 # ---------------------------------------------------------------- drift (ADR-0021)
 DRIFT_PSI = Gauge(

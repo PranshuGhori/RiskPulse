@@ -190,8 +190,8 @@
         },
         {
           "refId": "B",
-          "expr": "sum(rate(riskpulse_scorer_replays_total[1m]))",
-          "legendFormat": "replays/s"
+          "expr": "sum by (decision_source) (rate(riskpulse_scorer_replays_total[1m]))",
+          "legendFormat": "replays/s ({{decision_source}})"
         },
         {
           "refId": "C",

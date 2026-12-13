@@ -1,0 +1,30 @@
+{
+  "rate_events_per_s": 1500,
+  "scenarios": {
+    "scorer_sigkill": {
+      "transactions": 15780,
+      "lost": 0,
+      "redelivered": 13,
+      "degraded": 0,
+      "feature_mismatches": 0,
+      "over_reference": 0,
+      "inconsistent_redeliveries": 0,
+      "redeliveries_with_newer_t2": 0,
+      "redeliveries_with_changed_decision": 0,
+      "redeliveries_not_identical_to_first": 0,
+      "redelivered_t2_equal_to_reference": {
+        "first": 9,
+        "last": 9
+      },
+      "replay_event_time_lag_s": {
+        "min": 96586.4,
+        "max": 97887.5
+      },
+      "replays_beyond_t2_retention": 13,
+      "fault_action_seconds": 0.01,
+      "first_record_after_fault_s": 0.22,
+      "longest_gap_s": 11.33,
+      "wall_s": 26.0
+    }
+  }
+}

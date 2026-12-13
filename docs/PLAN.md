@@ -28,7 +28,8 @@ biggest risks first**:
 | 6b Retraining controller, automatic rollback, drift experiment | ✅ Built (2026-12-12): controller, bake guard and hot reload ([ADR-0026](adr/0026-retraining-controller-and-automatic-rollback.md)); OI-13 investigated, policy unchanged ([ADR-0025](adr/0025-operator-observable-labels-and-label-maturity.md)). Pre-registered drift experiment ([ADR-0027](adr/0027-controlled-drift-experiment.md)): detection held; **recovery failed under policy v3** (OI-15); the guard misses under-flagging (OI-16) |
 | 6c Policy v4 proposal and validation | ✅ Decided (2026-12-12). The owner accepted v4 for validation only ([ADR-0028](adr/0028-promotion-policy-v4-proposal.md)). The pre-registered fresh-seed run ([ADR-0030](adr/0030-policy-v4-independent-validation.md)) failed A1: v4 promoted nothing. **Not adopted**: v3 and guard v1 stay the defaults |
 | 7 AWS SageMaker | ✅ Built and tested locally (2026-12-12, [ADR-0029](adr/0029-sagemaker-model-tier.md)): BYOC image, contract tests in CI, planned AWS calls, Terraform validated. **Nothing deployed**: the AWS half of the exit criterion awaits explicit approval (OI-19) |
-| 8 Hardening, benchmarking, documentation | ✅ Done locally (2026-12-12). Chaos suite, integration suite run locally, stream benchmarks, T2 backlog replay, de-dup capacity ([ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md)), replay semantics (ADR-0006 amendment), records verification in CI, [LIMITATIONS](LIMITATIONS.md), [WALKTHROUGH](WALKTHROUGH.md). The exit criterion is met for every §11 target except `/v1/score`, which is not built (OI-8). OI-1 and OI-9 stay open |
+| 8 Hardening, benchmarking, documentation | ✅ Done locally (2026-12-12), committed as `1fe2415`. Chaos suite, integration suite run locally, stream benchmarks, T2 backlog replay, de-dup capacity ([ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md)), replay semantics (ADR-0006 amendment), records verification in CI, [LIMITATIONS](LIMITATIONS.md), [WALKTHROUGH](WALKTHROUGH.md). The exit criterion is met for every §11 target except `/v1/score`, which is not built (OI-8). OI-1 and OI-9 stay open |
+| Final stabilization | ✅ Done locally (2026-12-12). Immutable decision of record: a decision memo re-emitted on redelivery and an append-only score log ([ADR-0032](adr/0032-immutable-decision-of-record.md); OI-22 closed). Retired Redis namespace verified and removed with a guarded command (OI-23 closed). Docs finalized for publication |
 
 ### Open issues before final completion
 
@@ -59,8 +60,8 @@ of them is claimed as a result anywhere in the docs. Targets that do not exist y
 | OI-19 | **SageMaker is untested on AWS** | Everything in [ADR-0029](adr/0029-sagemaker-model-tier.md) is built and tested locally: the image, the contract, the `train` entry point, planned calls, approval checks, and Terraform `validate`. Unverified until a real run: the non-root user's access to `/opt/ml` as SageMaker mounts it; instance sizing; `InvokeEndpoint` limits; the Model Package approval flow; endpoint latency and cost. | With the owner's explicit approval and AWS credentials: `terraform apply`, push the image, one training job, one endpoint, a benchmark, then teardown (Phase 7's exit criterion, second half). | owner |
 | OI-20 | **The Kafka scorer cannot use a remote model tier** | `ModelBackend` exists (in-process, HTTP, SageMaker), but the streaming scorer calls the model in-process only. A remote tier needs failure semantics: a timeout budget, and the degraded model as fallback. Loopback HTTP costs 15–40× the in-process single-row time (BENCHMARKS, Phase 7). | An ADR deciding whether a remote tier is wanted at all; if so, the timeout and fallback, tested with the chaos suite. | 8 |
 | OI-21 | **SageMaker Pipelines not built** | Optional in the plan. The controller already runs as a training job, so a pipeline would only orchestrate it. | Build it only if the owner wants scheduled training on AWS. | optional |
-| OI-22 | **A redelivered transaction can get a different score** | Chaos suite: redeliveries return identical T0+T1, but T2 is re-read. Within T2's retention it can only become more exact; beyond it, it is an approximation. 0 of 39 redeliveries changed decision. Cassandra `scores_by_txn` keeps the last record, not the acted-on one ([ADR-0006 amendment](adr/0006-replay-safety.md#amendment-2026-12-12-phase-8-chaos-finding-what-a-replay-returns)). | The owner chooses: (a) store T2 in the snapshot (a second Redis round trip per batch), (b) a replay-audit table in Cassandra, or (c) accept the documented contract (first record per `txn_id` is the decision of record). | owner |
-| OI-23 | **Spec migrations leave the old namespace in Redis** | About 400k spec-v2 keys (card state up to 30 days, T2 entities up to 35) stay after v3, unread. Together with earlier runs' de-dup keys they filled the development Redis during a benchmark: 55,882 transactions were degraded ([ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md)). | A documented or automated cleanup step in the spec-migration procedure. The local spec-v2 keys are left for the owner to remove. | owner |
+| OI-22 | **A redelivered transaction can get a different score** | Chaos suite: redeliveries return identical T0+T1, but T2 is re-read. Within T2's retention it can only become more exact; beyond it, it is an approximation. 0 of 39 redeliveries changed decision. Cassandra `scores_by_txn` keeps the last record, not the acted-on one ([ADR-0006 amendment](adr/0006-replay-safety.md#amendment-2026-12-12-phase-8-chaos-finding-what-a-replay-returns)). | **Closed (2026-12-12).** The owner asked for immutable first-decision records. [ADR-0032](adr/0032-immutable-decision-of-record.md): a decision memo is stored before the record is produced and re-emitted on redelivery, and `score_log_by_txn` appends every record keyed by its log position. Evidence: unit test with the champion swapped between deliveries; the integration crash test (redelivered records equal the first in every field but `replayed`); the chaos suite ([final run](../reports/final/chaos.json)). Residual cases (expired window, degraded first delivery, Redis loss) are in LIMITATIONS §3 | done |
+| OI-23 | **Spec migrations leave the old namespace in Redis** | About 400k spec-v2 keys (card state up to 30 days, T2 entities up to 35) stay after v3, unread. Together with earlier runs' de-dup keys they filled the development Redis during a benchmark: 55,882 transactions were degraded ([ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md)). | **Closed (2026-12-12).** `riskpulse infra redis-namespaces` and `riskpulse infra purge-namespace` (dry run by default; refuses the serving namespace and any namespace written or read within an hour). The local spec-v2 namespace was verified retired and removed: 400,342 keys, 148.7 MB → 1.3 MB ([record](../reports/final/redis-purge-spec-v2.json)). Running it after a migration is still a manual step | done |
 | OI-24 | **No long soak; alerts have no receiver** | The 1-hour leak soak was not run, because RSS on the swapping laptop is not a usable leak signal. Capacity and degraded-mode alerts exist and are promtool-tested, but no Alertmanager routes them. | A 1-hour soak on a host that is not swapping, with a flat RSS slope for every process. An Alertmanager receiver in the deployment that needs one. | when a host is available |
 
 Public-dataset runs are **evaluations of the frozen protocol**, not tuning rounds. Their
@@ -460,6 +461,37 @@ results.
 
 ---
 
+## Final stabilization ✅ (locally)
+
+**Brief (2026-12-12):** prioritize immutable first-decision records, replay-safe scoring and
+audit correctness; clean up retired Redis feature data safely; keep policy v3; no new
+scope; finalize the documentation for publication.
+
+**Done:**
+- **Decision of record** ([ADR-0032](adr/0032-immutable-decision-of-record.md), OI-22):
+  - the decision memo (`online/memo.py`, 92 B) is written `NX` before produce and
+    returned by the T1 script on redelivery, in the same round trip;
+  - `score_log_by_txn` (migration 0003) is append-only, keyed by log position, and
+    `decision_of_record()` reads its first row;
+  - the bake guard skips `replayed` records, which it used to count twice;
+  - the chaos suite now requires redelivered records to be identical to the first.
+- **Redis namespaces** (OI-23): an inventory and a guarded purge command. The spec-v2
+  namespace was removed after verification.
+- **Broker-restart fix**, found by the chaos suite: scorers and the persistence writer
+  retry transient commit errors (`COORDINATOR_LOAD_IN_PROGRESS`) instead of exiting.
+- **`make demo`** ran end to end on spec v3 ([summary](../reports/final/demo-spec-v3.txt)).
+- **Chaos output** no longer overwrites a committed report: `make chaos` writes
+  `build/chaos.json` unless `CHAOS_OUT` is set, and refuses an existing file under
+  `reports/`.
+- **Docs:** README rewritten for publication; LIMITATIONS gained the list of unverified
+  performance targets; ARCHITECTURE §7, §10 and §11, WALKTHROUGH, BENCHMARKS and ADR-0031
+  updated.
+
+**Not done:** the items in LIMITATIONS, unchanged by this pass. No new scope (no
+`/v1/score`, no soak, no AWS).
+
+---
+
 ## Key risks
 
 | Risk | Mitigation |
@@ -535,3 +567,16 @@ results.
     - complete and polish the existing system, without expanding its scope;
     - document all remaining limitations, and prepare an architecture and repository
       walkthrough.
+
+### 2026-12-12 (final stabilization brief)
+
+14. **Commit** Phase 8 locally, without pushing (`1fe2415`).
+15. **Priorities:** immutable first-decision records, replay-safe scoring and audit
+    correctness (resolves OI-22: ADR-0032).
+16. **Clean up retired Redis feature data** after verifying its namespace and that no active
+    data is affected (OI-23).
+17. **Policy v3 stays the default.** The unsuccessful recovery experiments are documented,
+    and no further policy tuning is done against previously evaluated data.
+18. **AWS** stays optional; no paid resources.
+19. **Finalize** the README, diagrams, walkthrough, demo, benchmark summaries and technical
+    docs for publication; no scope expansion.

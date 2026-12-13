@@ -1,11 +1,11 @@
 """Bake guard: automatic rollback after a promotion (ADR-0026 §4).
 
 One process per registry. It consumes ``txn.scored`` in its own consumer group, keeps the
-rows the baking champion scored (degraded rows excluded), re-scores each on the features
-the scorer recorded with the champion it replaced, and feeds both decisions to a
-:class:`PairedCanary`. On a breach it rolls the registry back, conditional on the champion
-still being the one it watched, and scorers follow the pointer within their reload
-interval. After ``bake_rows`` rows within the band it closes the bake as passed.
+rows the baking champion scored (degraded and redelivered rows excluded), re-scores each
+on the features the scorer recorded with the champion it replaced, and feeds both
+decisions to a :class:`PairedCanary`. On a breach it rolls the registry back, conditional
+on the champion still being the one it watched, and scorers follow the pointer within
+their reload interval. After ``bake_rows`` rows within the band it closes the bake as passed.
 
 The guard never opens a bake: the registry does, on promotion, and a rollback never does,
 so a rollback is never itself rolled back.
@@ -131,6 +131,8 @@ class BakeGuard:
                 continue
             body = orjson.loads(msg.value() or b"{}")
             if body.get("model_version") != self.watching or body.get("degraded"):
+                continue
+            if body.get("replayed"):  # its first delivery was already counted (ADR-0032)
                 continue
             X.append(body["features"])
             codes.append(CODES[body["decision"]])

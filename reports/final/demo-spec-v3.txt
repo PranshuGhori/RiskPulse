@@ -1,0 +1,20 @@
+# make demo, feature spec v3, 2026-12-12 (final stabilization; working tree on top of 1fe2415)
+# Host: M3, 8 GB; Docker VM 4.1 GB with no other containers. Demo models reused from step 1 (seed 1001).
+# The summary is read as soon as scored transactions appear, so rates cover the first minute.
+RiskPulse demo
+  services up      : persistence-writer=1, scorer=1, simulator=1, t2-aggregator=1
+  scored           : 5,818 transactions (85.1/s over 1 min)
+  decisions        : approve 5,698 (97.94%), decline 5 (0.09%), review 115 (1.98%)
+  engine           : champion=native (0f0c020526f2d763), degraded=native (3e5ec6ea20c22a97)
+  native parity    : {'champion': 6.661338147750939e-16, 'degraded': 0.0} (load-time self-check)
+  latency p99 (1m) : batch 88.95 ms, model 0.733 ms
+  T2 events        : 5,055
+  persisted rows   : score_log_by_txn 5,701, transactions_by_card 5,707, transactions_by_day 5,707
+  dashboards       : http://localhost:3001 (RiskPulse folder: Scoring, Pipeline)
+  metrics          : http://localhost:9091
+
+# Checked before make demo-down: riskpulse_scorer_errors_total empty; riskpulse_scorer_replays_total empty;
+# 16,021 decision memos (rp:3-7939b9d7da:dec:*) in the demo Redis; score_log_by_txn rows carry
+# model 0f0c020526f2d763 and replayed=False.
+# Persisted rows (5,701) trail scored (5,818): both counters are read at one instant and the writer
+# consumes txn.scored in batches. Confirmed as lag by a second, drained run: demo-spec-v3-drain.txt.

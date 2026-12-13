@@ -11,9 +11,11 @@ restarted.
 **Invariants checked for every scenario** (§10, ADR-0006, ADR-0017):
 1. **No transaction is lost.** Every produced transaction appears on ``txn.scored``.
 2. **No double counting.** For every transaction scored with Redis, the T0 and T1 features
-   equal the reference engine's bit for bit, as float32. A redelivered transaction carries
-   the same features and decision as its first delivery.
-3. **The Redis outage** is different by design (ADR-0017): degraded transactions are
+   equal the reference engine's bit for bit, as float32.
+3. **Replays re-emit the decision of record** (ADR-0032). A redelivered transaction's record
+   equals its first record in every field but ``replayed``: score, decision, model and the
+   full feature vector, T2 included.
+4. **The Redis outage** is different by design (ADR-0017): degraded transactions are
    flagged and do not update T1. Velocity counts and amounts can therefore only undercount
    afterwards, never exceed the reference.
 
@@ -21,7 +23,8 @@ T2 is not compared. The stream is time-compressed, so T2 snapshots are stale by 
 (OI-2).
 
 Needs ``RISKPULSE_CHAOS=1`` and the core stack (``make up``). About 1 minute a scenario.
-``make chaos`` writes ``reports/phase8/chaos.json``.
+``make chaos`` writes ``build/chaos.json`` (override with ``CHAOS_OUT``). The committed
+runs are ``reports/phase8/chaos.json`` and ``reports/final/chaos.json``.
 """
 
 from __future__ import annotations
@@ -56,7 +59,9 @@ from tests.helpers import SimRun, canonical_events, reference_features, tiny_con
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = ["docker", "compose", "-f", str(ROOT / "infra" / "docker-compose.yml")]
 RATE = 1_500  # events/s: a 20-40 s stream with room for the fault in the middle
-RESULTS = ROOT / "reports" / "phase8" / "chaos.json"
+# Committed reports are records and are never overwritten: reports/phase8/chaos.json is the
+# Phase 8 run. ``make chaos`` writes to the path in RISKPULSE_CHAOS_OUT.
+RESULTS = Path(os.environ.get("RISKPULSE_CHAOS_OUT", ROOT / "build" / "chaos.json"))
 T2_RETENTION_S = 15 * 60  # AggregatorT2 default retention_ms
 
 pytestmark = pytest.mark.skipif(not os.environ.get("RISKPULSE_CHAOS"), reason="chaos suite")
@@ -120,7 +125,11 @@ def dataset(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
 def results() -> Iterator[dict[str, Any]]:
     out: dict[str, Any] = {}
     yield out
+    if not out:
+        return
     RESULTS.parent.mkdir(parents=True, exist_ok=True)
+    if RESULTS.exists() and "reports" in RESULTS.parts:
+        raise FileExistsError(f"{RESULTS} is a committed record; choose a new CHAOS_OUT")
     RESULTS.write_text(json.dumps({"rate_events_per_s": RATE, "scenarios": out}, indent=2) + "\n")
 
 
@@ -204,11 +213,17 @@ def _teardown(st: Stream, redis_url: str) -> None:
         r.delete(k)
 
 
+def _record(body: dict[str, Any]) -> dict[str, Any]:
+    """A ``txn.scored`` record without its replay flag and this test's arrival number."""
+    return {k: v for k, v in body.items() if k not in ("replayed", "_seq")}
+
+
 def check(st: Stream, dataset: dict[str, Any], *, redis_outage: bool = False) -> dict[str, Any]:
     ref: dict[str, np.ndarray] = dataset["ref"]
     lost = [t for t in ref if t not in st.deliveries]
     redelivered = sum(len(v) > 1 for v in st.deliveries.values())
     degraded = mismatched = over = inconsistent = t2_changed = decision_changed = 0
+    not_identical = 0
     t2_first_ref = t2_last_ref = 0
     for tid, ds in st.deliveries.items():
         full = [d for d in ds if not d["degraded"]]
@@ -226,6 +241,7 @@ def check(st: Stream, dataset: dict[str, Any], *, redis_outage: bool = False) ->
                 inconsistent += bool(f[EXACT].tobytes() != f0[EXACT].tobytes())
                 t2_changed += bool(f[T2].tobytes() != f0[T2].tobytes())
                 decision_changed += d["decision"] != full[0]["decision"]
+                not_identical += _record(d) != _record(full[0])
             if len(full) > 1:  # does a refreshed T2 move towards the reference?
                 t2_first_ref += bool((f0[T2] == ref[tid][T2]).all())
                 t2_last_ref += bool(
@@ -245,6 +261,7 @@ def check(st: Stream, dataset: dict[str, Any], *, redis_outage: bool = False) ->
         "degraded": degraded, "feature_mismatches": mismatched, "over_reference": over,
         "inconsistent_redeliveries": inconsistent, "redeliveries_with_newer_t2": t2_changed,
         "redeliveries_with_changed_decision": decision_changed,
+        "redeliveries_not_identical_to_first": not_identical,
         "redelivered_t2_equal_to_reference": {"first": t2_first_ref, "last": t2_last_ref},
         # event time the stream had advanced past a transaction when its replay arrived;
         # beyond T2's 15-minute version retention the read is an approximation (overrun)
@@ -270,6 +287,7 @@ def test_scorer_killed_mid_stream(dataset: dict[str, Any], tmp_path: Path,
     assert r["lost"] == 0
     assert r["feature_mismatches"] == 0
     assert r["inconsistent_redeliveries"] == 0
+    assert r["redeliveries_not_identical_to_first"] == 0  # ADR-0032
 
 
 def test_t2_aggregator_killed_mid_stream(dataset: dict[str, Any], tmp_path: Path,
@@ -295,6 +313,7 @@ def test_broker_restarted_mid_stream(dataset: dict[str, Any], tmp_path: Path,
     assert r["lost"] == 0
     assert r["feature_mismatches"] == 0
     assert r["inconsistent_redeliveries"] == 0
+    assert r["redeliveries_not_identical_to_first"] == 0  # ADR-0032
 
 
 def test_redis_restarted_mid_stream(dataset: dict[str, Any], tmp_path: Path,

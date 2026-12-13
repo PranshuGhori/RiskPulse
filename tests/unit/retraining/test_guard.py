@@ -49,7 +49,9 @@ class Msg:
         return self._v
 
 
-def _scored(scorer: Any, model_id: str, X: np.ndarray, *, degraded: bool = False) -> list[Msg]:
+def _scored(
+    scorer: Any, model_id: str, X: np.ndarray, *, degraded: bool = False, replayed: bool = False
+) -> list[Msg]:
     """``txn.scored`` payloads as the scorer writes them (the fields the guard reads)."""
     p = scorer.predict_proba(X)
     codes = scorer.decide(p, X)
@@ -58,6 +60,7 @@ def _scored(scorer: Any, model_id: str, X: np.ndarray, *, degraded: bool = False
             {
                 "model_version": model_id,
                 "degraded": degraded,
+                "replayed": replayed,
                 "score": float(p[i]),
                 "decision": DECISIONS[int(codes[i])].value,
                 "features": X[i].tolist(),
@@ -87,10 +90,14 @@ def test_guard_rolls_back_a_broken_promotion(registry: Path, features_dir: Path)
     g.refresh()
     assert g.watching == bad
     X = features_of_day(features_dir, 9)
-    noise = _scored(reg.load(good), good, X[:100]) + _scored(
-        bad_scorer, bad, X[:100], degraded=True
+    noise = (
+        _scored(reg.load(good), good, X[:100])
+        + _scored(bad_scorer, bad, X[:100], degraded=True)
+        + _scored(bad_scorer, bad, X[:100], replayed=True)
     )
-    assert g.process(noise) is None  # other models' and degraded rows are not evidence
+    # other models' rows, degraded rows and redeliveries (counted at first delivery) are not
+    # evidence
+    assert g.process(noise) is None
     verdict = None
     for i in range(0, len(X), 250):
         verdict = g.process(_scored(bad_scorer, bad, X[i : i + 250]))

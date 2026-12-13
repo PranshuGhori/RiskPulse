@@ -190,6 +190,40 @@ def infra_health() -> None:
         sys.exit(1)
 
 
+@infra_app.command("redis-namespaces")
+def infra_redis_namespaces() -> None:
+    """List Redis namespaces: keys, key kinds, idle time, estimated memory (OI-23)."""
+    import redis
+
+    from riskpulse.online.namespaces import inventory
+
+    r = redis.Redis.from_url(get_settings().redis.url)
+    stats = sorted(inventory(r).values(), key=lambda s: -s.keys)
+    typer.echo(json.dumps([s.to_dict() for s in stats], indent=2))
+
+
+@infra_app.command("purge-namespace")
+def infra_purge_namespace(
+    namespace: Annotated[str, typer.Argument(help="e.g. a retired feature-spec version")],
+    execute: Annotated[bool, typer.Option(help="Delete; without it, only report")] = False,
+    min_idle_s: Annotated[int, typer.Option(help="Refuse if any key was used more recently")] = (
+        3_600
+    ),
+) -> None:
+    """Delete a retired Redis namespace. Never the serving one, never one in use (OI-23)."""
+    import redis
+
+    from riskpulse.online.namespaces import PurgeRefusedError, purge
+
+    r = redis.Redis.from_url(get_settings().redis.url)
+    try:
+        report = purge(r, namespace, execute=execute, min_idle_s=min_idle_s)
+    except PurgeRefusedError as exc:
+        typer.echo(f"refused: {exc}", err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(json.dumps(report, indent=2))
+
+
 # --------------------------------------------------------------------------- features / ML
 # ML imports are lazy: scikit-learn is the optional ``ml`` extra.
 features_app = typer.Typer(no_args_is_help=True, help="Feature engineering")

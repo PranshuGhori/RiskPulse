@@ -319,6 +319,7 @@ All keys are prefixed `rp:<feature-spec-version>:`, so two spec versions never s
 |---|---|---|---|
 | `t1:{c:<card>}` | string (msgpack) | The card's complete T1 state: windowed events, last transaction and location, Welford moments, hour histogram, seen devices / merchants / countries. Exact doubles. 413 B mean measured (Phase 8, simulator cards) | 30 days idle |
 | `seen:{c:<card>}:<txn_id>` | string | De-duplication marker **holding the snapshot returned to the first delivery**, written in the same Lua call. 297 B mean measured | 24 h by default (`redis.dedupe_window_s`, [ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md)) |
+| `dec:{c:<card>}:<txn_id>` | string (binary, 92 B) | **Decision memo**: score, decision, model, `scored_at`, the six T2 values. Written (`SET NX`) after scoring and before the record is produced; returned by the Lua script on a redelivery so the first decision is re-emitted ([ADR-0032](adr/0032-immutable-decision-of-record.md)). 208 B measured | the de-dup window |
 | `t2:d:<id>`, `t2:i:<id>`, `t2:m:<id>`, `t2:c7:{c:<card>}` | string (JSON) | Versions `[(snapshot, values)]` of the entity's T2 values, a new one only when the value changes | 35 days |
 | `t2:_wm` | string | The aggregator's published watermark (event-time ms); read first, so a read knows whether its snapshot was complete | — |
 | ~~`model:champion`~~ | — | *Not built.* Hot reload instead polls the file registry's champion pointer every 2 s (`reload_every_s`, [ADR-0026](adr/0026-retraining-controller-and-automatic-rollback.md)) | — |
@@ -335,40 +336,51 @@ most about 1 s of state lost on a crash). That state can be rebuilt by replaying
 ### Cassandra (history)
 
 Tables are modelled **around queries**, with time-bucketed partitions so no partition grows
-without bound:
+without bound. Abridged; the authoritative schema is the forward-only, checksummed
+migrations in `src/riskpulse/storage/migrations/`:
 
 ```sql
--- Analyst / API lookup: a card's recent history
+-- Analyst / API lookup: a card's recent history (0001)
 CREATE TABLE transactions_by_card (
   card_id text, month text,                -- partition bounded to one month
   event_ts timestamp, txn_id uuid,
-  amount decimal, merchant_id text, mcc int, channel text,
-  lat double, lon double, device_id text, ip text,
+  amount_cents bigint, merchant_id text, mcc int, channel text,
+  lat double, lon double, device_id text, ip_address text, ...,
   PRIMARY KEY ((card_id, month), event_ts, txn_id)
 ) WITH CLUSTERING ORDER BY (event_ts DESC, txn_id ASC)
   AND compaction = {'class': 'TimeWindowCompactionStrategy',
                     'compaction_window_unit': 'DAYS', 'compaction_window_size': 1};
 
--- Training extracts: time-bounded scans spread over 16 buckets per day
+-- Training extracts: time-bounded scans spread over 16 buckets per day (0001)
 CREATE TABLE transactions_by_day (
   day date, bucket smallint, event_ts timestamp, txn_id uuid, payload blob,
   PRIMARY KEY ((day, bucket), event_ts, txn_id));
 
-CREATE TABLE scores_by_txn (txn_id uuid PRIMARY KEY, scored_at timestamp, score float,
-  decision text, model_version text, features list<float>, degraded boolean);
+-- Score audit log: every txn.scored record, keyed by its log position (0003, ADR-0032).
+-- The first row per txn_id is the decision of record; a replay is a later row.
+CREATE TABLE score_log_by_txn (
+  txn_id uuid, log_partition int, log_offset bigint,
+  scored_at timestamp, score double, decision text, model_version text,
+  features list<float>, degraded boolean, replayed boolean, t2_stale_ms bigint, ...,
+  PRIMARY KEY (txn_id, log_partition, log_offset));
 
-CREATE TABLE labels_by_txn (txn_id uuid PRIMARY KEY, is_fraud boolean,
-  fraud_type text, label_ts timestamp);
+CREATE TABLE labels_by_txn (txn_id uuid PRIMARY KEY, card_id text, is_fraud boolean,
+  source text, label_ts timestamp, merchant_id text);   -- merchant_id: 0002
 ```
 
-Every write is an **idempotent upsert** keyed by `txn_id`, so Kafka's at-least-once delivery
-causes no duplicates. The writer uses prepared statements and async execution, and groups
-writes into batches only within a single partition. Consistency is `ONE` locally and
-`LOCAL_QUORUM` in production (RF = 3).
+`scores_by_txn` (0001, upsert by `txn_id`) is no longer written: it kept the *last* record
+of a redelivered transaction. Its rows are kept.
 
-**Where SQL is used:** Spark SQL defines the backfill and the training-set queries; CQL
-(above) serves Cassandra; and a SQLite-backed local model registry and metrics store stands
-in for SageMaker Model Registry when running locally.
+Every write is **idempotent**, so Kafka's at-least-once delivery causes no duplicates:
+transactions and labels are upserts by `txn_id`, and a score row's key is its Kafka
+position, so writing the same record twice writes the same row. The writer executes prepared
+statements concurrently (no batches) and commits offsets only after all of a batch's writes
+succeed. Consistency is configurable (`cassandra.consistency`, default `LOCAL_ONE`;
+`LOCAL_QUORUM` with RF = 3 in production).
+
+**Where SQL is used:** Spark SQL in the batch backfill (ADR-0023), and CQL (above) for
+Cassandra. The model registry is a directory of hashed bundles with a JSON pointer file
+(ADR-0007, [§15](#15-model-versioning-and-rollback)), not a database.
 
 ---
 
@@ -505,12 +517,13 @@ orchestrator can call them.
 
 | Failure | Behaviour |
 |---|---|
-| A scoring worker crashes | The consumer group rebalances, and uncommitted offsets are reprocessed. The Lua de-duplication makes T1 updates idempotent, and `txn.scored` consumers upsert by `txn_id`. |
+| A scoring worker crashes | The consumer group rebalances, and uncommitted offsets are reprocessed. The Lua de-duplication makes T1 updates idempotent, and the decision memo makes the redelivered record identical to the first ([ADR-0032](adr/0032-immutable-decision-of-record.md)). Cassandra appends it as a later row of the score log. |
 | Redis is unavailable | A circuit breaker opens. Scoring continues on T0 features with defaults and a **degraded-mode model** trained on T0 features only. Output is flagged `degraded=true`. |
 | The T2 aggregator is down or lagging | T2 reads fall back to the newest published snapshot. Each decision records `t2_stale_ms`, and reads are counted exact / stale / overrun. The aggregator resumes from its checkpoint (state + Kafka positions) and re-publishes identical versions. Scoring is unaffected. |
 | Cassandra is unavailable | The persistence writer stops consuming (backpressure), and Kafka keeps the data for 7 days, so it replays on recovery. **Cassandra is not on the scoring path.** |
 | Malformed message | Sent to `txn.dlq` with the error, and counted in metrics. |
 | A new model fails to load or fails validation | Workers keep the current model and report the failure. |
+| Broker restart or coordinator move | Producers retry (idempotent). A synchronous offset commit retries the transient coordinator and transport errors for up to 30 s (`kafka_util.commit_sync`), so workers ride through a restart instead of exiting. Found by the chaos suite. |
 | Broker loss (production) | RF = 3, `min.insync.replicas=2`, and producers use `acks=all` with idempotence. Locally, RF = 1 (documented). |
 
 **Delivery semantics:** at-least-once delivery with idempotent sinks, chosen over Kafka's
@@ -522,23 +535,32 @@ byte-identical, so its Redis writes are idempotent. Scorer details are in
 
 ### Replay safety
 
-See [ADR-0006](adr/0006-replay-safety.md). Every event has a stable `txn_id` (the simulator
-generates deterministic ids, so a restarted producer re-sends identical events). Features use
-**event time**, never wall-clock time. The T1 Lua script de-duplicates on `txn_id` *and
-stores the card-state snapshot it returned* (the state before the transaction), so a
-replayed event gets back the same snapshot, hence the same T0 and T1 features, instead of
-double-counting. **T2 is re-read on a redelivery**, so its value, and therefore the score,
-can differ from the first delivery's: within T2's version retention it can only move from
-stale to exact ([ADR-0006 amendment](adr/0006-replay-safety.md#amendment-2026-12-12-phase-8-chaos-finding-what-a-replay-returns)).
-The first `txn.scored` record per `txn_id` is the decision of record. T2 writes are
-idempotent (versioned by snapshot), and every sink upserts by `txn_id` (so Cassandra keeps
-the *last* record, an audit gap in LIMITATIONS). Replays older than the de-dup window
-(24 h by default, `redis.dedupe_window_s`, [ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md))
-are treated as a documented state rebuild.
+See [ADR-0006](adr/0006-replay-safety.md) and [ADR-0032](adr/0032-immutable-decision-of-record.md).
+- **Inputs are stable.** Every event has a stable `txn_id` (the simulator generates
+  deterministic ids, so a restarted producer re-sends identical events). Features use
+  **event time**, never wall-clock time.
+- **T1 is exact on replay.** The T1 Lua script de-duplicates on `txn_id` *and stores the
+  card-state snapshot it returned* (the state before the transaction). A replayed event gets
+  back the same snapshot, hence the same T0 and T1 features, instead of double-counting.
+- **The decision is re-emitted, not recomputed.** T2 is re-read on a redelivery, and the
+  champion may have changed in between (Phase 8 finding,
+  [ADR-0006 amendment](adr/0006-replay-safety.md#amendment-2026-12-12-phase-8-chaos-finding-what-a-replay-returns)).
+  So, before producing a record, the scorer stores a **decision memo** next to the de-dup
+  key, and the Lua script returns it on a redelivery. The redelivered record is the first
+  one again (score, decision, model, features), flagged `replayed: true`.
+- **The first decision is never overwritten.** Cassandra's `score_log_by_txn` appends every
+  `txn.scored` record keyed by its log position, so the first row is the decision of record.
+  The bake guard skips `replayed` records.
+- **Bounds.** T2 writes are idempotent (versioned by snapshot). Replays older than the
+  de-dup window (24 h by default, `redis.dedupe_window_s`,
+  [ADR-0031](adr/0031-dedupe-window-and-redis-capacity.md)) are a documented state rebuild:
+  they are re-scored, and the score log still holds the first decision.
 
 Chaos tests (`make chaos`, Phase 8) kill a scorer or the T2 aggregator, or restart the
 broker or Redis, mid-stream, and check the invariants: no transaction lost, T0+T1 equal the
-reference, nothing over-counted. All four pass ([chaos.json](../reports/phase8/chaos.json)).
+reference, nothing over-counted and, since ADR-0032, every redelivered record identical to
+its first. Runs: [Phase 8](../reports/phase8/chaos.json),
+[final](../reports/final/chaos.json).
 Spark and Cassandra faults are **not exercised**. Spark is not on the online path. The
 persistence writer's retry and backpressure on a Cassandra outage are implemented but
 untested (LIMITATIONS); its idempotent upserts are integration-tested.
@@ -556,10 +578,10 @@ These are *targets to be validated*, not results. Measured numbers go into
 | Fraud recall at 1% FPR | ≥ 0.85 | Evaluation harness | ⚠️ Phase 4 ensemble: 0.930 recall, but at a realised FPR of **1.18 %**, over the 1 % budget, caused by autoencoder input drift (open issue OI-6 in PLAN.md). Phase 2 HGB: 0.913 at 0.97 % |
 | FPR at the decline threshold | ≤ 0.5% | Evaluation harness | ✅ Phase 4 ensemble: 0.073 % realised at the 0.1 % decline threshold (recall 0.843; Phase 2 HGB 0.079 %, recall 0.816) |
 | `rp_native` inference, one transaction (feature assembly re-scoped out, ADR-0019) | p99 ≤ 50 µs | `benchmarks/bench_inference.py` (`rp_bench`) | ✅ Phase 5, ensemble champion: **13.6 µs** p99, 11.0 µs p50 (C++, median of 3 runs); serving call from Python 17.3 µs p99, 104× the Python reference |
-| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/bench_scoring.py` | ✅ Phase 5, ensemble champion on the native engine: p50 **0.386 ms**, p99 **1.29 ms** (median of 3 runs; OI-7 closed). Python path: p50 2.25 ms in Phase 4 (missed) |
+| In-process scoring, including the Redis round trip | p50 ≤ 1 ms, p99 ≤ 5 ms | `benchmarks/bench_scoring.py` | ✅ Final (v3 HGB champion, native engine, **including the decision-memo write** of ADR-0032): p50 **0.404 ms**, p99 **0.987 ms**, median of 3 runs; the memo is 0.13 ms of it. Phase 5 (spec-v2 ensemble, no memo): p50 0.386 ms, p99 1.29 ms (OI-7 closed). Python path: p50 2.25 ms in Phase 4 (missed) |
 | `POST /v1/score` over HTTP | p99 ≤ 15 ms at 500 requests/s | Load test | **Not built**. Phase 5b (OI-8) stays deferred, because the Phase 8 brief rules out new scope. Nearest evidence: the Phase 7 model container's `/invocations`, batch 1, precomputed features, sequential: p99 0.79–1.47 ms ([backends.json](../reports/phase7/backends.json)). That covers neither feature assembly nor 500 requests/s |
-| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/bench_stream.py` | ⚠️ Phase 8: 3 runs, 2 scorers, the v3 HGB champion on the native engine, 300k events each. Every run scored all 299,935 transactions with 0 lost and 0 degraded. Throughput **4,985 / 4,808 / 4,991** per second: the middle run fell behind, so lag was not bounded there. End-to-end p99 **795 / 5,756 / 1,199 ms** (median 1.2 s), p50 37 / 1,660 / 146 ms. Host about 5.3 GB into swap (OI-1). Phase 3 (logreg, Python): 5,029/s, p99 842 ms |
-| No transaction lost and nothing double counted under faults (§10) | 0 lost; T0+T1 equal the reference; no over-count | `make chaos` | ✅ Phase 8: scorer SIGKILL, T2 SIGKILL, broker restart and Redis restart mid-stream, 15,780 transactions each. 0 lost, 0 T0/T1 mismatches, 0 over-counted. Redeliveries return identical T0+T1; T2 is re-read ([ADR-0006 amendment](adr/0006-replay-safety.md)). [chaos.json](../reports/phase8/chaos.json) |
+| Sustained streaming throughput (laptop) | ≥ 5,000 transactions/s with consumer lag bounded | `benchmarks/bench_stream.py` | ⚠️ Not established, and not re-run since the decision memo added a round trip per micro-batch. Phase 8: 3 runs, 2 scorers, the v3 HGB champion on the native engine, 300k events each. Every run scored all 299,935 transactions with 0 lost and 0 degraded. Throughput **4,985 / 4,808 / 4,991** per second: the middle run fell behind, so lag was not bounded there. End-to-end p99 **795 / 5,756 / 1,199 ms** (median 1.2 s), p50 37 / 1,660 / 146 ms. Host about 5.3 GB into swap (OI-1). Phase 3 (logreg, Python): 5,029/s, p99 842 ms |
+| No transaction lost and nothing double counted under faults (§10) | 0 lost; T0+T1 equal the reference; no over-count; a redelivery re-emits the first record | `make chaos` | ✅ Phase 8 and final: scorer SIGKILL, T2 SIGKILL, broker restart and Redis restart mid-stream, 15,780 transactions each. 0 lost, 0 T0/T1 mismatches, 0 over-counted. Final runs: **33 of 33** redeliveries (three scorer-kill runs) identical to their first record, T2 included ([ADR-0032](adr/0032-immutable-decision-of-record.md); [chaos.json](../reports/final/chaos.json)). In Phase 8, before the memo, T2 differed in 16 of 16 ([Phase 8 run](../reports/phase8/chaos.json)) |
 
 ---
 
@@ -653,7 +675,7 @@ model whose feature-spec version doesn't match their own.
 ## 16. Repository layout
 
 ```
-RiskPulse/                    # as built (Phase 8); docs/WALKTHROUGH.md tours it file by file
+RiskPulse/                    # as built (final); docs/WALKTHROUGH.md tours it file by file
 ├── pyproject.toml / uv.lock  # extras: ml, deep, native, spark, aws
 ├── src/riskpulse/
 │   ├── cli.py                # every command (`riskpulse --help`)
@@ -662,7 +684,8 @@ RiskPulse/                    # as built (Phase 8); docs/WALKTHROUGH.md tours it
 │   ├── simulator/            # agent-based generator, fraud scenarios, drift, pacing, sinks
 │   ├── features/             # feature spec, reference engine (executable spec), backfill,
 │   │                         #   entity-partitioned plan and its Spark backfill (ADR-0023)
-│   ├── online/               # T1 Lua + client, T2 aggregator, Kafka scorer, persistence writer
+│   ├── online/               # T1 Lua + client, T2 aggregator, Kafka scorer, decision memo,
+│   │                         #   persistence writer, Redis namespace inventory/purge
 │   ├── storage/migrations/   # Cassandra CQL migrations
 │   ├── infra/                # topic and keyspace bootstrap
 │   ├── ml/                   # data, metrics, calibration, model zoo, ensemble, native

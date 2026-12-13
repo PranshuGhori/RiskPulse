@@ -1,0 +1,38 @@
+{
+  "date": "2026-12-12",
+  "command": "riskpulse infra purge-namespace 2-35179eb398 --execute",
+  "checks_before_execute": [
+    "namespace 2-35179eb398 is feature spec v2, retired by ADR-0022; the serving namespace is 3-7939b9d7da",
+    "the scorer refuses namespaces that do not start with the serving spec version (ScoringWorker)",
+    "newest write 71,020 s (19.7 h) ago, from card-state and T2-entity TTLs",
+    "CLIENT LIST: no client connected other than the inventory itself",
+    "DBSIZE 400,342 = the namespace's key count: no other data in this Redis",
+    "dry run first; the same counts"
+  ],
+  "namespace": "2-35179eb398",
+  "serving_namespace": "3-7939b9d7da",
+  "before": {
+    "namespace": "2-35179eb398",
+    "keys": 400342,
+    "kinds": {
+      "seen": 340971,
+      "t2": 45233,
+      "t1": 14138
+    },
+    "min_idle_s": 104,
+    "newest_write_age_s": 71028.243,
+    "sampled_bytes": 637040,
+    "sampled_keys": 2002,
+    "est_bytes": 127389544,
+    "serving": false
+  },
+  "min_idle_s": 3600,
+  "idle_check": "skipped: Redis restarted 108 s ago, idle times were reset",
+  "executed": true,
+  "deleted": 400342,
+  "remaining": 0,
+  "redis_used_memory_bytes": {
+    "before": 148657816,
+    "after": 1401560
+  }
+}

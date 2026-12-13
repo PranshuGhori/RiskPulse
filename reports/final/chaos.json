@@ -1,0 +1,96 @@
+{
+  "rate_events_per_s": 1500,
+  "scenarios": {
+    "scorer_sigkill": {
+      "transactions": 15780,
+      "lost": 0,
+      "redelivered": 12,
+      "degraded": 0,
+      "feature_mismatches": 0,
+      "over_reference": 0,
+      "inconsistent_redeliveries": 0,
+      "redeliveries_with_newer_t2": 0,
+      "redeliveries_with_changed_decision": 0,
+      "redeliveries_not_identical_to_first": 0,
+      "redelivered_t2_equal_to_reference": {
+        "first": 5,
+        "last": 5
+      },
+      "replay_event_time_lag_s": {
+        "min": 202674.2,
+        "max": 203040.4
+      },
+      "replays_beyond_t2_retention": 12,
+      "fault_action_seconds": 0.01,
+      "first_record_after_fault_s": 0.22,
+      "longest_gap_s": 11.38,
+      "wall_s": 26.3
+    },
+    "t2_sigkill": {
+      "transactions": 15780,
+      "lost": 0,
+      "redelivered": 0,
+      "degraded": 0,
+      "feature_mismatches": 0,
+      "over_reference": 0,
+      "inconsistent_redeliveries": 0,
+      "redeliveries_with_newer_t2": 0,
+      "redeliveries_with_changed_decision": 0,
+      "redeliveries_not_identical_to_first": 0,
+      "redelivered_t2_equal_to_reference": {
+        "first": 0,
+        "last": 0
+      },
+      "replay_event_time_lag_s": null,
+      "replays_beyond_t2_retention": 0,
+      "fault_action_seconds": 3.02,
+      "first_record_after_fault_s": 3.02,
+      "longest_gap_s": 3.02,
+      "wall_s": 10.5
+    },
+    "broker_restart": {
+      "transactions": 15780,
+      "lost": 0,
+      "redelivered": 0,
+      "degraded": 0,
+      "feature_mismatches": 0,
+      "over_reference": 0,
+      "inconsistent_redeliveries": 0,
+      "redeliveries_with_newer_t2": 0,
+      "redeliveries_with_changed_decision": 0,
+      "redeliveries_not_identical_to_first": 0,
+      "redelivered_t2_equal_to_reference": {
+        "first": 0,
+        "last": 0
+      },
+      "replay_event_time_lag_s": null,
+      "replays_beyond_t2_retention": 0,
+      "fault_action_seconds": 1.75,
+      "first_record_after_fault_s": 1.76,
+      "longest_gap_s": 3.45,
+      "wall_s": 11.0
+    },
+    "redis_restart": {
+      "transactions": 15780,
+      "lost": 0,
+      "redelivered": 0,
+      "degraded": 7590,
+      "feature_mismatches": 0,
+      "over_reference": 0,
+      "inconsistent_redeliveries": 0,
+      "redeliveries_with_newer_t2": 0,
+      "redeliveries_with_changed_decision": 0,
+      "redeliveries_not_identical_to_first": 0,
+      "redelivered_t2_equal_to_reference": {
+        "first": 0,
+        "last": 0
+      },
+      "replay_event_time_lag_s": null,
+      "replays_beyond_t2_retention": 0,
+      "fault_action_seconds": 0.84,
+      "first_record_after_fault_s": 0.84,
+      "longest_gap_s": 0.84,
+      "wall_s": 10.5
+    }
+  }
+}

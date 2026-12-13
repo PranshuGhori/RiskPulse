@@ -23,6 +23,11 @@ def seen(card: str, txn_id: str, spec: str = FEATURE_SPEC_VERSION) -> str:
     return f"{prefix(spec)}seen:{{c:{card}}}:{txn_id}"
 
 
+def decision(card: str, txn_id: str, spec: str = FEATURE_SPEC_VERSION) -> str:
+    """The decision memo of a scored transaction (ADR-0032); same slot as its de-dup key."""
+    return f"{prefix(spec)}dec:{{c:{card}}}:{txn_id}"
+
+
 # T2 entity kinds: device, IP, merchant, card 7-day window
 DEVICE, IP, MERCHANT, CARD7 = "d", "i", "m", "c7"
 

@@ -65,11 +65,24 @@ def script_args(t: TxnIn, seen_ttl_ms: int = SEEN_TTL_MS) -> list[Any]:
 
 
 def script_keys(t: TxnIn, spec: str = FEATURE_SPEC_VERSION) -> list[str]:
-    return [keys.card_state(t.card, spec), keys.seen(t.card, t.txn_id, spec)]
+    return [
+        keys.card_state(t.card, spec),
+        keys.seen(t.card, t.txn_id, spec),
+        keys.decision(t.card, t.txn_id, spec),
+    ]
 
 
-def parse_reply(reply: list[Any]) -> tuple[T1Snapshot, bool]:
-    """Decode the script's reply into (snapshot, was_duplicate)."""
+def parse_reply(reply: list[Any]) -> tuple[T1Snapshot, bool, bytes | None]:
+    """Decode the script's reply into (snapshot, was_duplicate, decision memo or None).
+
+    A first delivery returns 23 fields. A duplicate returns 24: the last is the raw decision
+    memo (ADR-0032), empty if none was stored.
+    """
+    memo: bytes | None = None
+    if len(reply) == 24 and reply[0] in (b"dup", "dup"):
+        raw = reply[23]
+        memo = (raw.encode() if isinstance(raw, str) else bytes(raw)) or None
+        reply = reply[:23]
     v = [x.decode() if isinstance(x, bytes) else str(x) for x in reply]
     if len(v) != 23 or v[0] not in ("new", "dup"):
         raise ValueError(f"unexpected T1 reply: {v[:3]}... ({len(v)} fields)")
@@ -80,4 +93,4 @@ def parse_reply(reply: list[Any]) -> tuple[T1Snapshot, bool]:
         i(v[12]), i(v[13]), i(v[14]), i(v[15]), i(v[16]), i(v[17]), i(v[18]), i(v[19]),
         v[20] == "1", v[21] == "1", v[22] == "1",
     )  # fmt: skip
-    return snap, v[0] == "dup"
+    return snap, v[0] == "dup", memo

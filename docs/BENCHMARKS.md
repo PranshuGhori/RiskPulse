@@ -14,6 +14,51 @@ targets they track are in [ARCHITECTURE §11](ARCHITECTURE.md#11-engineering-tar
 
 A component number is never a claim about system latency.
 
+## Summary (as of the final stabilization, 2026-12-12)
+
+The headline numbers, each with its kind and its status against the
+[ARCHITECTURE §11](ARCHITECTURE.md#11-engineering-targets) target. Details and raw results
+are in the phase sections below. Targets that are not verified are listed in
+[LIMITATIONS §7](LIMITATIONS.md#7-performance-targets-not-verified).
+
+| What | Kind | Result | Target | Status |
+|---|---|---|---|---|
+| Dataset generation, 4.47M transactions | pipeline | 21 s, 224 MB peak RSS | none | measured |
+| Kafka production, `acks=all` | end-to-end | 59k events/s max; at 10k/s, ack p99 39 ms | none | measured |
+| Model inference, one transaction, `rp_native` | component | p99 **13.6 µs** (Phase 5 ensemble) | p99 ≤ 50 µs | ✅ |
+| In-process scoring incl. Redis and the decision memo, 1 transaction | pipeline | p50 **0.40 ms**, p99 **0.99 ms** (v3 HGB champion, native, median of 3 runs; final) | p50 ≤ 1 ms, p99 ≤ 5 ms | ✅ |
+| Streaming, 5,000/s, 2 scorers | end-to-end | 4,808–4,991 tx/s; e2e p99 0.8–5.8 s over 3 runs; 0 lost (Phase 8, **before** the decision memo) | ≥ 5,000/s, lag bounded | ⚠️ not established (OI-1) |
+| `POST /v1/score` | end-to-end | not built | p99 ≤ 15 ms at 500 rps | ❌ not built (OI-8) |
+| Faults: scorer, T2, broker, Redis mid-stream | end-to-end | 0 lost, 0 double counted; 33 of 33 redeliveries identical to the first record (final) | 0 lost; replays idempotent | ✅ locally, one host |
+| Spark backfill vs reference, 6.1M rows | pipeline | bit-identical; 357 s vs 228 s (slower on one machine) | parity | ✅ parity, ⚠️ no speedup (OI-14) |
+| Model container `/invocations`, batch 1, loopback | end-to-end | p99 0.79–1.47 ms (Phase 7, not on AWS) | none | measured |
+| T2 aggregator, backlog replay | pipeline | ≥ 481 MB peak RSS on a mixed backlog | under the 768 MB limit | ⚠️ partial (OI-9) |
+| Redis per transaction, de-dup window | pipeline | about 0.74 KB (0.53 KB measured in Phase 8 + 208 B decision memo per key) | sized per ADR-0031 | measured; production sizing is a calculation |
+
+## Commit references
+
+Before the repository was first pushed (2026-12-12), the history was rewritten once to
+remove co-author trailers from the commit messages. File contents, authors and dates are
+unchanged, but every commit hash changed.
+
+Results files (`git_sha`), the evaluation ledger and the prose in these docs keep the hash
+recorded at the time. They are records, so they are not edited. This table maps those
+recorded hashes to the published ones.
+
+| recorded | published |
+|---|---|
+| `1fe2415` | `fdf45e5` |
+| `8396593` | `79c25d1` |
+| `251de4f` | `d761b91` |
+| `209344a` | `2a67ad2` |
+| `5f1aca4` | `6d40cac` |
+| `95dc098` | `efda8a4` |
+| `3f93498` | `af22278` |
+| `c3d93d2` | `68d67b3` |
+| `b623222` | `7a7c89a` |
+| `7af0379` | `d35f170` |
+| `028110b` | `7e5a231` |
+
 ## Test environment
 
 | | |
@@ -649,3 +694,117 @@ of headroom, 21 batches succeeded and 69 failed.
 - On this host RSS swings with swap: T2 went from 424 MB to 13 MB to 420 MB within one
   replay. A leak slope measured here would not mean anything.
 - Recorded in LIMITATIONS.
+
+## Final stabilization (2026-12-12, commit `1fe2415` plus working tree)
+
+**Host:** M3, 8 GB, 5.7–6.3 GB of swap in use. **Other load:** another project's 11
+containers (about 1.0 GiB) ran throughout, inside the same 3.8 GiB Docker VM.
+
+### In-process scoring with the decision memo (ADR-0032)
+
+`benchmarks/bench_scoring.py --dataset data/sim/default --registry models/registry-v3`:
+- **Model:** the v3 HGB champion `094039e81676d58c` on the native engine.
+- **Warm-up:** 151,703 transactions.
+- **Timed path:** Redis features → model → **decision memos** (`SET NX`, a second
+  pipelined round trip).
+
+Three runs, per call, in µs:
+
+| batch | run | total p50 | total p99 | features + Redis p50 | model p50 | memo p50 | memo p99 |
+|---|---|---|---|---|---|---|---|
+| 1 | [1](../benchmarks/results/scoring-20261212T203137Z.json) | 465 | 2,349 | 295 | 18 | 144 | 1,104 |
+| 1 | [2](../benchmarks/results/scoring-20261212T203345Z.json) | 404 | 987 | 255 | 18 | 130 | 349 |
+| 1 | [3](../benchmarks/results/scoring-20261212T203536Z.json) | 400 | 950 | 251 | 17 | 130 | 354 |
+| 32 | 1 | 5,086 | 9,418 | 4,271 | 238 | 561 | 1,501 |
+| 32 | 2 | 4,971 | 8,373 | 4,182 | 231 | 542 | 1,467 |
+| 32 | 3 | 5,019 | 9,977 | 4,215 | 233 | 549 | 1,636 |
+
+- **Target met:** for one transaction the median of the three runs is p50 **404 µs** and p99
+  **987 µs**, against targets of 1 ms and 5 ms.
+- **Memo cost:** 130 µs at p50 for one transaction, about **32 %** of the call, because it
+  is a whole extra round trip. For a batch of 32 it is about **11 %**.
+- **Not comparable to Phase 5:** the 386 µs / 1.29 ms there was the spec-v2 ensemble
+  without a memo.
+- **The stream benchmark was not re-run with the memo.** The 5,000/s figures above predate
+  it. At 5,000/s with batches of about 30, the memo adds about 0.5 ms per micro-batch.
+
+### Chaos suite with replay identity (final runs)
+
+- **Runs:** [`reports/final/chaos.json`](../reports/final/chaos.json) (all four faults),
+  plus two more scorer-kill runs
+  ([run 2](../reports/final/chaos-scorer-kill-run2.json),
+  [run 3](../reports/final/chaos-scorer-kill-run3.json)).
+- **Setup:** as in Phase 8.
+
+| fault | lost | redelivered | identical to first | T0+T1 mismatches | degraded | longest gap |
+|---|---|---|---|---|---|---|
+| scorer SIGKILL (3 runs) | 0, 0, 0 | 12, 13, 8 | **33 of 33** | 0 | 0 | 11.2–11.4 s |
+| T2 SIGKILL | 0 | 0 | — | 0 | 0 | 3.0 s |
+| broker restart | 0 | 0 | — | 0 | 0 | 3.5 s |
+| Redis restart | 0 | 0 | — | 0 | 7,590 | 0.8 s |
+
+- **Every redelivery arrived 95,000–203,000 s of event time late,** far beyond T2's 15-minute
+  version retention. This is an artefact of time compression.
+- **Phase 8, the same case:** T2 differed in 16 of 16 replays.
+- **Now:** every replay re-emits the first record, T2 included, in 33 of 33. The broker
+  restart produced no redeliveries in this run, so the broker path's replay identity rests
+  on the integration crash test.
+- **A failure found on the way, and fixed.** The first final run **failed the broker
+  restart**. After the restart the broker spent about 2.3 s loading its group coordinator,
+  under memory pressure and with thousands of old consumer groups. Both scorers' synchronous
+  offset commits got `COORDINATOR_LOAD_IN_PROGRESS`, a transient error, and both processes
+  exited, so nothing more was scored.
+  - **Cause:** this predates this pass. Earlier runs passed only because the coordinator
+    loaded faster.
+  - **Fix:** `kafka_util.commit_sync` retries the transient coordinator and transport errors
+    with backoff, for up to 30 s, in the scorer and the persistence writer. Other errors
+    still raise, and redelivery stays idempotent.
+  - **Result:** the re-run's scorer logs show two `commit_retry` warnings, then recovery:
+    first record 1.8 s after the restart.
+  - **Kept:** the failing run's partial output, outside the repository (`build/`).
+
+### Redis namespace purge (OI-23)
+
+`riskpulse infra purge-namespace 2-35179eb398 --execute`:
+- **Removed:** 400,342 keys;
+- **Redis `used_memory`:** 148.7 MB → 1.3 MB;
+- **Record:** [`reports/final/redis-purge-spec-v2.json`](../reports/final/redis-purge-spec-v2.json),
+  with the checks made first.
+
+### Not re-run in this pass
+
+- **The 5,000/s stream benchmark** (see above).
+
+### `make demo`, end to end on spec v3
+
+First run (the table), after the other project's containers had stopped (Docker VM 4.1 GB, nothing
+else in it). Summary: [`reports/final/demo-spec-v3.txt`](../reports/final/demo-spec-v3.txt).
+
+| measure | value |
+|---|---|
+| scored (first minute) | 5,818 transactions, 85.1/s |
+| decisions | approve 97.94 %, review 1.98 %, decline 0.09 % |
+| engine | native for champion and degraded model; parity 6.7e-16 and 0 |
+| p99 (1 min) | model 0.733 ms; batch 88.95 ms |
+| persisted | `score_log_by_txn` 5,701 rows |
+| scorer errors, replays | none, none |
+
+- **What it shows:** the whole system, from an empty compose project, works on the current
+  code: memo writes, the score log and the native engine.
+- **What it does not show:** throughput or latency. The summary is read as soon as
+  transactions are scored, so the figures cover a warm-up minute at a low rate. The batch
+  p99 includes waiting for a batch to fill at that rate.
+- **Scored against persisted (5,818 against 5,701): lag, confirmed.** The two counters are
+  read at one instant, and the writer consumes `txn.scored` in batches.
+  - **Second run** ([`demo-spec-v3-drain.txt`](../reports/final/demo-spec-v3-drain.txt)):
+    streamed 67,334 transactions, stopped the simulator and drained.
+  - **During the stream:** the host swapped (6.6 GB of swap in use). The writer fell up to
+    30,000 rows behind, then the scorer, T2 and the writer each exited once when Kafka's
+    coordinator stayed unreachable past the 30 s commit deadline. Docker restarted them.
+  - **After the drain:**
+    - every consumer group had lag 0;
+    - `score_log_by_txn` held all 67,334 transactions, plus 500 redelivered rows;
+    - all 500 matched their first row;
+    - every transaction's first row is the original.
+  - **The same run as a performance figure:** not usable. Its summary showed a batch p99 of
+    5,000 ms and a model p99 of 23.65 ms, which is the host swapping, not the system.

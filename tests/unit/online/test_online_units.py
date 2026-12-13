@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import time
 from typing import Any
 
 import numpy as np
@@ -71,16 +72,38 @@ def test_parse_reply_round_trip_and_rejects_garbage() -> None:
     snap = T1Snapshot(3, 1, 2, 1.5, -2.5, 3.0, -4.0, 0.1, 0.2, 0.3, 0.4,
                       1, 0, 2, 300, 3, 400, 2, 1, True, False, True)  # fmt: skip
     reply = [b"dup", *[(repr(v) if isinstance(v, float) else str(int(v))).encode() for v in snap]]
-    got, dup = t1.parse_reply(reply)
+    got, dup, memo = t1.parse_reply(reply)
     assert dup
     assert got == snap
+    assert memo is None
+    assert t1.parse_reply([*reply, b""])[2] is None  # duplicate whose decision was not stored
+    assert t1.parse_reply([*reply, b"\x01abc"])[2] == b"\x01abc"
     with pytest.raises(ValueError, match="unexpected T1 reply"):
         t1.parse_reply([b"new", b"1"])
+
+
+def test_decision_memo_round_trips_exactly() -> None:
+    from riskpulse.online.memo import T2_COLUMNS, Memo
+
+    t2 = tuple(float(np.float32(v)) for v in (3.0, 0.1, 2.302585, 0.0021, 4.2, 7.7))
+    assert len(t2) == len(T2_COLUMNS)
+    memo = Memo(0.123456789012345, 2, 1234, None, t2, "2026-12-12T17:15:48.123Z", "094039e81676")
+    raw = memo.encode()
+    assert len(raw) < 100  # ADR-0031 sizing: the memo's value stays under 100 bytes
+    assert Memo.decode(raw) == memo
+    assert Memo.decode(Memo(0.5, 0, 1, 0, t2, "x", "m").encode()).t2_stale_ms == 0
+    huge = Memo(0.5, 0, 10**13, None, t2, "x", "m")  # a batch "started" days ago: no overflow
+    assert Memo.decode(huge.encode()).latency_us == 10**13
+    with pytest.raises(ValueError, match="version"):
+        Memo.decode(b"\x09" + raw[1:])
+    with pytest.raises(ValueError, match="trailing"):
+        Memo.decode(raw + b"x")
 
 
 def test_keys_share_a_card_hash_tag() -> None:
     assert "{c:C9}" in keys.card_state("C9")
     assert "{c:C9}" in keys.seen("C9", "t")
+    assert "{c:C9}" in keys.decision("C9", "t")
     assert keys.t2_entity(keys.CARD7, "C9").endswith("{c:C9}")
     assert keys.t2_watermark().startswith(f"rp:{FEATURE_SPEC_VERSION}:")
 
@@ -122,16 +145,32 @@ def _models() -> Models:
 
 
 class _Store:
+    """Row ``i`` has every feature equal to ``i``; row 1 is a redelivery without a memo."""
+
     def __init__(self, fail: bool = False) -> None:
         self.fail = fail
         self.calls = 0
+        self.memos: dict[str, Any] = {}  # txn_id -> Memo, as stored by remember()
+        self.fail_remember = False
 
     def compute(self, txns: list[TxnIn]) -> list[OnlineFeatures]:
         self.calls += 1
         if self.fail:
             raise redis.ConnectionError("down")
         read = T2Read(T2Values(0, 0, None, None, None, 0, 0), True, 0, False)
-        return [OnlineFeatures((float(i),) * N_FEATURES, i == 1, read) for i in range(len(txns))]
+        return [
+            OnlineFeatures(
+                (float(i),) * N_FEATURES, i == 1 or t.txn_id in self.memos, read,
+                self.memos.get(t.txn_id),
+            )
+            for i, t in enumerate(txns)
+        ]  # fmt: skip
+
+    def remember(self, txns: list[TxnIn], memos: list[Any]) -> None:
+        if self.fail_remember:
+            raise redis.ConnectionError("down")
+        for t, memo in zip(txns, memos, strict=True):
+            self.memos.setdefault(t.txn_id, memo)  # NX
 
 
 def _batch(raw_events: list[tuple[bytes, bytes]]) -> tuple[list[TxnIn], list[Any]]:
@@ -182,6 +221,60 @@ def test_scoring_core_payloads_satisfy_the_contract(raw_events: list[tuple[bytes
     assert len(parsed[0].features) == N_FEATURES
 
 
+class _Always:
+    def __init__(self, features: tuple[str, ...]) -> None:
+        self.features = features
+
+    def score(self, X: np.ndarray) -> np.ndarray:
+        return np.full(len(X), 0.99)
+
+
+def test_redelivery_re_emits_the_first_decision_even_after_a_model_change(
+    raw_events: list[tuple[bytes, bytes]],
+) -> None:
+    """ADR-0032: a redelivered transaction's record equals its first record but for
+    ``replayed``, although T2 and the champion have both changed since."""
+    from riskpulse.online import metrics as om
+
+    txns, evs = _batch(raw_events)
+    store = _Store()
+    core = ScoringCore(store, _models(), CircuitBreaker())  # type: ignore[arg-type]
+    first = [orjson.loads(b) for _, b in core.score(txns, evs, started=0.0).payloads]
+    assert set(store.memos) == {t.txn_id for t in txns}  # every fresh decision remembered
+    assert store.memos[txns[1].txn_id].scored_at == first[1]["scored_at"]
+
+    models = _models()  # a new champion that declines everything
+    models.champion = Scorer(
+        _Always(("log_amount",)), Calibrator("none"), models.champion.thresholds
+    )
+    models.champion_id = "champ-2"
+    core.models = models
+    memo_hits = om.SCORER_REPLAYS.labels("memo")
+    before = memo_hits._value.get()
+    again = [
+        orjson.loads(b) for _, b in core.score(txns, evs, started=time.perf_counter()).payloads
+    ]
+    assert memo_hits._value.get() == before + len(txns)
+    for a, b in zip(first, again, strict=True):
+        assert b["replayed"]
+        assert {**b, "replayed": a["replayed"]} == a  # identical, bit for bit
+    assert {b["model_version"] for b in again} == {"champ"}
+    assert any(b["decision"] != Decision.DECLINE.value for b in again)
+
+
+def test_a_failed_memo_write_still_emits_the_records_and_opens_the_breaker(
+    raw_events: list[tuple[bytes, bytes]],
+) -> None:
+    txns, evs = _batch(raw_events)
+    store = _Store()
+    store.fail_remember = True
+    breaker = CircuitBreaker()
+    out = ScoringCore(store, _models(), breaker).score(txns, evs, started=0.0)  # type: ignore[arg-type]
+    assert len(out.payloads) == len(txns)
+    assert not out.degraded  # the features were read; only the memo write failed
+    assert not breaker.allow()
+
+
 def test_redis_failure_opens_breaker_and_scores_degraded(
     raw_events: list[tuple[bytes, bytes]],
 ) -> None:
@@ -214,7 +307,11 @@ def test_rows_for_each_topic(raw_events: list[tuple[bytes, bytes]]) -> None:
     assert 0 <= rows[1][1][1] < 16
     txns, evs = _batch(raw_events)
     scored = ScoringCore(_Store(), _models(), CircuitBreaker()).score(txns, evs, 0.0)  # type: ignore[arg-type]
-    assert rows_for(TXN_SCORED.name, scored.payloads[0][1])[0][0] == "scores_by_txn"
+    table, row = rows_for(TXN_SCORED.name, scored.payloads[0][1], partition=3, offset=42)[0]
+    assert table == "score_log_by_txn"
+    assert row[1:3] == (3, 42)  # keyed by the record's log position (ADR-0032)
+    with pytest.raises(ValueError, match="log position"):
+        rows_for(TXN_SCORED.name, scored.payloads[0][1])
     labels = [v for _, v in raw_events if b'"label"' in v]
     if labels:
         assert rows_for(TXN_LABELS.name, labels[0])[0][0] == "labels_by_txn"
@@ -230,8 +327,8 @@ class _FakePipe:
     def get(self, k: str) -> None:
         self.ops.append(("get", k))
 
-    def set(self, k: str, v: Any, px: int | None = None) -> None:
-        self.ops.append(("set", k, v))
+    def set(self, k: str, v: Any, px: int | None = None, nx: bool = False) -> None:
+        self.ops.append(("set", k, v, nx))
 
     def evalsha(self, sha: str, n: int, *a: Any) -> None:
         self.ops.append(("evalsha", sha))
@@ -245,6 +342,9 @@ class _FakePipe:
             if op[0] == "get":
                 out.append(self.r.kv.get(op[1]))
             elif op[0] == "set":
+                if op[3] and op[1] in self.r.kv:
+                    out.append(None)
+                    continue
                 self.r.kv[op[1]] = op[2]
                 out.append(True)
             else:
