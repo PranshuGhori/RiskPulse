@@ -136,7 +136,7 @@ services:
 
   redis-exporter:
     <<: *defaults
-    image: oliver006/redis_exporter:v1.74.0
+    image: oliver006/redis_exporter:v1.99.0
     profiles: [observability]
     environment: { REDIS_ADDR: "redis://redis:6379" }
     mem_limit: 64m
